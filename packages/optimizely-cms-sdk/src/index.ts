@@ -11,6 +11,9 @@ export {
   isContentTypeRegistered,
   initContentTypeRegistry,
   initDisplayTemplateRegistry,
+  PropertyGroupRegistry,
+  ContentTypeRegistry,
+  MayContainRegistry,
 } from './model/index.js';
 
 // GraphQL
