@@ -31,11 +31,13 @@ function transformContentType(
 
   const { key, properties = {} } = contentType;
   // Parse the content type, excluding 'extends' from the content type.
-  // `annotations` goes too: it is synced to Opal, and the CMS has no field for it.
-  const { extends: _, ...withAnnotations } = normalizeMayContainTypes(
-    contentType,
-    allowedKeys,
-  );
+  // `componentPreview` decides what the CLI pushes as a preview URL, and `annotations`
+  // is synced to Opal. The CMS has no field for either.
+  const {
+    extends: _,
+    componentPreview: __,
+    ...withAnnotations
+  } = normalizeMayContainTypes(contentType, allowedKeys);
   const { annotations: unusedAnnotations, ...parsedContentType } = withAnnotations;
   const formattedProperties = transformProperties(properties, key);
   const contracts = convertExtendsToContracts(contentType);
