@@ -178,6 +178,20 @@ function findConstraintError(
     name => Array.isArray(target[name]) && !hasItems(target[name]),
   );
 
+  for (const name of ['allowedTypes', 'restrictedTypes']) {
+    if (!Array.isArray(target[name])) continue;
+    const keys: string[] = target[name].map((t: any) =>
+      typeof t === 'string' ? t : t?.key,
+    );
+    const dupes = [...new Set(keys.filter((k, i) => keys.indexOf(k) !== i))];
+    if (dupes.length > 0) {
+      return (
+        `${location}: duplicate type constraints. ` +
+        `"${name}" lists ${dupes.map(d => `"${d}"`).join(', ')} more than once, remove the repeated entries.`
+      );
+    }
+  }
+
   // CMS silently drops `contentType` on content properties, leaving them unrestricted
   if (!isContentReference && target.contentType) {
     return (
@@ -223,57 +237,7 @@ export const validateContentAreaConstraints = (
     Object.entries(contentType.properties ?? {}).flatMap(([propName, prop]) => {
       const property = prop as PropertyObject;
       // an array delegates its constraints to `items`
-<<<<<<< ours
       const target = property.type === 'array' ? property.items : property;
-=======
-      const target: any = prop.type === 'array' ? (prop as any).items : prop;
-      if (!target || !['content', 'contentReference'].includes(target.type)) continue;
-
-      const location = `Content type "${ct.key}", property "${propName}" (${target.type})`;
-      const isContentReference = target.type === 'contentReference';
-      const hasConstraints = hasTypeConstraints(target);
-      const emptyLists = ['allowedTypes', 'restrictedTypes'].filter(
-        name => Array.isArray(target[name]) && target[name].length === 0,
-      );
-
-      for (const name of ['allowedTypes', 'restrictedTypes']) {
-        if (!Array.isArray(target[name])) continue;
-        const keys: string[] = target[name].map((t: any) => (typeof t === 'string' ? t : t?.key));
-        const dupes = [...new Set(keys.filter((k, i) => keys.indexOf(k) !== i))];
-        if (dupes.length > 0) {
-          errors.push(
-            `${location}: duplicate type constraints. ` +
-              `"${name}" lists ${dupes.map(d => `"${d}"`).join(', ')} more than once, remove the repeated entries.`,
-          );
-        }
-      }
-
-      // CMS silently drops `contentType` on content properties, leaving them unrestricted
-      if (!isContentReference && target.contentType) {
-        errors.push(
-          `${location}: unsupported type constraint. ` +
-            `"contentType" is only supported on contentReference properties, use "allowedTypes" or "restrictedTypes" instead.`,
-        );
-      } else if (emptyLists.length > 0 && !hasConstraints) {
-        // empty lists dropped only when unconstrained otherwise
-        errors.push(
-          `${location}: empty type constraints. ` +
-            `${emptyLists.map(name => `"${name}"`).join(' and ')} must list at least one content type, or be removed.`,
-        );
-      } else if (target.contentType && hasConstraints) {
-        errors.push(
-          `${location}: conflicting type constraints. ` +
-            `"contentType" cannot be combined with "allowedTypes" or "restrictedTypes", declare only one of them.`,
-        );
-      } else if (!target.contentType && !hasConstraints) {
-        errors.push(
-          `${location}: missing type constraints. ` +
-            `Declare ${isContentReference ? '"contentType", or ' : ''}"allowedTypes"/"restrictedTypes", to define which content types are permitted.`,
-        );
-      }
-    }
-  }
->>>>>>> theirs
 
       if (!isObject(target) || !isContentProperty(target)) return [];
 
