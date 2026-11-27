@@ -6,14 +6,14 @@ import path from 'node:path';
 const hasLiteralRule = (content: string, entry: string) => {
   const rules = [entry, `/${entry}`, `${entry}*`, `/${entry}*`];
 
-  return content.split(/\r?\n/).some(line => rules.includes(line.trim()));
+  return content.split('\n').some(line => rules.includes(line.trim()));
 };
 
 // --no-index also answers for files git already tracks
 const gitCheckIgnore = (dir: string, entry: string): boolean | undefined => {
   const { status } = spawnSync('git', ['check-ignore', '-q', '--no-index', '--', entry], { cwd: dir, stdio: 'ignore' });
 
-  return status === 0 ? true : status === 1 ? false : undefined;
+  return status === 0 || status === 1 ? status === 0 : undefined;
 };
 
 /** Appends `entry` to the .gitignore in `dir`, creating the file if needed, unless it is already ignored. Returns whether the file changed. */
