@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TEMPLATES, PACKAGES } from '../src/registry.js';
+import { toPackedName } from '../src/packed-names.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -32,7 +33,7 @@ function copyDir(src: string, dest: string): void {
   for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
     if (EXCLUDE.has(entry.name) || EXCLUDE_EXTENSIONS.test(entry.name)) continue;
     const srcPath = path.join(src, entry.name);
-    const destPath = path.join(dest, entry.name);
+    const destPath = path.join(dest, toPackedName(entry.name));
     if (entry.isDirectory()) {
       copyDir(srcPath, destPath);
     } else {
