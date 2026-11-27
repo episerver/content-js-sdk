@@ -10,7 +10,7 @@ import { exec } from './utils.js';
 
 const spinner = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn() }));
 
-vi.mock('@clack/prompts', () => ({ spinner: () => spinner, note: vi.fn(), outro: vi.fn() }));
+vi.mock('@clack/prompts', () => ({ spinner: () => spinner, note: vi.fn(), outro: vi.fn(), log: { info: vi.fn() } }));
 
 vi.mock('./utils.js', async importOriginal => ({
   ...(await importOriginal<typeof import('./utils.js')>()),
@@ -75,6 +75,24 @@ describe('augmentProject', () => {
 
     expect(read('optimizely.config.mjs')).toBe(readScaffold('optimizely.config.mjs'));
     expect(read('.env')).toBe(readScaffold('env.template'));
+  });
+
+  it('adds .env to the .gitignore and says so', async () => {
+    writeProjectFile('.gitignore', '/node_modules\n');
+
+    await augmentProject(OPTIONS);
+
+    expect(read('.gitignore')).toBe('/node_modules\n.env\n');
+    expect(p.log.info).toHaveBeenCalledWith('Added .env to .gitignore.');
+  });
+
+  it('leaves a .gitignore that already ignores .env alone', async () => {
+    writeProjectFile('.gitignore', '.env*\n');
+
+    await augmentProject(OPTIONS);
+
+    expect(read('.gitignore')).toBe('.env*\n');
+    expect(p.log.info).not.toHaveBeenCalled();
   });
 
   it('puts the client in lib/ and the catch-all page in app/ without a src directory', async () => {
