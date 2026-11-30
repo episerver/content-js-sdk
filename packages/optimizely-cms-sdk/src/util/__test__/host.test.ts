@@ -8,23 +8,26 @@ const trusted = { trustProxy: true };
 describe('getHost', () => {
   describe('without a proxy', () => {
     it('uses the Host header with https by default', () => {
-      expect(getHost(headers({ host: 'www.example.com' }))).toBe('https://www.example.com');
+      expect(getHost(headers({ host: 'www.example.com' }))).toBe(
+        'https://www.example.com',
+      );
     });
 
-    it('defaults to http for localhost and loopback hosts', () => {
-      expect(getHost(headers({ host: 'localhost:3000' }))).toBe('http://localhost:3000');
-      expect(getHost(headers({ host: '127.0.0.1:3001' }))).toBe('http://127.0.0.1:3001');
-      expect(getHost(headers({ host: '[::1]:3002' }))).toBe('http://[::1]:3002');
+    it('defaults to https for local hosts too', () => {
+      expect(getHost(headers({ host: 'localhost:3001' }))).toBe('https://localhost:3001');
+      expect(getHost(headers({ host: '[::1]:3002' }))).toBe('https://[::1]:3002');
     });
 
     it('uses the explicit protocol option', () => {
-      expect(getHost(headers({ host: 'localhost:3000' }), { protocol: 'https' })).toBe(
-        'https://localhost:3000',
+      expect(getHost(headers({ host: 'localhost:3000' }), { protocol: 'http' })).toBe(
+        'http://localhost:3000',
       );
     });
 
     it('lowercases the host', () => {
-      expect(getHost(headers({ host: 'WWW.Example.COM' }))).toBe('https://www.example.com');
+      expect(getHost(headers({ host: 'WWW.Example.COM' }))).toBe(
+        'https://www.example.com',
+      );
     });
 
     it('returns undefined when there is no host', () => {
@@ -37,7 +40,9 @@ describe('getHost', () => {
     });
 
     it('accepts any object with a get method', () => {
-      const readonlyHeaders = { get: (name: string) => (name === 'host' ? 'a.example.com' : null) };
+      const readonlyHeaders = {
+        get: (name: string) => (name === 'host' ? 'a.example.com' : null),
+      };
       expect(getHost(readonlyHeaders)).toBe('https://a.example.com');
     });
   });
@@ -71,7 +76,9 @@ describe('getHost', () => {
     });
 
     it('keeps non-default ports', () => {
-      expect(getHost(headers({ host: 'example.com:8080' }))).toBe('https://example.com:8080');
+      expect(getHost(headers({ host: 'example.com:8080' }))).toBe(
+        'https://example.com:8080',
+      );
       expect(getHost(headers({ host: 'example.com:80' }))).toBe('https://example.com:80');
     });
   });
@@ -118,7 +125,9 @@ describe('getHost', () => {
     });
 
     it('parses quoted, case-insensitive Forwarded values', () => {
-      const init = { forwarded: 'For="[2001:db8::1]:4711";Proto=HTTPS;Host="[2001:db8::2]"' };
+      const init = {
+        forwarded: 'For="[2001:db8::1]:4711";Proto=HTTPS;Host="[2001:db8::2]"',
+      };
       expect(getHost(headers(init), trusted)).toBe('https://[2001:db8::2]');
     });
 
@@ -133,7 +142,10 @@ describe('getHost', () => {
     });
 
     it('ignores X-Forwarded-Port when the host already has a port', () => {
-      const init = { 'x-forwarded-host': 'www.example.com:8080', 'x-forwarded-port': '443' };
+      const init = {
+        'x-forwarded-host': 'www.example.com:8080',
+        'x-forwarded-port': '443',
+      };
       expect(getHost(headers(init), trusted)).toBe('https://www.example.com:8080');
     });
 

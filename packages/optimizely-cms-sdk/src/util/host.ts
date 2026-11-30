@@ -11,17 +11,15 @@ export type GetHostOptions = {
   trustProxy?: boolean;
   /**
    * Protocol to use when no trusted header provides one. Defaults to the
-   * request URL's protocol, or `'http'` for localhost and `'https'` otherwise.
+   * request URL's protocol, or `'https'`.
    */
   protocol?: Protocol;
 };
 
-const LOOPBACK_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
 const EXPLICIT_PORT = /:\d+$/;
 const QUOTED_VALUE = /^"(.*)"$/;
 
-const firstValue = (value?: string | null) =>
-  value?.split(',')[0].trim() || undefined;
+const firstValue = (value?: string | null) => value?.split(',')[0].trim() || undefined;
 
 const unquote = (value: string) => value.replace(QUOTED_VALUE, '$1');
 
@@ -33,11 +31,14 @@ function asProtocol(value?: string): Protocol | undefined {
 function parseForwarded(value: string | null): Record<string, string> {
   const pairs = (firstValue(value) ?? '')
     .split(';')
-    .map((pair) => pair.split('='))
-    .filter((parts) => parts.length > 1);
+    .map(pair => pair.split('='))
+    .filter(parts => parts.length > 1);
 
   return Object.fromEntries(
-    pairs.map(([key, ...rest]) => [key.trim().toLowerCase(), unquote(rest.join('=').trim())]),
+    pairs.map(([key, ...rest]) => [
+      key.trim().toLowerCase(),
+      unquote(rest.join('=').trim()),
+    ]),
   );
 }
 
@@ -47,7 +48,8 @@ function readProxyHeaders(headers: HeaderSource): ProxyInfo {
   return {
     host: forwarded.host || firstValue(headers.get('x-forwarded-host')),
     protocol:
-      asProtocol(forwarded.proto) ?? asProtocol(firstValue(headers.get('x-forwarded-proto'))),
+      asProtocol(forwarded.proto) ??
+      asProtocol(firstValue(headers.get('x-forwarded-proto'))),
     port: firstValue(headers.get('x-forwarded-port')),
   };
 }
@@ -82,10 +84,7 @@ export function getHost(
   if (!host) return undefined;
 
   const protocol =
-    proxy.protocol ??
-    options.protocol ??
-    asProtocol(requestUrl?.protocol) ??
-    (LOOPBACK_HOST.test(host) ? 'http' : 'https');
+    proxy.protocol ?? options.protocol ?? asProtocol(requestUrl?.protocol) ?? 'https';
 
   return toOrigin(protocol, host, proxy.port);
 }

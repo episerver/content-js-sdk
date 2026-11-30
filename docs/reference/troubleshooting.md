@@ -212,8 +212,9 @@ config({
 });
 ```
 
-You can also pass `host` to a single `getContentByPath()` call. See
-[`config()`](./config.md).
+You can also pass `host` to a single `getContentByPath()` call. To serve several sites
+from one deployment, read it from the request with `getHost()`. See
+[Serve several sites from one CMS](../guides/multi-site.md).
 
 ### `GraphFragmentThresholdError: Fragment generation for "<type>" produced <n> inner fragments`
 
