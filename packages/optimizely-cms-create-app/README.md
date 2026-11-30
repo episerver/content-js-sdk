@@ -135,6 +135,7 @@ initReactComponentRegistry({
 | `@optimizely/cms-cli` | CLI for syncing content types to CMS |
 | `optimizely.config.mjs` | Configuration for the CLI |
 | `.env` | Environment variables (API keys, CMS credentials) |
+| `.gitignore` | Gets a `.env` entry (or is created) unless `.env` is already ignored |
 | `[...slug]/page.tsx` | Catch-all route for rendering CMS pages |
 | `opti-push` script | Shortcut for `optimizely-cms-cli manifest push` |
 

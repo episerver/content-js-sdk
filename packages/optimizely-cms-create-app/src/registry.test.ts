@@ -1,7 +1,15 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { FRAMEWORKS, TEMPLATES, TEMPLATE_NAMES, getFrameworkLabel } from './registry.js';
 
+const MONOREPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+
 const frameworkKeys = FRAMEWORKS.map(it => it.key);
+
+const readGitignoreLines = (source: string) =>
+  fs.readFileSync(path.join(MONOREPO_ROOT, source, '.gitignore'), 'utf-8').split('\n').map(it => it.trim());
 
 describe('getFrameworkLabel', () => {
   it.each([
@@ -20,6 +28,12 @@ describe('registry', () => {
 
   it('references only registered frameworks from templates', () =>
     TEMPLATES.forEach(it => expect(frameworkKeys).toContain(it.framework)));
+
+  // Generated projects get only the template's own .gitignore, not the monorepo root's
+  it.each(TEMPLATES.map(it => [it.name, it.source]))('%s source ships a .gitignore covering .env and node_modules', (_, source) =>
+    expect(readGitignoreLines(source)).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^\/?\.env\*?$/), expect.stringMatching(/^\/?node_modules\/?$/)]),
+    ));
 
   it('offers at least one template per framework', () =>
     frameworkKeys.forEach(key => expect(TEMPLATES.some(it => it.framework === key)).toBe(true)));

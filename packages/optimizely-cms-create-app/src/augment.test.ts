@@ -4,13 +4,16 @@ import path from 'node:path';
 import * as p from '@clack/prompts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { augmentProject } from './augment.js';
+import { ensureGitIgnored } from './gitignore.js';
 import { getScaffoldDir } from './template.js';
 import type { ScaffoldOptions } from './types.js';
 import { exec } from './utils.js';
 
 const spinner = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn() }));
 
-vi.mock('@clack/prompts', () => ({ spinner: () => spinner, note: vi.fn(), outro: vi.fn() }));
+vi.mock('@clack/prompts', () => ({ spinner: () => spinner, note: vi.fn(), outro: vi.fn(), log: { info: vi.fn() } }));
+
+vi.mock('./gitignore.js', () => ({ ensureGitIgnored: vi.fn() }));
 
 vi.mock('./utils.js', async importOriginal => ({
   ...(await importOriginal<typeof import('./utils.js')>()),
@@ -75,6 +78,23 @@ describe('augmentProject', () => {
 
     expect(read('optimizely.config.mjs')).toBe(readScaffold('optimizely.config.mjs'));
     expect(read('.env')).toBe(readScaffold('env.template'));
+  });
+
+  it('makes sure .env is git-ignored and says so when the .gitignore changed', async () => {
+    vi.mocked(ensureGitIgnored).mockReturnValueOnce(true);
+
+    await augmentProject(OPTIONS);
+
+    expect(ensureGitIgnored).toHaveBeenCalledWith(projectDir, '.env');
+    expect(p.log.info).toHaveBeenCalledWith('Added .env to .gitignore.');
+  });
+
+  it('stays quiet when .env was already git-ignored', async () => {
+    vi.mocked(ensureGitIgnored).mockReturnValueOnce(false);
+
+    await augmentProject(OPTIONS);
+
+    expect(p.log.info).not.toHaveBeenCalled();
   });
 
   it('puts the client in lib/ and the catch-all page in app/ without a src directory', async () => {
