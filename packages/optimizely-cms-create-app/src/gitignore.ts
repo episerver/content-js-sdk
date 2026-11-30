@@ -2,11 +2,15 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-// Literal fallback outside a git repo; git itself resolves every other pattern
+// Literal fallback outside a git repo; like git, the last matching rule (or its `!` negation) wins
 const hasLiteralRule = (content: string, entry: string) => {
   const rules = [entry, `/${entry}`, `${entry}*`, `/${entry}*`];
+  const lastMatch = content
+    .split('\n')
+    .map(line => line.trim())
+    .findLast(line => rules.includes(line.replace(/^!/, '')));
 
-  return content.split('\n').some(line => rules.includes(line.trim()));
+  return lastMatch !== undefined && !lastMatch.startsWith('!');
 };
 
 // --no-index also answers for files git already tracks

@@ -74,6 +74,17 @@ describe('ensureGitIgnored', () => {
     expect(readGitignore()).toBe(`/node_modules\n${rule}\n`);
   });
 
+  it.each([
+    ['.env*\n!.env\n', true],
+    ['!.env\n.env\n', false],
+  ])('lets the last matching rule win outside a repo (%j)', (content, appended) => {
+    gitExits(NOT_A_REPO);
+    writeGitignore(content);
+
+    expect(ensureGitIgnored(dir, '.env')).toBe(appended);
+    expect(readGitignore()).toBe(appended ? `${content}.env\n` : content);
+  });
+
   it('appends outside a repo when only a longer name is listed', () => {
     gitExits(NOT_A_REPO);
     writeGitignore('.env.local\n');
