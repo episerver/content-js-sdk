@@ -86,7 +86,8 @@ export type GraphQueryOptions = {
   /**
    * Application host to filter paths by, for a CMS instance serving several
    * sites. Only applies to lookups by path; ignored when content is addressed
-   * by key.
+   * by key. A URL base including the scheme, e.g. `https://example.com`; use
+   * `getHost()` to derive it from the incoming request.
    * Overrides the global `host` setting in `GraphOptions`.
    */
   host?: string;
