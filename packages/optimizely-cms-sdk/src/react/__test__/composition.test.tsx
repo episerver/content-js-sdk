@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 
-import { initReactComponentRegistry, OptimizelyComposition, type ComponentContainerProps } from '../server.js';
+import { initReactComponentRegistry, withEditableRoot, OptimizelyComposition, type ComponentContainerProps } from '../server.js';
 import type { ExperienceNode } from '../../infer.js';
 import { renderServer } from './renderServer.js';
 
@@ -21,13 +21,14 @@ const componentNode = (key: string, extra: Record<string, unknown> = {}): Experi
     ...extra,
   }) as ExperienceNode;
 
-function Card({ content, displaySettings }: { content: { title: string }; displaySettings?: object }) {
+function CardView({ content, displaySettings }: { content: { title: string }; displaySettings?: object }) {
   return (
     <p data-testid='card' data-settings={JSON.stringify(displaySettings ?? null)}>
       {content.title}
     </p>
   );
 }
+const Card = withEditableRoot(CardView);
 
 beforeEach(() => initReactComponentRegistry({ resolver: { Card } }));
 
@@ -49,22 +50,55 @@ describe('OptimizelyComposition', () => {
     expect(container).toHaveTextContent('???');
   });
 
-  test('wraps a component node in a full-width block with its display settings', async () => {
+  test('renders a component node with its display settings', async () => {
     const { getByTestId } = await renderServer(<OptimizelyComposition nodes={[componentNode('card-1')]} />);
     const card = getByTestId('card');
 
     expect(card).toHaveTextContent('card-1');
     expect(card).toHaveAttribute('data-settings', '{"size":"large"}');
-    expect(card.parentElement).toHaveStyle({ width: '100%', display: 'block' });
-    expect(card.parentElement).not.toHaveAttribute('data-epi-block-id');
+    expect(card).not.toHaveAttribute('data-epi-block-id');
   });
 
-  test('marks the default wrapper for the editor in edit mode', async () => {
+  test('puts the editor marker on the component own element in edit mode', async () => {
     const node = componentNode('card-1', { __context: editContext });
 
     const { getByTestId } = await renderServer(<OptimizelyComposition nodes={[node]} />);
 
+    const card = getByTestId('card');
+
+    expect(card).toHaveAttribute('data-epi-block-id', 'card-1');
+    expect(card.parentElement).not.toHaveAttribute('data-epi-block-id');
+  });
+
+  test('wraps a component that does not handle preview attributes itself', async () => {
+    initReactComponentRegistry({ resolver: { Card: ({ content }: { content: { title: string } }) => <p data-testid='card'>{content.title}</p> } });
+    const node = componentNode('card-1', { __context: editContext });
+
+    const { getByTestId } = await renderServer(<OptimizelyComposition nodes={[node]} />);
+
+    expect(getByTestId('card')).not.toHaveAttribute('data-epi-block-id');
     expect(getByTestId('card').parentElement).toHaveAttribute('data-epi-block-id', 'card-1');
+  });
+
+  test('wraps a fragment root and a root with a conflicting attribute', async () => {
+    const node = componentNode('card-1', { __context: editContext });
+    const Fragmented = withEditableRoot(() => (
+      <>
+        <p data-testid='a' />
+        <p data-testid='b' />
+      </>
+    ));
+    const Conflicting = withEditableRoot(() => <p data-testid='card' data-epi-block-id='other' />);
+
+    initReactComponentRegistry({ resolver: { Card: Fragmented } });
+    const first = await renderServer(<OptimizelyComposition nodes={[node]} />);
+    expect(first.getByTestId('a').parentElement).toHaveAttribute('data-epi-block-id', 'card-1');
+    first.unmount();
+
+    initReactComponentRegistry({ resolver: { Card: Conflicting } });
+    const second = await renderServer(<OptimizelyComposition nodes={[node]} />);
+    expect(second.getByTestId('card')).toHaveAttribute('data-epi-block-id', 'other');
+    expect(second.getByTestId('card').parentElement).toHaveAttribute('data-epi-block-id', 'card-1');
   });
 
   test('uses a custom ComponentWrapper with the node and display settings', async () => {

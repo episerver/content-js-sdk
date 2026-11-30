@@ -5,6 +5,7 @@ import '@testing-library/jest-dom/vitest';
 import {
   initReactComponentRegistry,
   OptimizelyGridSection,
+  withEditableRoot,
   type ComponentContainerProps,
   type StructureContainerProps,
 } from '../server.js';
@@ -46,12 +47,9 @@ const componentNode = (key: string, extra: Record<string, unknown> = {}): Experi
   }) as ExperienceNode;
 
 const editableComponentNode = (key: string) =>
-  componentNode(key, {
-    __context: editContext,
-    component: { __typename: 'Card', title: key, __context: editContext },
-  });
+  componentNode(key, { __context: editContext });
 
-function Card({ content, displaySettings }: { content: { title: string }; displaySettings?: object }) {
+function CardView({ content, displaySettings }: { content: { title: string }; displaySettings?: object }) {
   return (
     <p data-testid='card' data-settings={JSON.stringify(displaySettings ?? null)}>
       {content.title}
@@ -62,6 +60,7 @@ function Card({ content, displaySettings }: { content: { title: string }; displa
 function Row({ children }: { children?: React.ReactNode }) {
   return <div data-testid='row'>{children}</div>;
 }
+const Card = withEditableRoot(CardView);
 
 beforeEach(() => initReactComponentRegistry({ resolver: { Card } }));
 
@@ -157,10 +156,10 @@ describe('OptimizelyGridSection containers', () => {
 });
 
 describe('OptimizelyGridSection components', () => {
-  test('wrap the component itself in its preview attributes in edit mode', async () => {
+  test('put the preview attributes on the component own element in edit mode', async () => {
     const { getByTestId } = await renderServer(<OptimizelyGridSection nodes={[editableComponentNode('card-1')]} />);
 
-    expect(getByTestId('card').parentElement).toHaveAttribute('data-epi-block-id', 'card-1');
+    expect(getByTestId('card')).toHaveAttribute('data-epi-block-id', 'card-1');
   });
 
   test('leave preview attributes to a ComponentWrapper when one is given', async () => {

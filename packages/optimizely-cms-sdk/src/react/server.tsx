@@ -108,6 +108,40 @@ export function initReactComponentRegistry(options: InitOptions) {
   initComponentRegistry(options);
 }
 
+/**
+ * Lets a component receive the editor's preview attributes on its root element,
+ * so `OptimizelyComponent` adds no extra wrapper `div` in edit mode.
+ *
+ * A root that is not a single DOM element, or that already has a different value
+ * for one of the attributes, still gets the wrapper `div`.
+ */
+export function withEditableRoot<P extends object>(
+  Component: (props: P) => ReactNode | Promise<ReactNode>,
+) {
+  function WithPreviewAttrs({
+    previewAttrs,
+    ...props
+  }: P & { previewAttrs?: Record<string, unknown> }) {
+    const apply = (out: ReactNode) => {
+      if (!previewAttrs) return out;
+      const root =
+        React.isValidElement<Record<string, unknown>>(out) && typeof out.type === 'string' ?
+          out
+        : null;
+      const conflicts =
+        root && Object.entries(previewAttrs).some(([k, v]) => k in root.props && root.props[k] !== v);
+      return root && !conflicts ?
+          React.cloneElement(root, previewAttrs)
+        : <div {...previewAttrs}>{out}</div>;
+    };
+
+    const out = Component(props as unknown as P);
+    return out instanceof Promise ? out.then(apply) : apply(out);
+  }
+  WithPreviewAttrs.hasEditableRoot = true;
+  return WithPreviewAttrs;
+}
+
 /** Props for the {@linkcode OptimizelyComponent} component */
 type OptimizelyComponentProps = {
   /** Data read from the CMS */
@@ -164,17 +198,20 @@ export async function OptimizelyComponent({
 
       span.setAttribute(SemanticAttributes.OPTI_COMPONENT_FOUND, true);
 
-      const element = (
-        <Component
-          content={contentProps}
-          displaySettings={displaySettings}
-          {...componentProps}
-        />
-      );
+      const props = { content: contentProps, displaySettings, ...componentProps };
+      const { previewAttrs } = resolved;
 
-      return resolved.previewAttrs ?
-          <div {...resolved.previewAttrs}>{element}</div>
-        : element;
+      if (previewAttrs) {
+        // A component that sets `hasEditableRoot` puts `previewAttrs` on its own root element.
+        // Every other component keeps the wrapper div.
+        return (Component as any).hasEditableRoot ?
+            <Component {...props} previewAttrs={previewAttrs} />
+          : <div {...previewAttrs}>
+              <Component {...props} />
+            </div>;
+      }
+
+      return <Component {...props} />;
     },
   );
 }
@@ -195,7 +232,8 @@ export type ComponentContainer = (props: ComponentContainerProps) => JSX.Element
 
 /**
  * Default wrapper for components when in preview mode.
- * Adds necessary preview attributes to the wrapper div.
+ * Hands the preview attributes to `OptimizelyComponent`, which puts them on the
+ * component's root element, so no extra wrapper div is rendered.
  * */
 function DefaultComponentWrapper({
   children,
@@ -204,17 +242,9 @@ function DefaultComponentWrapper({
 }: ComponentContainerProps) {
   const { pa } = getPreviewUtils(node);
 
-  // Clone children and inject displaySettings if it's a valid React element
-  const childrenWithProps =
-    React.isValidElement(children) && displaySettings ?
-      React.cloneElement(children, { displaySettings } as any)
+  return React.isValidElement(children) ?
+      React.cloneElement(children, { ...pa(node), displaySettings } as any)
     : children;
-
-  return (
-    <div {...pa(node)} style={{ width: '100%', display: 'block' }}>
-      {childrenWithProps}
-    </div>
-  );
 }
 
 export function OptimizelyComposition({
