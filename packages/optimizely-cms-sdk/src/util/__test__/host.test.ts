@@ -45,6 +45,13 @@ describe('getHost', () => {
       };
       expect(getHost(readonlyHeaders)).toBe('https://a.example.com');
     });
+
+    it('treats a headers object with its own headers property as headers', () => {
+      const nextHeaders = Object.assign(headers({ host: 'a.example.com' }), {
+        headers: {},
+      });
+      expect(getHost(nextHeaders)).toBe('https://a.example.com');
+    });
   });
 
   describe('with a Request', () => {

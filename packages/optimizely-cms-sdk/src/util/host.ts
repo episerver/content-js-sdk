@@ -54,6 +54,10 @@ function readProxyHeaders(headers: HeaderSource): ProxyInfo {
   };
 }
 
+// Next.js `headers()` objects also carry a `headers` property, so check `url` instead.
+const isRequest = (source: Request | HeaderSource): source is Request =>
+  typeof (source as Request).url === 'string';
+
 function toOrigin(protocol: Protocol, host: string, port?: string) {
   try {
     const url = new URL(`${protocol}://${host}`);
@@ -76,8 +80,9 @@ export function getHost(
   source: Request | HeaderSource,
   options: GetHostOptions = {},
 ): string | undefined {
-  const requestUrl = 'headers' in source ? new URL(source.url) : undefined;
-  const headers = 'headers' in source ? source.headers : source;
+  const request = isRequest(source) ? source : undefined;
+  const requestUrl = request && new URL(request.url);
+  const headers = request?.headers ?? (source as HeaderSource);
   const proxy = options.trustProxy ? readProxyHeaders(headers) : {};
 
   const host = proxy.host ?? firstValue(headers.get('host')) ?? requestUrl?.host;
