@@ -14,6 +14,7 @@ export {
   PropertyGroupRegistry,
   ContentTypeRegistry,
   MayContainRegistry,
+  MayContainKey,
 } from './model/index.js';
 
 // GraphQL

@@ -30,4 +30,6 @@ export interface RegistryData {
   components: { slot: string; local: string; tags?: string }[];
   /** Keys of content types no component was found for. */
   missingComponents: string[];
+  /** The project has React component files, so the registry sets up the React component registry. */
+  react: boolean;
 }

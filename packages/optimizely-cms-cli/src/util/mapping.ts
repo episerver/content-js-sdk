@@ -171,6 +171,7 @@ const hasTypeConstraints = (property: PropertyObject): boolean =>
 function findConstraintError(
   target: PropertyObject,
   location: string,
+  parentKey: string,
 ): string | undefined {
   const isContentReference = target.type === 'contentReference';
   const hasConstraints = hasTypeConstraints(target);
@@ -181,7 +182,7 @@ function findConstraintError(
   for (const name of ['allowedTypes', 'restrictedTypes']) {
     if (!Array.isArray(target[name])) continue;
     const keys: string[] = target[name].map((t: any) =>
-      typeof t === 'string' ? t : t?.key,
+      extractKeyName(t, parentKey),
     );
     const dupes = [...new Set(keys.filter((k, i) => keys.indexOf(k) !== i))];
     if (dupes.length > 0) {
@@ -243,7 +244,7 @@ export const validateContentAreaConstraints = (
 
       const location = `Content type "${contentType.key}", property "${propName}" (${String(target.type)})`;
 
-      return findConstraintError(target, location) ?? [];
+      return findConstraintError(target, location, contentType.key) ?? [];
     }),
   ),
 });
