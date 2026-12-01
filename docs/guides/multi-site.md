@@ -149,7 +149,8 @@ When several proxies are chained, each header holds a comma-separated list, and
 >
 > Anyone can send `X-Forwarded-Host: shop.example.com` and so fetch another site's
 > content. That is why `trustProxy` is off by default. Turn it on only when every request
-> passes through a proxy that sets or overwrites these headers.
+> passes through a proxy that overwrites these headers. A proxy that appends to them
+> leaves the visitor's value first, and `getHost()` uses it.
 
 ## Run several sites locally
 
