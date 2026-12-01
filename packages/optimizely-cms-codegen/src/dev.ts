@@ -10,7 +10,7 @@ const cliPath = path.join(__dirname, 'cli.js');
 // Get dev command from args, default to "next dev"
 const devCommand = process.argv.slice(2).join(' ') || 'next dev';
 
-// Run typegen watch and dev server concurrently
+// Run the codegen watcher and dev server concurrently
 const require = createRequire(import.meta.url);
 const concurrentlyBin = path.join(
   path.dirname(require.resolve('concurrently/package.json')),

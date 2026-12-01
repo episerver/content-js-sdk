@@ -202,7 +202,7 @@ export function initRegistry(extraComponents = {}) {
 }
 ```
 
-`initRegistry` takes an optional map for components typegen can't find, or to override generated ones:
+`initRegistry` takes an optional map for components codegen can't find, or to override generated ones:
 
 ```tsx
 initRegistry({ BlankSection });
@@ -344,7 +344,7 @@ A display template that has no `contentType`, such as one scoped by `baseType` o
 
 If two components claim the same slot, the first file (sorted by path) wins and a warning names the one ignored. A component defined next to its content type always beats an inferred one. Content types with no component are listed in a warning.
 
-Only string literals are read, so `key: MY_KEY` isn't picked up. Anything typegen can't match goes through `initRegistry({ ... })`.
+Only string literals are read, so `key: MY_KEY` isn't picked up. Anything codegen can't match goes through `initRegistry({ ... })`.
 
 ### `global.d.ts`
 
@@ -438,8 +438,8 @@ Add to your `package.json`:
   "scripts": {
     "dev": "opti-dev next dev --experimental-https",
     "build": "opti-codegen && next build",
-    "typegen": "opti-codegen",
-    "typegen:watch": "opti-codegen --watch",
+    "codegen": "opti-codegen",
+    "codegen:watch": "opti-codegen --watch",
     "typecheck": "opti-codegen && tsc --noEmit"
   }
 }
@@ -450,7 +450,7 @@ Add to your `package.json`:
 - **Run before build** - Always generate types before building: `opti-codegen && next build`
 - **Use opti-dev** - Prefer `opti-dev` over `opti-codegen --watch` for development
 - **Don't edit generated files** - `registry.ts` and `global.d.ts` are auto-generated
-- **Commit generated files** - `registry.ts` and `global.d.ts` belong in git, so a fresh clone builds without running typegen first. CI can run `opti-codegen --check` to catch a stale registry
+- **Commit generated files** - `registry.ts` and `global.d.ts` belong in git, so a fresh clone builds without running codegen first. CI can run `opti-codegen --check` to catch a stale registry
 
 ## Integration
 
