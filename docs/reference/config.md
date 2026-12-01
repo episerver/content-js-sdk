@@ -125,14 +125,14 @@ The options are grouped in three levels:
 
 #### `query`
 
-| Option            | Type                 | Default                        | Description                                                                                                                                             |
-| ----------------- | -------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cache`           | `boolean`            | `true`, or `false` with `auth` | Lets Graph serve a cached response                                                                                                                      |
-| `stored`          | `boolean`            | `true`, or `false` with `auth` | Sends queries as stored queries, so Graph reuses the query plan for identical query text                                                                |
-| `slot`            | `'Current' \| 'New'` | `'Current'`                    | Which index to query during a smooth rebuild of Graph. `'New'` queries the index being built                                                            |
-| `host`            | `string`             | None                           | Only return content whose URL base matches, such as `'https://example.com'`. Applies to lookups by path only. See [Multi-site](../guides/multi-site.md) |
-| `publishedOnly`   | `boolean`            | `true`                         | Only return content whose status is `Published`. Matters only under `auth`. See [Authentication](../guides/authentication.md)                           |
-| `resolveTaxonomy` | `boolean`            | `false`                        | Resolve category keys into full terms, as `_metadata.resolvedCategories`. See [Taxonomy](../guides/taxonomy.md)                                         |
+| Option            | Type                 | Default                        | Description                                                                                                                   |
+| ----------------- | -------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `cache`           | `boolean`            | `true`, or `false` with `auth` | Lets Graph serve a cached response                                                                                            |
+| `stored`          | `boolean`            | `true`, or `false` with `auth` | Sends queries as stored queries, so Graph reuses the query plan for identical query text                                      |
+| `slot`            | `'Current' \| 'New'` | `'Current'`                    | Which index to query during a smooth rebuild of Graph. `'New'` queries the index being built                                  |
+| `host`            | `string`             | None                           | Only return content whose URL base matches, such as `'https://example.com'`. Applies to lookups by path only                  |
+| `publishedOnly`   | `boolean`            | `true`                         | Only return content whose status is `Published`. Matters only under `auth`. See [Authentication](../guides/authentication.md) |
+| `resolveTaxonomy` | `boolean`            | `false`                        | Resolve category keys into full terms, as `_metadata.resolvedCategories`. See [Taxonomy](../guides/taxonomy.md)               |
 
 Which methods honour each `query` option is listed per method in
 [`GraphClient`](./graph-client.md).
@@ -245,11 +245,11 @@ const contact = await getClient().getContentByPath('/en/contact/', {
 });
 ```
 
-To read the URL base from the incoming request, use [`getHost()`](#gethostsource-options).
-
 `host` applies to `getContentByPath()`, and to `getPath()` and `getItems()` when you pass
-them a URL path. Lookups by key ignore it. See
-[Serve several sites from one CMS](../guides/multi-site.md).
+them a URL path. Lookups by key ignore it.
+
+To read the URL base from the incoming request, use [`getHost()`](#gethostsource-options).
+See [Serve several sites from one CMS](../guides/multi-site.md).
 
 ### Raising the fragment limit
 

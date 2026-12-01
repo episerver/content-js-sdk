@@ -29,16 +29,15 @@ function asProtocol(value?: string): Protocol | undefined {
 }
 
 function parseForwarded(value: string | null): Record<string, string> {
-  const pairs = (firstValue(value) ?? '')
-    .split(';')
-    .map(pair => pair.split('='))
-    .filter(parts => parts.length > 1);
-
   return Object.fromEntries(
-    pairs.map(([key, ...rest]) => [
-      key.trim().toLowerCase(),
-      unquote(rest.join('=').trim()),
-    ]),
+    (firstValue(value) ?? '')
+      .split(';')
+      .map(pair => pair.split('='))
+      .filter(parts => parts.length > 1)
+      .map(([key, ...rest]) => [
+        key.trim().toLowerCase(),
+        unquote(rest.join('=').trim()),
+      ]),
   );
 }
 
@@ -80,9 +79,8 @@ export function getHost(
   source: Request | HeaderSource,
   options: GetHostOptions = {},
 ): string | undefined {
-  const request = isRequest(source) ? source : undefined;
-  const requestUrl = request && new URL(request.url);
-  const headers = request?.headers ?? (source as HeaderSource);
+  const requestUrl = isRequest(source) ? new URL(source.url) : undefined;
+  const headers = isRequest(source) ? source.headers : source;
   const proxy = options.trustProxy ? readProxyHeaders(headers) : {};
 
   const host = proxy.host ?? firstValue(headers.get('host')) ?? requestUrl?.host;

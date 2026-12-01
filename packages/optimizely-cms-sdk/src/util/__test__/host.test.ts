@@ -106,16 +106,7 @@ describe('getHost', () => {
       expect(getHost(headers(proxied), trusted)).toBe('https://www.example.com');
     });
 
-    it('uses X-Forwarded-* over Host', () => {
-      const init = {
-        host: 'internal:3000',
-        'x-forwarded-host': 'www.example.com',
-        'x-forwarded-proto': 'https',
-      };
-      expect(getHost(headers(init), trusted)).toBe('https://www.example.com');
-    });
-
-    it('uses the first value from chained proxies', () => {
+    it('uses the first X-Forwarded-* value from chained proxies over Host', () => {
       const init = {
         host: 'internal',
         'x-forwarded-host': 'www.example.com, cdn.example.net',
