@@ -120,6 +120,9 @@ const content = await getClient().getContentByPath('/en/contact/', {
 });
 ```
 
+To take the site from the incoming request, see
+[Serve several sites from one CMS](../guides/multi-site.md).
+
 ## getContent()
 
 Fetches one content item by its key.
@@ -217,9 +220,9 @@ client.getPreviewContent(params: PreviewParams, options?: GraphGetPreviewOptions
   [Options by method](#options-by-method). Also:
   - `forceMediaToken` — forces the preview token into every media URL from `src()`,
     `getSrcset()` and rich-text images. Not recommended: the token changes on every save,
-    so every image and video reloads each time. A preview component adds the token only
-    to media that fails to load. Use this only on a preview route that runs no client
-    code. Default: `false`.
+    so every image and video reloads each time. A preview component adds the token only to
+    media that fails to load. Use this only on a preview route that runs no client code.
+    Default: `false`.
 
 ### Returns
 

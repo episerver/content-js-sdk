@@ -72,6 +72,7 @@ Standalone pages, one topic each. Read them in any order.
 ### Fetching content
 
 - [Authentication](./guides/authentication.md): fetch restricted content and drafts
+- [Multi-site](./guides/multi-site.md): serve several sites from one CMS with `host`
 - [Request context](./guides/request-context.md): share per-request data with components
 - [Validating external data](./guides/validating-external-data.md): check data from other
   GraphQL clients

@@ -22,6 +22,8 @@ export {
   getClient,
   config,
 } from './graph/index.js';
+export { getHost } from './util/host.js';
+export type { GetHostOptions } from './util/host.js';
 
 // GraphQL types
 export type {
