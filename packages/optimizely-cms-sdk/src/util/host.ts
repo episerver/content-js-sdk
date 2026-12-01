@@ -53,9 +53,10 @@ function readProxyHeaders(headers: HeaderSource): ProxyInfo {
   };
 }
 
-// Next.js `headers()` objects also carry a `headers` property, so check `url` instead.
+// Next.js `headers()` has a `headers` property and Koa's request a relative `url`, so check both.
 const isRequest = (source: Request | HeaderSource): source is Request =>
-  typeof (source as Request).url === 'string';
+  typeof (source as Request).url === 'string' &&
+  typeof (source as Request).headers?.get === 'function';
 
 function toOrigin(protocol: Protocol, host: string, port?: string) {
   try {

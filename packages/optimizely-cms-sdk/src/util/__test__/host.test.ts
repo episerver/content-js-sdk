@@ -54,6 +54,15 @@ describe('getHost', () => {
     });
   });
 
+  it('treats a framework request with plain-object headers as headers', () => {
+    const koaRequest = {
+      url: '/en/',
+      headers: { host: 'a.example.com' },
+      get: (name: string) => (name === 'host' ? 'a.example.com' : ''),
+    };
+    expect(getHost(koaRequest)).toBe('https://a.example.com');
+  });
+
   describe('with a Request', () => {
     it('uses the request URL protocol', () => {
       const request = new Request('http://www.example.com/en/', {
