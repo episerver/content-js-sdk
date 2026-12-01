@@ -2,7 +2,7 @@
 import chokidar from 'chokidar';
 import path from 'node:path';
 import type { FSWatcher } from 'chokidar';
-import { generate, loadConfig, IGNORED_DIRS } from './generator.js';
+import { generate, watchTargets, IGNORED_DIRS } from './generator.js';
 
 const PREFIX = '[cms-codegen]';
 const root = process.cwd();
@@ -12,7 +12,8 @@ const checkMode = args.includes('--check');
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-function logSuccess({ files, registryFile }: { files: string[]; registryFile: string }) {
+function logSuccess({ files, registryFile, warnings }: { files: string[]; registryFile: string; warnings: string[] }) {
+  for (const w of warnings) console.warn(`${PREFIX} ${w}`);
   console.log(
     `${PREFIX} ✓ Generated registry for ${files.length} components in ${path.relative(root, registryFile)}`,
   );
@@ -40,7 +41,8 @@ function regenerate() {
 async function main() {
   if (checkMode) {
     try {
-      const { stale } = await generate(root, { check: true });
+      const { stale, warnings } = await generate(root, { check: true });
+      for (const w of warnings) console.warn(`${PREFIX} ${w}`);
       if (stale.length === 0) return console.log(`${PREFIX} ✓ Generated files are up to date`);
       console.error(
         `${PREFIX} ✗ Out of date: ${stale.map(f => path.relative(root, f)).join(', ')}. Run opti-codegen and commit the result.`,
@@ -77,14 +79,7 @@ let watcher: FSWatcher | undefined;
 async function watch() {
   await watcher?.close();
 
-  const config = await loadConfig(root).catch(() => null);
-  const globs: string[] =
-    Array.isArray(config?.components) ?
-      config.components
-    : [config?.components || 'src/components/**/*.{ts,tsx}'];
-  // chokidar has no negated globs, so `!x` becomes an ignore entry
-  const patterns = globs.filter(g => !g.startsWith('!'));
-  const excluded = globs.filter(g => g.startsWith('!')).map(g => g.slice(1));
+  const { patterns, excluded } = await watchTargets(root);
 
   watcher = chokidar.watch([...patterns, CONFIG_FILE], {
     ignored: [...IGNORED_DIRS, '**/*.d.ts', '**/registry.ts', ...excluded],

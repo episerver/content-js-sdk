@@ -5,10 +5,11 @@ export default defineConfig({
     cli: 'src/cli.ts',
     dev: 'src/dev.ts',
     generator: 'src/generator.ts',
+    match: 'src/match.ts',
   },
   format: 'esm',
   platform: 'node',
   clean: true,
   dts: false,
-  external: [/^\.\/generator\.js$/],
+  external: [/^\.\/(generator|match)\.js$/],
 });

@@ -170,15 +170,12 @@ export default function Card() {}`
       );
       await fs.writeFile(path.join(dir, 'Plain.tsx'), `export const PlainContentType = contentType({ key: 'Plain' });`);
 
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      await generate(testRoot);
-
+      const { warnings } = await generate(testRoot);
       const registry = await fs.readFile(path.join(testRoot, 'src', 'registry.ts'), 'utf-8');
       expect(registry).toContain("import CardComponent, { tags as CardComponentTags } from './components/Card';");
       expect(registry).toContain("'Card': { default: CardComponent, tags: CardComponentTags },");
       expect(registry).not.toContain("'Plain'");
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('Plain'));
-      warn.mockRestore();
+      expect(warnings.join()).toContain('Plain');
     });
   });
 
@@ -202,16 +199,15 @@ export const TeaserBigDisplayTemplate = displayTemplate({ key: 'Big', contentTyp
       await fs.writeFile(path.join(dir, 'C.tsx'), `// uses TeaserContentType\nexport default function C() {}`);
       await fs.writeFile(path.join(dir, 'Hero.tsx'), `export default function Hero() {}`);
 
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      await generate(testRoot);
+      const { warnings } = await generate(testRoot);
 
       const registry = await fs.readFile(path.join(testRoot, 'src', 'registry.ts'), 'utf-8');
       expect(registry).toContain("'Teaser': TeaserComponent,");
       expect(registry).toContain("'Teaser:big': Teaser_bigComponent,");
       expect(registry).toContain("'Hero': HeroComponent,");
       expect(registry).not.toContain('/src/C');
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining("'Teaser' already has a component"));
-      warn.mockRestore();
+      expect(warnings.join()).toContain("'Teaser' already has a component");
+      expect(warnings.join()).toContain(path.join('src', 'B.tsx'));
     });
   });
 
@@ -408,14 +404,12 @@ export const HeroDisplayTemplate = displayTemplate({
     });
 
     it('skips a component whose tag is not a string literal', async () => {
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       await setup({
         'Hero.tsx': `export const HeroContentType = contentType({ key: 'Hero', baseType: '_component' });\nexport const tag = TAG;\nexport default function H() {}`,
       });
-      await generate(testRoot);
+      const { warnings } = await generate(testRoot);
       expect(await registry()).not.toContain("'Hero'");
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('tag must be a string literal'));
-      warn.mockRestore();
+      expect(warnings.join()).toContain('tag must be a string literal');
     });
   });
 });

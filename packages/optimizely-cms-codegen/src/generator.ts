@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import ts from 'typescript';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { matchComponents, type ParsedFile } from './match.js';
 
 /**
  * Folder for registry.ts: `src` (Vite, Next with src), else `app` (Next without src), else the root.
@@ -46,16 +47,16 @@ export async function loadConfig(root: string) {
 /**
  * Validate glob patterns are strings and relative paths
  */
-function validatePatterns(patterns: unknown): string[] {
+function validatePatterns(patterns: unknown, warnings: string[] = []): string[] {
   const normalized = Array.isArray(patterns) ? patterns : [patterns];
 
   const validated = normalized.filter((p): p is string => {
     if (typeof p !== 'string') {
-      console.warn(`[cms-codegen] Skipping non-string pattern: ${typeof p}`);
+      warnings.push(`Skipping non-string pattern: ${typeof p}`);
       return false;
     }
     if (path.isAbsolute(p)) {
-      console.warn(`[cms-codegen] Skipping absolute path pattern: ${p}`);
+      warnings.push(`Skipping absolute path pattern: ${p}`);
       return false;
     }
     return true;
@@ -75,11 +76,25 @@ function validatePatterns(patterns: unknown): string[] {
 export async function scanComponents(
   root: string,
   loaded?: Awaited<ReturnType<typeof loadConfig>>,
+  warnings: string[] = [],
 ): Promise<string[]> {
   const config = loaded === undefined ? await loadConfig(root) : loaded;
   if (!config?.components) return [];
 
-  return fg(validatePatterns(config.components), { cwd: root, absolute: true });
+  return fg(validatePatterns(config.components, warnings), { cwd: root, absolute: true });
+}
+
+/**
+ * What a watcher should watch: the config's `components` globs (`!x` entries split out as `excluded`).
+ * Uses the same pattern rules as scanComponents, so the watcher and generator never disagree.
+ */
+export async function watchTargets(root: string) {
+  const config = await loadConfig(root).catch(() => null);
+  const globs = config?.components ? validatePatterns(config.components) : [];
+  return {
+    patterns: globs.filter(g => !g.startsWith('!')),
+    excluded: globs.filter(g => g.startsWith('!')).map(g => g.slice(1)),
+  };
 }
 
 // Build output and tool folders; dot folders (`.next`, `.turbo`, `.vercel`) are skipped by the globs and listed here for the watcher.
@@ -93,7 +108,7 @@ export const IGNORED_DIRS = ['**/node_modules/**', '**/dist/**', '**/build/**', 
 // baseTypes whose keys are valid entries in `mayContainTypes`
 const MAY_CONTAIN_BASE_TYPES = new Set(['_page', '_experience', '_folder']);
 
-interface FileData {
+export interface FileData {
   contentTypeNames: string[];
   contractNames: string[];
   displayTemplateNames: string[];
@@ -234,7 +249,7 @@ function resolveImportPath(file: string, registryFile: string): string {
 // Registry Generation
 // ============================================================================
 
-interface RegistryData {
+export interface RegistryData {
   imports: string[];
   contentTypes: string[];
   contracts: string[];
@@ -247,97 +262,11 @@ interface RegistryData {
   missingComponents: string[];
 }
 
-interface ParsedFile {
-  file: string;
-  parsed: FileData;
-  importPath: string;
-}
-
-const stripSuffix = (name: string) => name.replace(/ContentType$/, '');
-const ownTypes = ({ parsed }: ParsedFile) => parsed.keys.filter(k => k.isContentType);
-
-/**
- * Pick the content type slot a file's default export fills, or undefined when none is found.
- * In order: the file's own content type, a tagged display template it imports, its file name, a content type it imports.
- * `rank` is 1 for an import-only match, so a helper file never beats a file matched more directly.
- * shortcut: a file with several keyed content types gets no component; upgrade if that is common.
- */
-function resolveSlot(
-  { file, parsed }: ParsedFile,
-  own: FileData['keys'],
-  typeKeys: Map<string, string>,
-  templates: Map<string, FileData['templates'][number]>,
-): { key: string; tag?: string; rank: number } | undefined {
-  if (own.length === 1) return { key: own[0].key, tag: parsed.tag, rank: 0 };
-
-  const imported = [...parsed.imports];
-  const tagged = imported.map(n => templates.get(n)).filter(t => t?.contentType && t.tag);
-  if (tagged.length === 1) return { key: tagged[0]!.contentType!, tag: tagged[0]!.tag, rank: 0 };
-
-  const base = path.basename(file).replace(/\.\w+$/, '');
-  const byName = [...typeKeys].find(([name, key]) => key === base || stripSuffix(name) === base);
-  if (byName) return { key: byName[1], tag: parsed.tag, rank: 0 };
-
-  const types = imported.filter(n => typeKeys.has(n));
-  if (types.length === 1) return { key: typeKeys.get(types[0])!, tag: parsed.tag, rank: 1 };
-}
-
-/**
- * Register each file's default export as the component for its slot (`Key` or `Key:tag`).
- * Direct matches go before import-only ones, so a helper file never takes a slot from the real component;
- * a later duplicate is ignored, with a warning unless it lost to a file's own content type.
- */
-function collectComponents(
-  parsedFiles: ParsedFile[],
-  typeKeys: Map<string, string>,
-  templates: Map<string, FileData['templates'][number]>,
-  data: RegistryData,
-) {
-  const candidates = parsedFiles.flatMap(pf => {
-    const own = ownTypes(pf);
-    if (!pf.parsed.hasDefaultExport || own.length > 1) return [];
-    if (pf.parsed.badTag) {
-      console.warn(`[cms-codegen] tag must be a string literal in ${path.relative(process.cwd(), pf.file)}, skipping it`);
-      return [];
-    }
-    const resolved = resolveSlot(pf, own, typeKeys, templates);
-    return resolved ? [{ pf, own, resolved }] : [];
-  });
-  // own-type files first, then other direct matches, then import-only; path order inside each
-  const rankOf = ({ own, resolved }: (typeof candidates)[number]) => (own.length === 1 ? 0 : resolved.rank + 1);
-  candidates.sort((a, b) => rankOf(a) - rankOf(b));
-  const slots = new Map<string, boolean>(); // slot -> claimed by a file's own content type
-  const claimedKeys = new Set<string>();
-  const taken = new Set([...data.contentTypes, ...data.contracts, ...data.displayTemplates]);
-
-  for (const { pf, own, resolved } of candidates) {
-    const { file, parsed, importPath } = pf;
-    const slot = resolved.tag ? `${resolved.key}:${resolved.tag}` : resolved.key;
-    if (slots.has(slot)) {
-      if (!slots.get(slot)) {
-        console.warn(`[cms-codegen] '${slot}' already has a component, ignoring ${path.relative(process.cwd(), file)}`);
-      }
-      continue;
-    }
-    slots.set(slot, own.length === 1);
-    claimedKeys.add(resolved.key);
-
-    let local = own.length === 1 ? stripSuffix(own[0].name) + 'Component' : slot.replace(/\W/g, '_') + 'Component';
-    while (taken.has(local)) local += '_'; // never shadow an exported type or template
-    taken.add(local);
-    const tags = parsed.hasTags ? `${local}Tags` : undefined;
-    data.imports.push(`import ${local}${tags ? `, { tags as ${tags} }` : ''} from '${importPath}';`);
-    data.components.push({ slot, local, tags });
-  }
-
-  data.missingComponents = [...typeKeys.values()].filter(k => !claimedKeys.has(k));
-}
-
 /**
  * Read and parse all component files in parallel.
  * Returns parsed data for both registry and type generation.
  */
-async function parseAllFiles(files: string[], registryFile: string): Promise<RegistryData> {
+async function parseAllFiles(files: string[], registryFile: string, root: string, warnings: string[]): Promise<RegistryData> {
   const data: RegistryData = {
     imports: [],
     contentTypes: [],
@@ -390,7 +319,7 @@ async function parseAllFiles(files: string[], registryFile: string): Promise<Reg
     return { file, parsed, importPath };
   });
 
-  collectComponents(parsedFiles, typeKeys, templates, data);
+  warnings.push(...matchComponents(parsedFiles, typeKeys, templates, data, root));
   return data;
 }
 
@@ -532,12 +461,13 @@ export async function generate(root = process.cwd(), { check = false } = {}) {
   if (!config) {
     throw new Error(`optimizely.config.mjs not found in ${root}. Nothing was generated.`);
   }
-  const files = await scanComponents(root, config);
+  const warnings: string[] = [];
+  const files = await scanComponents(root, config, warnings);
 
   const registryFile = path.join(await registryDir(root), 'registry.ts');
 
   // Parse all files once in parallel
-  const data = await parseAllFiles(files, registryFile);
+  const data = await parseAllFiles(files, registryFile, root, warnings);
 
   // Extract property group keys from config
   const propertyGroupKeys = new Set<string>(
@@ -547,9 +477,7 @@ export async function generate(root = process.cwd(), { check = false } = {}) {
   );
 
   if (data.components.length > 0 && data.missingComponents.length > 0) {
-    console.warn(
-      `[cms-codegen] No component found for content type(s): ${data.missingComponents.join(', ')}`,
-    );
+    warnings.push(`No component found for content type(s): ${data.missingComponents.join(', ')}`);
   }
 
   // Generate both file contents
@@ -572,5 +500,5 @@ export async function generate(root = process.cwd(), { check = false } = {}) {
 
   /** With `check`, the generated files that are missing or out of date. */
   const stale = [registryFile, typesFile].filter((_, i) => changed[i]);
-  return { files, registryFile, stale };
+  return { files, registryFile, stale, warnings };
 }
