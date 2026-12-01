@@ -295,6 +295,7 @@ async function parseAllFiles(
     mayContainKeys: new Set(),
     components: [],
     missingComponents: [],
+    react: files.some(f => /\.[jt]sx$/.test(f)),
   };
   const typeKeys = new Map<string, string>(); // content type export name -> key
   const templates = new Map<string, FileData['templates'][number]>();
@@ -351,7 +352,7 @@ async function parseAllFiles(
  */
 function buildRegistryContent(data: RegistryData): string {
   // Add SDK imports and BlankExperienceContentType at beginning
-  const hasComponents = data.components.length > 0;
+  const hasComponents = data.react;
   const imports = [
     `import { BlankExperienceContentType, initContentTypeRegistry, initDisplayTemplateRegistry } from '@optimizely/cms-sdk';`,
     ...(hasComponents ?
@@ -397,7 +398,7 @@ ${data.components
 
 // Initialize registries. \`extraComponents\` adds or overrides components, such as ones without a content type.
 export function initRegistry(
-  extraComponents: Record<string, ComponentType<any> | { default: ComponentType<any>; tags?: Record<string, ComponentType<any>> }> = {},
+  extraComponents: Record<string, ComponentType<any> | { default: ComponentType<any>; tags: Record<string, ComponentType<any>> }> = {},
 ) {
   initContentTypeRegistry(contentTypes);
   initDisplayTemplateRegistry(displayTemplates);

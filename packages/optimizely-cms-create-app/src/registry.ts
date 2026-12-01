@@ -62,6 +62,7 @@ export const TEMPLATES: TemplateConfig[] = [
 export const PACKAGES = {
   sdk: { name: '@optimizely/cms-sdk', pkgDir: 'packages/optimizely-cms-sdk' },
   cli: { name: '@optimizely/cms-cli', pkgDir: 'packages/optimizely-cms-cli' },
+  codegen: { name: '@optimizely/cms-codegen', pkgDir: 'packages/optimizely-cms-codegen' },
 } as const;
 
 export const TEMPLATE_NAMES = TEMPLATES.map(t => t.name);

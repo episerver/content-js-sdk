@@ -421,6 +421,34 @@ export const HeroDisplayTemplate = displayTemplate({
       expect(registryContent).toContain('initDisplayTemplateRegistry');
     });
   });
+  describe('manual components', () => {
+    it('keeps initRegistry(extra) when no component is matched automatically', async () => {
+      await fs.mkdir(path.join(testRoot, 'src', 'components'), { recursive: true });
+      await fs.writeFile(path.join(testRoot, 'optimizely.config.mjs'), `export default { components: 'src/components/**/*.tsx' };`);
+      await fs.writeFile(
+        path.join(testRoot, 'src', 'components', 'Hero.tsx'),
+        `export const HeroContentType = contentType({ key: HERO_KEY });\nexport default function Hero() {}`,
+      );
+      await generate(testRoot);
+      const registry = await fs.readFile(path.join(testRoot, 'src', 'registry.ts'), 'utf-8');
+      expect(registry).toContain('extraComponents');
+      expect(registry).toContain('initReactComponentRegistry({ resolver: { ...components, ...extraComponents } })');
+    });
+
+    it('requires tags on variant overrides, like the SDK does', async () => {
+      await fs.mkdir(path.join(testRoot, 'src', 'components'), { recursive: true });
+      await fs.writeFile(path.join(testRoot, 'optimizely.config.mjs'), `export default { components: 'src/components/**/*.tsx' };`);
+      await fs.writeFile(
+        path.join(testRoot, 'src', 'components', 'Hero.tsx'),
+        `export const HeroContentType = contentType({ key: 'Hero' });\nexport default function Hero() {}`,
+      );
+      await generate(testRoot);
+      const registry = await fs.readFile(path.join(testRoot, 'src', 'registry.ts'), 'utf-8');
+      expect(registry).toContain('{ default: ComponentType<any>; tags: Record<string, ComponentType<any>> }');
+      expect(registry).not.toContain('tags?:');
+    });
+  });
+
   describe('matching edge cases', () => {
     const setup = async (files: Record<string, string>) => {
       await fs.mkdir(path.join(testRoot, 'src', 'components'), { recursive: true });

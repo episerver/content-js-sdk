@@ -97,7 +97,7 @@ export const components = {
 
 // Initialize registries. `extraComponents` adds or overrides components, such as ones without a content type.
 export function initRegistry(
-  extraComponents: Record<string, ComponentType<any> | { default: ComponentType<any>; tags?: Record<string, ComponentType<any>> }> = {},
+  extraComponents: Record<string, ComponentType<any> | { default: ComponentType<any>; tags: Record<string, ComponentType<any>> }> = {},
 ) {
   initContentTypeRegistry(contentTypes);
   initDisplayTemplateRegistry(displayTemplates);

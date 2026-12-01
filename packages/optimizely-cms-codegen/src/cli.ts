@@ -90,9 +90,9 @@ let watcher: FSWatcher | undefined;
 
 // Watches the config's `components` globs. Started again when the config changes, so new globs are picked up.
 async function watch() {
-  await watcher?.close();
-
+  // Read the targets first: a bad config throws here and the running watcher stays.
   const { patterns, excluded } = await watchTargets(root);
+  await watcher?.close();
 
   watcher = chokidar.watch([...patterns, CONFIG_FILE], {
     ignored: [...IGNORED_DIRS, '**/*.d.ts', '**/registry.ts', ...excluded],

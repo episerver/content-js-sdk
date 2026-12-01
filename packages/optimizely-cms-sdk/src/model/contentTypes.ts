@@ -111,7 +111,7 @@ export type ExperienceContentType = SkipCompositionBehaviors<
 export type FolderContentType = SkipCompositionBehaviors<
   BaseContentType & {
     baseType: '_folder';
-    mayContainTypes?: Array<MayContainKey>;
+    mayContainTypes?: Array<MayContainKey | ContentType<AnyContentType>>;
   }
 >;
 

@@ -8,7 +8,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const cliPath = path.join(__dirname, 'cli.js');
 
 // Get dev command from args, default to "next dev"
-const devCommand = process.argv.slice(2).join(' ') || 'next dev';
+// shortcut: arguments with spaces or quotes are double-quoted with JSON.stringify; exotic shell syntax is not escaped.
+const quote = (arg: string) => (/^[\w@%+=:,./-]+$/.test(arg) ? arg : JSON.stringify(arg));
+const devCommand = process.argv.slice(2).map(quote).join(' ') || 'next dev';
 
 // Run the codegen watcher and dev server concurrently
 const require = createRequire(import.meta.url);

@@ -192,7 +192,7 @@ export const validateContentAreaConstraints = (
 
       for (const name of ['allowedTypes', 'restrictedTypes']) {
         if (!Array.isArray(target[name])) continue;
-        const keys: string[] = target[name].map((t: any) => (typeof t === 'string' ? t : t?.key));
+        const keys: string[] = target[name].map((t: any) => extractKeyName(t, ct.key));
         const dupes = [...new Set(keys.filter((k, i) => keys.indexOf(k) !== i))];
         if (dupes.length > 0) {
           errors.push(

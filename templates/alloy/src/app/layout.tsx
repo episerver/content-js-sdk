@@ -42,9 +42,6 @@ config({
   fragment: {
     richTextFormat: 'json',
   },
-  query: {
-    host: process.env.APPLICATION_HOST,
-  },
 });
 
 // BlankSection has no content type of its own, so it is registered here
