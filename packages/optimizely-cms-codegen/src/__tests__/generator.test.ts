@@ -366,6 +366,7 @@ export default function Button() {
       expect(registryContent).toContain('HeroContentType');
       expect(registryContent).toContain('ButtonContract');
       expect(registryContent).toContain('BlankExperienceContentType');
+      expect(registryContent).toContain('BlankSectionContentType');
       expect(registryContent).toContain('export const contentTypes');
       expect(registryContent).toContain('export function initRegistry(');
 
@@ -444,8 +445,112 @@ export const HeroDisplayTemplate = displayTemplate({
       );
       await generate(testRoot);
       const registry = await fs.readFile(path.join(testRoot, 'src', 'registry.ts'), 'utf-8');
-      expect(registry).toContain('{ default: ComponentType<any>; tags: Record<string, ComponentType<any>> }');
+      expect(registry).toContain('{ default?: ComponentType<any>; tags: Record<string, ComponentType<any>> }');
       expect(registry).not.toContain('tags?:');
+    });
+  });
+
+  describe('review fixes', () => {
+    it('trims component patterns and drops blank ones', async () => {
+      await fs.mkdir(path.join(testRoot, 'src', 'components'), { recursive: true });
+      await fs.writeFile(path.join(testRoot, 'optimizely.config.mjs'), `export default { components: [' src/components/**/*.tsx ', '  '] };`);
+      await fs.writeFile(path.join(testRoot, 'src', 'components', 'Hero.tsx'), `export const HeroContentType = contentType({ key: 'Hero' });\nexport default function Hero() {}`);
+      const { files } = await generate(testRoot);
+      expect(files).toHaveLength(1);
+    });
+
+    it('keeps the tags alias from colliding with an exported name', async () => {
+      await fs.mkdir(path.join(testRoot, 'src', 'components'), { recursive: true });
+      await fs.writeFile(path.join(testRoot, 'optimizely.config.mjs'), `export default { components: 'src/components/**/*.tsx' };`);
+      await fs.writeFile(
+        path.join(testRoot, 'src', 'components', 'Card.tsx'),
+        `export const CardContentType = contentType({ key: 'Card' });\nexport const tags = { a: 1 };\nexport default function Card() {}`,
+      );
+      await fs.writeFile(
+        path.join(testRoot, 'src', 'components', 'Other.tsx'),
+        `export const CardComponentTags = contentType({ key: 'Other' });`,
+      );
+      await generate(testRoot);
+      const registry = await fs.readFile(path.join(testRoot, 'src', 'registry.ts'), 'utf-8');
+      expect(registry).toContain('tags as CardComponentTags_ }');
+    });
+  });
+
+  describe('named local exports', () => {
+    it('finds content types exported with export { }, including aliases', async () => {
+      await fs.mkdir(path.join(testRoot, 'src', 'components'), { recursive: true });
+      await fs.writeFile(path.join(testRoot, 'optimizely.config.mjs'), `export default { components: 'src/components/**/*.tsx' };`);
+      await fs.writeFile(
+        path.join(testRoot, 'src', 'components', 'Hero.tsx'),
+        `export { HeroContentType, Look as HeroLook };
+const HeroContentType = contentType({ key: 'Hero', baseType: '_component' });
+const Look = displayTemplate({ key: 'HeroLook', baseType: '_component' });
+const Internal = contentType({ key: 'Internal' });
+export default function Hero() {}`,
+      );
+      await generate(testRoot);
+      const registry = await fs.readFile(path.join(testRoot, 'src', 'registry.ts'), 'utf-8');
+      expect(registry).toContain("import { HeroContentType, HeroLook } from './components/Hero';");
+      expect(registry).toContain("'Hero': HeroComponent,");
+      expect(registry).not.toContain('Internal');
+      const types = await fs.readFile(path.join(testRoot, 'global.d.ts'), 'utf-8');
+      expect(types).toMatch(/'Hero': string;/);
+      expect(types).not.toContain('Internal');
+    });
+  });
+
+  describe('plain .ts components', () => {
+    it('sets up the React registry when a .ts file is matched', async () => {
+      await fs.mkdir(path.join(testRoot, 'src', 'components'), { recursive: true });
+      await fs.writeFile(path.join(testRoot, 'optimizely.config.mjs'), `export default { components: 'src/components/**/*.ts' };`);
+      await fs.writeFile(
+        path.join(testRoot, 'src', 'components', 'Hero.ts'),
+        `export const HeroContentType = contentType({ key: 'Hero' });\nexport default function Hero() { return null; }`,
+      );
+      await generate(testRoot);
+      const registry = await fs.readFile(path.join(testRoot, 'src', 'registry.ts'), 'utf-8');
+      expect(registry).toContain('initReactComponentRegistry');
+      expect(registry).toContain("'Hero': HeroComponent,");
+    });
+  });
+
+  describe('names that clash with the registry', () => {
+    it('imports clashing exports under an alias and uses it in the arrays', async () => {
+      await fs.mkdir(path.join(testRoot, 'src', 'components'), { recursive: true });
+      await fs.writeFile(path.join(testRoot, 'optimizely.config.mjs'), `export default { components: 'src/components/**/*.tsx' };`);
+      await fs.writeFile(
+        path.join(testRoot, 'src', 'components', 'Hero.tsx'),
+        `export const contentTypes = contentType({ key: 'Hero', baseType: '_component' });
+export const components = displayTemplate({ key: 'HeroLook', baseType: '_component' });
+export default function Hero() {}`,
+      );
+      await generate(testRoot);
+      const registry = await fs.readFile(path.join(testRoot, 'src', 'registry.ts'), 'utf-8');
+      expect(registry).toContain("import { contentTypes as contentTypes_, components as components_ } from './components/Hero';");
+      expect(registry).toContain('export const contentTypes = [');
+      expect(registry).toMatch(/BlankSectionContentType,\n  contentTypes_,/);
+      expect(registry).toMatch(/export const displayTemplates = \[\n  components_,/);
+      // the generated file must be valid TypeScript
+      const ts = (await import('typescript')).default;
+      const out = ts.transpileModule(registry, { reportDiagnostics: true, compilerOptions: { module: ts.ModuleKind.ESNext } });
+      expect(out.diagnostics).toEqual([]);
+    });
+  });
+
+  describe('scan exclusions', () => {
+    it('skips build output, declaration files and generated registries', async () => {
+      await fs.mkdir(path.join(testRoot, 'src', 'components'), { recursive: true });
+      await fs.mkdir(path.join(testRoot, 'dist'), { recursive: true });
+      await fs.writeFile(path.join(testRoot, 'optimizely.config.mjs'), `export default { components: '**/*.{ts,tsx}' };`);
+      const source = `export const HeroContentType = contentType({ key: 'Hero', baseType: '_component' });`;
+      await fs.writeFile(path.join(testRoot, 'src', 'components', 'Hero.tsx'), `${source}\nexport default function Hero() {}`);
+      await fs.writeFile(path.join(testRoot, 'dist', 'Hero.ts'), source);
+      await fs.writeFile(path.join(testRoot, 'src', 'components', 'Hero.d.ts'), `export declare const HeroContentType: any;`);
+      await fs.writeFile(path.join(testRoot, 'src', 'registry.ts'), `// @generated – do not edit\n// old generated file`);
+
+      const { files } = await generate(testRoot);
+
+      expect(files.map(f => path.relative(testRoot, f))).toEqual([path.join('src', 'components', 'Hero.tsx')]);
     });
   });
 

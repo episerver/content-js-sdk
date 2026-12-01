@@ -2,7 +2,7 @@
 import chokidar from 'chokidar';
 import path from 'node:path';
 import type { FSWatcher } from 'chokidar';
-import { generate, watchTargets, IGNORED_DIRS } from './generator.js';
+import { generate, watchTargets, SCAN_IGNORES } from './generator.js';
 
 const PREFIX = '[cms-codegen]';
 const root = process.cwd();
@@ -95,10 +95,11 @@ async function watch() {
   await watcher?.close();
 
   watcher = chokidar.watch([...patterns, CONFIG_FILE], {
-    ignored: [...IGNORED_DIRS, '**/*.d.ts', '**/registry.ts', ...excluded],
+    ignored: [...SCAN_IGNORES, ...excluded],
     cwd: root,
     ignoreInitial: true,
   });
+  watcher.once('ready', regenerate);
 
   const events = {
     change: '🔄 File changed',

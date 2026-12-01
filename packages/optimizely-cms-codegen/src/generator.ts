@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import ts from 'typescript';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { matchComponents, type ParsedFile } from './match.js';
+import { matchComponents, REGISTRY_NAMES, type ParsedFile } from './match.js';
 import type { FileData, RegistryData } from './types.js';
 
 /**
@@ -57,7 +57,10 @@ export async function loadConfig(root: string) {
  * Validate glob patterns are strings and relative paths
  */
 function validatePatterns(patterns: unknown, warnings: string[] = []): string[] {
-  const normalized = Array.isArray(patterns) ? patterns : [patterns];
+  // Trimmed, and blank entries dropped, like the CLI does with the same config.
+  const normalized = (Array.isArray(patterns) ? patterns : [patterns])
+    .map(p => (typeof p === 'string' ? p.trim() : p))
+    .filter(p => p !== '');
 
   const validated = normalized.filter((p): p is string => {
     if (typeof p !== 'string') {
@@ -90,7 +93,11 @@ export async function scanComponents(
   const config = loaded === undefined ? await loadConfig(root) : loaded;
   if (!config?.components) return [];
 
-  return fg(validatePatterns(config.components, warnings), { cwd: root, absolute: true });
+  return fg(validatePatterns(config.components, warnings), {
+    cwd: root,
+    absolute: true,
+    ignore: SCAN_IGNORES,
+  });
 }
 
 /**
@@ -115,6 +122,9 @@ export const IGNORED_DIRS = [
   '**/coverage/**',
   '**/.*/**',
 ];
+
+/** Never scanned or watched: build output, declaration files and generated registries. */
+export const SCAN_IGNORES = [...IGNORED_DIRS, '**/*.d.ts', '**/registry.ts'];
 
 // ============================================================================
 // Source Parsing
@@ -183,6 +193,10 @@ function parseFileContent(content: string, fileName: string): FileData {
     hasTags: false,
   };
   const source = ts.createSourceFile(fileName, content, ts.ScriptTarget.Latest);
+  // Top-level variables by local name, and what the file exports as `[exportedName, localName]`.
+  // `export { A as B }` is resolved after the loop, so it works wherever it sits in the file.
+  const locals = new Map<string, ts.VariableDeclaration>();
+  const exported: [string, string][] = [];
 
   for (const node of source.statements) {
     if (ts.isImportDeclaration(node)) {
@@ -195,7 +209,13 @@ function parseFileContent(content: string, fileName: string): FileData {
       data.hasDefaultExport ||= !node.isExportEquals;
     } else if (ts.isExportDeclaration(node)) {
       const named = node.exportClause;
-      if (
+      // shortcut: `export { X } from './other'` is not followed; upgrade if re-exported content types show up.
+      if (named && ts.isNamedExports(named) && !node.moduleSpecifier) {
+        for (const e of named.elements) {
+          if (e.name.text === 'default') data.hasDefaultExport = true;
+          else exported.push([e.name.text, (e.propertyName ?? e.name).text]);
+        }
+      } else if (
         named &&
         ts.isNamedExports(named) &&
         named.elements.some(e => e.name.text === 'default')
@@ -208,48 +228,50 @@ function parseFileContent(content: string, fileName: string): FileData {
       hasModifier(node, ts.SyntaxKind.DefaultKeyword)
     ) {
       data.hasDefaultExport = true;
-    } else if (
-      ts.isVariableStatement(node) &&
-      hasModifier(node, ts.SyntaxKind.ExportKeyword)
-    ) {
+    } else if (ts.isVariableStatement(node)) {
+      const isExported = hasModifier(node, ts.SyntaxKind.ExportKeyword);
       for (const decl of node.declarationList.declarations) {
         if (!ts.isIdentifier(decl.name)) continue;
-        const name = decl.name.text;
-        if (name === 'tag') {
-          data.tag = stringValue(decl.initializer);
-          data.badTag = data.tag === undefined;
-        } else if (name === 'tags') data.hasTags = true;
-        else {
-          // What the variable is assigned decides its kind; the name suffix is the fallback.
-          const callee = calleeName(decl.initializer);
-          const known =
-            callee === 'displayTemplate' ||
-            callee === 'contract' ||
-            callee === 'contentType';
-          const isTemplate =
-            callee === 'displayTemplate' || (!known && name.endsWith('DisplayTemplate'));
-          const isContract =
-            callee === 'contract' || (!known && name.endsWith('Contract'));
-          const isContentType =
-            callee === 'contentType' || (!known && name.endsWith('ContentType'));
-          if (!isTemplate && !isContract && !isContentType) continue;
-
-          const obj = callObject(decl.initializer);
-          if (isTemplate) {
-            data.displayTemplateNames.push(name);
-            data.templates.push({
-              name,
-              contentType: prop(obj, 'contentType'),
-              tag: prop(obj, 'tag'),
-            });
-            continue;
-          }
-          (isContentType ? data.contentTypeNames : data.contractNames).push(name);
-          const key = prop(obj, 'key');
-          if (key)
-            data.keys.push({ name, key, baseType: prop(obj, 'baseType'), isContentType });
-        }
+        locals.set(decl.name.text, decl);
+        if (isExported) exported.push([decl.name.text, decl.name.text]);
       }
+    }
+  }
+
+  // `name` is what other files import; the declaration may have a different local name.
+  for (const [name, local] of exported) {
+    const decl = locals.get(local);
+    if (!decl) continue;
+    if (name === 'tag') {
+      data.tag = stringValue(decl.initializer);
+      data.badTag = data.tag === undefined;
+    } else if (name === 'tags') data.hasTags = true;
+    else {
+      // What the variable is assigned decides its kind; the name suffix is the fallback.
+      const callee = calleeName(decl.initializer);
+      const known =
+        callee === 'displayTemplate' || callee === 'contract' || callee === 'contentType';
+      const isTemplate =
+        callee === 'displayTemplate' || (!known && name.endsWith('DisplayTemplate'));
+      const isContract = callee === 'contract' || (!known && name.endsWith('Contract'));
+      const isContentType =
+        callee === 'contentType' || (!known && name.endsWith('ContentType'));
+      if (!isTemplate && !isContract && !isContentType) continue;
+
+      const obj = callObject(decl.initializer);
+      if (isTemplate) {
+        data.displayTemplateNames.push(name);
+        data.templates.push({
+          name,
+          contentType: prop(obj, 'contentType'),
+          tag: prop(obj, 'tag'),
+        });
+        continue;
+      }
+      (isContentType ? data.contentTypeNames : data.contractNames).push(name);
+      const key = prop(obj, 'key');
+      if (key)
+        data.keys.push({ name, key, baseType: prop(obj, 'baseType'), isContentType });
     }
   }
 
@@ -305,8 +327,24 @@ async function parseAllFiles(
   const sorted = [...files].sort();
   const contents = await Promise.all(sorted.map(file => fs.readFile(file, 'utf-8')));
 
+  const parsedList = sorted.map((file, i) => parseFileContent(contents[i], file));
+  // Exported names that would clash with the registry's own declarations get an alias in the generated file.
+  const allNames = new Set(
+    parsedList.flatMap(p => [
+      ...p.contentTypeNames,
+      ...p.displayTemplateNames,
+      ...p.contractNames,
+    ]),
+  );
+  const localName = (name: string) => {
+    if (!REGISTRY_NAMES.includes(name)) return name;
+    let alias = `${name}_`;
+    while (REGISTRY_NAMES.includes(alias) || allNames.has(alias)) alias += '_';
+    return alias;
+  };
+
   const parsedFiles: ParsedFile[] = sorted.map((file, i) => {
-    const parsed = parseFileContent(contents[i], file);
+    const parsed = parsedList[i];
     const importPath = resolveImportPath(file, registryFile);
     const importItems = [
       ...parsed.contentTypeNames,
@@ -322,9 +360,9 @@ async function parseAllFiles(
       }
       exportedBy.set(name, file);
     }
-    data.contentTypes.push(...parsed.contentTypeNames);
-    data.displayTemplates.push(...parsed.displayTemplateNames);
-    data.contracts.push(...parsed.contractNames);
+    data.contentTypes.push(...parsed.contentTypeNames.map(localName));
+    data.displayTemplates.push(...parsed.displayTemplateNames.map(localName));
+    data.contracts.push(...parsed.contractNames.map(localName));
 
     for (const { name, key, baseType, isContentType } of parsed.keys) {
       data.contentTypeKeys.add(key);
@@ -336,7 +374,10 @@ async function parseAllFiles(
     for (const t of parsed.templates) templates.set(t.name, t);
 
     if (importItems.length > 0) {
-      data.imports.push(`import { ${importItems.join(', ')} } from '${importPath}';`);
+      const specifiers = importItems.map(name =>
+        localName(name) === name ? name : `${name} as ${localName(name)}`,
+      );
+      data.imports.push(`import { ${specifiers.join(', ')} } from '${importPath}';`);
     }
     return { file, parsed, importPath };
   });
@@ -351,10 +392,11 @@ async function parseAllFiles(
  * Exports arrays and init function for registration.
  */
 function buildRegistryContent(data: RegistryData): string {
-  // Add SDK imports and BlankExperienceContentType at beginning
-  const hasComponents = data.react;
+  // Add SDK imports and the built-in BlankExperience and BlankSection content types at beginning
+  // React setup is needed for .tsx/.jsx files, and whenever a component was matched (a .ts file can return createElement(...)).
+  const hasComponents = data.react || data.components.length > 0;
   const imports = [
-    `import { BlankExperienceContentType, initContentTypeRegistry, initDisplayTemplateRegistry } from '@optimizely/cms-sdk';`,
+    `import { BlankExperienceContentType, BlankSectionContentType, initContentTypeRegistry, initDisplayTemplateRegistry } from '@optimizely/cms-sdk';`,
     ...(hasComponents ?
       [
         `import type { ComponentType } from 'react';`,
@@ -366,6 +408,7 @@ function buildRegistryContent(data: RegistryData): string {
 
   const contentTypes = [
     'BlankExperienceContentType',
+    'BlankSectionContentType',
     ...data.contentTypes,
     ...data.contracts,
   ];
@@ -398,7 +441,7 @@ ${data.components
 
 // Initialize registries. \`extraComponents\` adds or overrides components, such as ones without a content type.
 export function initRegistry(
-  extraComponents: Record<string, ComponentType<any> | { default: ComponentType<any>; tags: Record<string, ComponentType<any>> }> = {},
+  extraComponents: Record<string, ComponentType<any> | { default?: ComponentType<any>; tags: Record<string, ComponentType<any>> }> = {},
 ) {
   initContentTypeRegistry(contentTypes);
   initDisplayTemplateRegistry(displayTemplates);
@@ -464,6 +507,11 @@ async function writeIfChanged(file: string, content: string, check: boolean) {
   // Line endings are ignored, so a CRLF checkout does not count as stale.
   if (existing?.replace(/\r\n/g, '\n') === content) return false;
   if (!check) {
+    if (existing !== null && !/^\/\/ @generated – do not edit\r?\n/.test(existing)) {
+      throw new Error(
+        `Refusing to overwrite ${file}: missing generated header. Move handwritten content to another file before running opti-codegen.`,
+      );
+    }    
     const tmp = `${file}.${process.pid}.tmp`;
     try {
       await fs.writeFile(tmp, content);

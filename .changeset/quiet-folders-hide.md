@@ -18,4 +18,4 @@ or a content type it imports. Tags are read from `export const tag`, tagged disp
 
 `config push` rejects duplicate entries in `allowedTypes` and `restrictedTypes`.
 
-`@optimizely/cms-sdk` exports `ContentTypeRegistry`, `PropertyGroupRegistry`, `MayContainRegistry` and `MayContainKey`, which the generated `global.d.ts` fills so content type keys autocomplete.
+`@optimizely/cms-sdk` exports `ContentTypeRegistry`, `PropertyGroupRegistry`, and `MayContainRegistry`, which the generated `global.d.ts` fills so content type keys autocomplete.
