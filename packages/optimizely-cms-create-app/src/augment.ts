@@ -5,6 +5,7 @@ import type { ScaffoldOptions } from './types.js';
 import { getAddCommand } from './package-manager.js';
 import { getScaffoldDir } from './template.js';
 import { exec } from './utils.js';
+import { ensureGitIgnored } from './gitignore.js';
 import { PACKAGES } from './registry.js';
 
 export async function augmentProject(options: ScaffoldOptions): Promise<void> {
@@ -48,6 +49,8 @@ export async function augmentProject(options: ScaffoldOptions): Promise<void> {
     path.join(scaffoldDir, 'env.template'),
     path.join(cwd, '.env'),
   );
+
+  if (ensureGitIgnored(cwd, '.env')) p.log.info('Added .env to .gitignore.');
 
   const libDir = fs.existsSync(path.join(cwd, 'src', 'lib'))
     ? path.join(cwd, 'src', 'lib')

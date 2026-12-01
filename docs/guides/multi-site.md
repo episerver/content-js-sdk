@@ -20,9 +20,11 @@ primary host, such as `https://www.example.com`. Without `host`, `getContentByPa
 returns one item for every site that has the path. With `host` set to a URL base, it only
 returns content from that site.
 
-The value must match the URL base exactly. `www.example.com` (no scheme) and
-`http://www.example.com` (wrong scheme) both miss `https://www.example.com`, and the
-lookup returns an empty array.
+The SDK lowercases the value, adds `https://` to a bare host and drops any path or
+trailing slash. The scheme and port must still match: `http://www.example.com` misses
+`https://www.example.com`, and the lookup returns an empty array. The SDK then logs one
+warning per host, `No content found at "<path>" for host "<host>"`. See
+[Every page is empty after setting `host`](../reference/troubleshooting.md#every-page-is-empty-after-setting-host).
 
 ## Set the host for a deployment
 
@@ -213,7 +215,8 @@ Calling `getHost()` where the request is in scope keeps that choice with you.
 
 ## Recap
 
-- `host` limits lookups by path to one site. It must match the site's URL base exactly.
+- `host` limits lookups by path to one site. Its scheme and port must match the site's URL
+  base.
 - For one site per deployment, set `query.host` in `config()` from an environment
   variable.
 - For several domains on one deployment, pass `getHost()` the request or its headers.

@@ -216,6 +216,18 @@ You can also pass `host` to a single `getContentByPath()` call. To serve several
 from one deployment, read it from the request with `getHost()`. See
 [Serve several sites from one CMS](../guides/multi-site.md).
 
+### Every page is empty after setting `host`
+
+**Cause:** `query.host` doesn't match any application URL in the CMS, so every path lookup
+comes back empty. The SDK logs one warning per host:
+`No content found at "<path>" for host "<host>"`. A common mistake is using the platform
+hostname (`app-xxxxx.cms.optimizely.com`) instead of the site's public URL.
+
+**Fix:** Set `host` to the application URL shown in the CMS, e.g.
+`https://www.example.com`. The SDK adds `https://` to a bare host and drops any path or
+trailing slash. If the host comes from `getHost()` behind a proxy, see
+[Trust a proxy's headers](../guides/multi-site.md#trust-a-proxys-headers).
+
 ### `GraphFragmentThresholdError: Fragment generation for "<type>" produced <n> inner fragments`
 
 **Cause:** A content area accepts so many content types that the generated query would

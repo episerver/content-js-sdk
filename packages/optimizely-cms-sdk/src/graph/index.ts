@@ -402,7 +402,7 @@ export function getGraphConfig(): GraphOptions | null {
  *   apiKey: process.env.OPTIMIZELY_GRAPH_SINGLE_KEY!,
  *   graphUrl: process.env.OPTIMIZELY_GRAPH_GATEWAY, // optional
  *   fragment: { richTextFormat: 'json' }, // optional
- *   query: { cache: true, host: 'https://example.com' }, // optional
+ *   query: { cache: true, host: 'https://www.example.com' }, // optional
  *   telemetry: { componentMetrics: false }, // optional
  * });
  *
@@ -462,7 +462,7 @@ const mergeGraphOptions = (
  * config({
  *   apiKey: process.env.OPTIMIZELY_GRAPH_SINGLE_KEY!,
  *   graphUrl: process.env.OPTIMIZELY_GRAPH_GATEWAY, // optional
- *   query: { host: 'https://example.com' }, // optional
+ *   query: { host: 'https://www.example.com' }, // optional
  * });
  *
  * // In your components
