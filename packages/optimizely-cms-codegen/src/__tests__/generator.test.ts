@@ -28,10 +28,7 @@ describe('generator', () => {
 
     it('loads config when optimizely.config.mjs exists', async () => {
       const configPath = path.join(testRoot, 'optimizely.config.mjs');
-      await fs.writeFile(
-        configPath,
-        `export default { components: 'src/**/*.tsx' };`
-      );
+      await fs.writeFile(configPath, `export default { components: 'src/**/*.tsx' };`);
 
       const config = await loadConfig(testRoot);
       expect(config).toEqual({ components: 'src/**/*.tsx' });
@@ -40,7 +37,10 @@ describe('generator', () => {
 
   describe('loadConfig errors', () => {
     it('throws on a broken config instead of returning null', async () => {
-      await fs.writeFile(path.join(testRoot, 'optimizely.config.mjs'), 'export default {');
+      await fs.writeFile(
+        path.join(testRoot, 'optimizely.config.mjs'),
+        'export default {',
+      );
       await expect(loadConfig(testRoot)).rejects.toThrow();
     });
 
@@ -56,21 +56,27 @@ describe('generator', () => {
   describe('detection by call', () => {
     it('finds content types whatever the variable is named', async () => {
       await fs.mkdir(path.join(testRoot, 'src', 'components'), { recursive: true });
-      await fs.writeFile(path.join(testRoot, 'optimizely.config.mjs'), `export default { components: 'src/components/**/*.tsx' };`);
+      await fs.writeFile(
+        path.join(testRoot, 'optimizely.config.mjs'),
+        `export default { components: 'src/components/**/*.tsx' };`,
+      );
       await fs.writeFile(
         path.join(testRoot, 'src', 'components', 'Start.tsx'),
-        `export const StartPage = contentType({ key: 'Start', baseType: '_page' });\nexport default function Start() {}`
+        `export const StartPage = contentType({ key: 'Start', baseType: '_page' });\nexport default function Start() {}`,
       );
       await fs.writeFile(
         path.join(testRoot, 'src', 'components', 'Button.tsx'),
         `export const ButtonComponent = contentType({ key: 'Button', baseType: '_component' });
 export const ButtonLook = displayTemplate({ key: 'ButtonLook', baseType: '_component' });
-export default function Button() {}`
+export default function Button() {}`,
       );
 
       await generate(testRoot);
 
-      const registry = await fs.readFile(path.join(testRoot, 'src', 'registry.ts'), 'utf-8');
+      const registry = await fs.readFile(
+        path.join(testRoot, 'src', 'registry.ts'),
+        'utf-8',
+      );
       expect(registry).toContain('StartPage,');
       expect(registry).toContain('ButtonComponent,');
       expect(registry).toContain('ButtonLook,');
@@ -86,12 +92,17 @@ export default function Button() {}`
     it('writes nothing without optimizely.config.mjs', async () => {
       await fs.mkdir(path.join(testRoot, 'src'), { recursive: true });
       await expect(generate(testRoot)).rejects.toThrow('optimizely.config.mjs not found');
-      await expect(fs.access(path.join(testRoot, 'src', 'registry.ts'))).rejects.toThrow();
+      await expect(
+        fs.access(path.join(testRoot, 'src', 'registry.ts')),
+      ).rejects.toThrow();
     });
 
     it('check reports stale files without writing, then passes after generate', async () => {
       await fs.mkdir(path.join(testRoot, 'src', 'components'), { recursive: true });
-      await fs.writeFile(path.join(testRoot, 'optimizely.config.mjs'), `export default { components: 'src/components/**/*.tsx' };`);
+      await fs.writeFile(
+        path.join(testRoot, 'optimizely.config.mjs'),
+        `export default { components: 'src/components/**/*.tsx' };`,
+      );
 
       expect((await generate(testRoot, { check: true })).stale).toHaveLength(2);
       await expect(fs.access(path.join(testRoot, 'global.d.ts'))).rejects.toThrow();
@@ -105,15 +116,21 @@ export default function Button() {}`
     it('uses app/ when there is no src/', async () => {
       await fs.mkdir(path.join(testRoot, 'app'), { recursive: true });
       await fs.mkdir(path.join(testRoot, 'components'), { recursive: true });
-      await fs.writeFile(path.join(testRoot, 'optimizely.config.mjs'), `export default { components: 'components/**/*.tsx' };`);
+      await fs.writeFile(
+        path.join(testRoot, 'optimizely.config.mjs'),
+        `export default { components: 'components/**/*.tsx' };`,
+      );
       await fs.writeFile(
         path.join(testRoot, 'components', 'Hero.tsx'),
-        `export const HeroContentType = contentType({ key: 'Hero', baseType: '_component' });\nexport default function Hero() {}`
+        `export const HeroContentType = contentType({ key: 'Hero', baseType: '_component' });\nexport default function Hero() {}`,
       );
 
       await generate(testRoot);
 
-      const registry = await fs.readFile(path.join(testRoot, 'app', 'registry.ts'), 'utf-8');
+      const registry = await fs.readFile(
+        path.join(testRoot, 'app', 'registry.ts'),
+        'utf-8',
+      );
       expect(registry).toContain("from '../components/Hero'");
       await fs.access(path.join(testRoot, 'global.d.ts'));
     });
@@ -125,18 +142,21 @@ export default function Button() {}`
       await fs.mkdir(srcDir, { recursive: true });
       await fs.writeFile(
         path.join(testRoot, 'optimizely.config.mjs'),
-        `export default { components: 'src/components/**/*.ts', propertyGroups: [{ key: "it's" }] };`
+        `export default { components: 'src/components/**/*.ts', propertyGroups: [{ key: "it's" }] };`,
       );
       await fs.writeFile(
         path.join(srcDir, 'a.ts'),
         `export const ArticleContentType = contentType({ baseType: '_page', properties: { x: { type: 'string' } }, key: 'Article' });
 export const NewsContentType = contentType({ baseType: '_component', key: 'News' });
-export const SeoContract = contract({ key: 'Seo' });`
+export const SeoContract = contract({ key: 'Seo' });`,
       );
 
       await generate(testRoot);
 
-      const registry = await fs.readFile(path.join(testRoot, 'src', 'registry.ts'), 'utf-8');
+      const registry = await fs.readFile(
+        path.join(testRoot, 'src', 'registry.ts'),
+        'utf-8',
+      );
       expect(registry).toMatch(/^\/\/ @generated/);
       expect(registry).toContain("from './components/a'");
       expect(registry).toContain('ArticleContentType,');
@@ -160,20 +180,30 @@ export const SeoContract = contract({ key: 'Seo' });`
       await fs.mkdir(dir, { recursive: true });
       await fs.writeFile(
         path.join(testRoot, 'optimizely.config.mjs'),
-        `export default { components: 'src/components/*.tsx' };`
+        `export default { components: 'src/components/*.tsx' };`,
       );
       await fs.writeFile(
         path.join(dir, 'Card.tsx'),
         `export const CardContentType = contentType({ key: 'Card' });
 export const tags = { small: 1 };
-export default function Card() {}`
+export default function Card() {}`,
       );
-      await fs.writeFile(path.join(dir, 'Plain.tsx'), `export const PlainContentType = contentType({ key: 'Plain' });`);
+      await fs.writeFile(
+        path.join(dir, 'Plain.tsx'),
+        `export const PlainContentType = contentType({ key: 'Plain' });`,
+      );
 
       const { warnings } = await generate(testRoot);
-      const registry = await fs.readFile(path.join(testRoot, 'src', 'registry.ts'), 'utf-8');
-      expect(registry).toContain("import CardComponent, { tags as CardComponentTags } from './components/Card';");
-      expect(registry).toContain("'Card': { default: CardComponent, tags: CardComponentTags },");
+      const registry = await fs.readFile(
+        path.join(testRoot, 'src', 'registry.ts'),
+        'utf-8',
+      );
+      expect(registry).toContain(
+        "import CardComponent, { tags as CardComponentTags } from './components/Card';",
+      );
+      expect(registry).toContain(
+        "'Card': { default: CardComponent, tags: CardComponentTags },",
+      );
       expect(registry).not.toContain("'Plain'");
       expect(warnings.join()).toContain('Plain');
     });
@@ -185,23 +215,38 @@ export default function Card() {}`
       await fs.mkdir(dir, { recursive: true });
       await fs.writeFile(
         path.join(testRoot, 'optimizely.config.mjs'),
-        `export default { components: 'src/*.tsx' };`
+        `export default { components: 'src/*.tsx' };`,
       );
       await fs.writeFile(
         path.join(dir, 'types.tsx'),
         `export const TeaserContentType = contentType({ key: 'Teaser' });
 export const HeroContentType = contentType({ key: 'Hero' });
-export const TeaserBigDisplayTemplate = displayTemplate({ key: 'Big', contentType: 'Teaser', tag: 'big' });`
+export const TeaserBigDisplayTemplate = displayTemplate({ key: 'Big', contentType: 'Teaser', tag: 'big' });`,
       );
-      await fs.writeFile(path.join(dir, 'A.tsx'), `import { TeaserContentType } from './types';\nexport default function A() {}`);
-      await fs.writeFile(path.join(dir, 'B.tsx'), `import { TeaserContentType } from './types';\nexport default function B() {}`);
-      await fs.writeFile(path.join(dir, 'Big.tsx'), `import { TeaserBigDisplayTemplate } from './types';\nexport default function Big() {}`);
-      await fs.writeFile(path.join(dir, 'C.tsx'), `// uses TeaserContentType\nexport default function C() {}`);
+      await fs.writeFile(
+        path.join(dir, 'A.tsx'),
+        `import { TeaserContentType } from './types';\nexport default function A() {}`,
+      );
+      await fs.writeFile(
+        path.join(dir, 'B.tsx'),
+        `import { TeaserContentType } from './types';\nexport default function B() {}`,
+      );
+      await fs.writeFile(
+        path.join(dir, 'Big.tsx'),
+        `import { TeaserBigDisplayTemplate } from './types';\nexport default function Big() {}`,
+      );
+      await fs.writeFile(
+        path.join(dir, 'C.tsx'),
+        `// uses TeaserContentType\nexport default function C() {}`,
+      );
       await fs.writeFile(path.join(dir, 'Hero.tsx'), `export default function Hero() {}`);
 
       const { warnings } = await generate(testRoot);
 
-      const registry = await fs.readFile(path.join(testRoot, 'src', 'registry.ts'), 'utf-8');
+      const registry = await fs.readFile(
+        path.join(testRoot, 'src', 'registry.ts'),
+        'utf-8',
+      );
       expect(registry).toContain("'Teaser': TeaserComponent,");
       expect(registry).toContain("'Teaser:big': Teaser_bigComponent,");
       expect(registry).toContain("'Hero': HeroComponent,");
@@ -217,17 +262,20 @@ export const TeaserBigDisplayTemplate = displayTemplate({ key: 'Big', contentTyp
       await fs.mkdir(dir, { recursive: true });
       await fs.writeFile(
         path.join(testRoot, 'optimizely.config.mjs'),
-        `export default { components: 'src/*.tsx' };`
+        `export default { components: 'src/*.tsx' };`,
       );
       await fs.writeFile(
         path.join(dir, 'Nested.tsx'),
         `export const NestedContentType = contentType({ properties: { a: { key: 'wrong' } }, key: 'Nested' });
 const Nested = () => null;
-export { Nested as default };`
+export { Nested as default };`,
       );
       await generate(testRoot);
 
-      const registry = await fs.readFile(path.join(testRoot, 'src', 'registry.ts'), 'utf-8');
+      const registry = await fs.readFile(
+        path.join(testRoot, 'src', 'registry.ts'),
+        'utf-8',
+      );
       expect(registry).toContain("'Nested': NestedComponent,");
       const types = await fs.readFile(path.join(testRoot, 'global.d.ts'), 'utf-8');
       expect(types).not.toContain('wrong');
@@ -239,7 +287,7 @@ export { Nested as default };`
       // Create config
       await fs.writeFile(
         path.join(testRoot, 'optimizely.config.mjs'),
-        `export default { components: 'src/components/**/*.tsx' };`
+        `export default { components: 'src/components/**/*.tsx' };`,
       );
 
       // Create component files
@@ -265,7 +313,7 @@ export { Nested as default };`
       // Create config
       await fs.writeFile(
         path.join(testRoot, 'optimizely.config.mjs'),
-        `export default { components: 'src/components/**/*.tsx' };`
+        `export default { components: 'src/components/**/*.tsx' };`,
       );
 
       // Create component with contentType
@@ -281,7 +329,7 @@ export const HeroContentType = contentType({
 export default function Hero() {
   return <div>Hero</div>;
 }
-`
+`,
       );
 
       // Create component with contract
@@ -297,7 +345,7 @@ export const ButtonContract = contract({
 export default function Button() {
   return <button>Click</button>;
 }
-`
+`,
       );
 
       // Generate files
@@ -343,7 +391,7 @@ export default function Button() {
 
       await fs.writeFile(
         path.join(testRoot, 'optimizely.config.mjs'),
-        `export default { components: 'src/components/**/*.tsx' };`
+        `export default { components: 'src/components/**/*.tsx' };`,
       );
 
       await fs.writeFile(
@@ -359,14 +407,14 @@ export const HeroDisplayTemplate = displayTemplate({
   key: 'HeroWide',
   displayName: 'Hero Wide',
 });
-`
+`,
       );
 
       await generate(testRoot);
 
       const registryContent = await fs.readFile(
         path.join(testRoot, 'src', 'registry.ts'),
-        'utf-8'
+        'utf-8',
       );
       expect(registryContent).toContain('HeroDisplayTemplate');
       expect(registryContent).toContain('export const displayTemplates');
@@ -376,12 +424,16 @@ export const HeroDisplayTemplate = displayTemplate({
   describe('matching edge cases', () => {
     const setup = async (files: Record<string, string>) => {
       await fs.mkdir(path.join(testRoot, 'src', 'components'), { recursive: true });
-      await fs.writeFile(path.join(testRoot, 'optimizely.config.mjs'), `export default { components: 'src/components/**/*.tsx' };`);
+      await fs.writeFile(
+        path.join(testRoot, 'optimizely.config.mjs'),
+        `export default { components: 'src/components/**/*.tsx' };`,
+      );
       for (const [name, body] of Object.entries(files)) {
         await fs.writeFile(path.join(testRoot, 'src', 'components', name), body);
       }
     };
-    const registry = () => fs.readFile(path.join(testRoot, 'src', 'registry.ts'), 'utf-8');
+    const registry = () =>
+      fs.readFile(path.join(testRoot, 'src', 'registry.ts'), 'utf-8');
 
     it('an import-only file never beats the file named after the type', async () => {
       // Article.tsx matches by file name; AAA.tsx (sorts first) only by import
@@ -400,7 +452,9 @@ export const HeroDisplayTemplate = displayTemplate({
         'a.tsx': `export const HeroContentType = contentType({ key: 'HeroA', baseType: '_component' });`,
         'b.tsx': `export const HeroContentType = contentType({ key: 'HeroB', baseType: '_component' });`,
       });
-      await expect(generate(testRoot)).rejects.toThrow("'HeroContentType' is exported by both");
+      await expect(generate(testRoot)).rejects.toThrow(
+        "'HeroContentType' is exported by both",
+      );
     });
 
     it('skips a component whose tag is not a string literal', async () => {

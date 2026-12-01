@@ -4,7 +4,7 @@ import { config } from '@optimizely/cms-sdk';
 import { initForms } from '@optimizely/cms-sdk/react/server';
 
 import './globals.css';
-import { initRegistry } from '../../.optimizely/registry';
+import { initRegistry } from '../registry';
 import BlankSection from '@/components/base/BlankSection';
 import FormContainer from '@/components/forms/FormContainer';
 import FormChoice from '@/components/forms/FormChoice';
@@ -36,6 +36,9 @@ export const metadata: Metadata = {
 config({
   apiKey: process.env.OPTIMIZELY_GRAPH_SINGLE_KEY!,
   graphUrl: process.env.OPTIMIZELY_GRAPH_GATEWAY,
+  query: {
+    host: process.env.APPLICATION_HOST,
+  },
   fragment: {
     richTextFormat: 'json',
   },
