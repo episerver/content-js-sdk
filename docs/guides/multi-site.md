@@ -109,8 +109,17 @@ import { headers } from 'next/headers';
 const host = getHost(await headers(), { protocol: 'http' });
 ```
 
-When the request has no `Host` header, `getHost()` returns `undefined`, and the `host`
-passed to `config()` applies instead.
+When the request has no `Host` header, `getHost()` returns `undefined`. Passing that to
+`getClient()` clears the `host` set in `config()`, so lookups return every site's content.
+Fall back to a fixed URL base to avoid that:
+
+```ts
+import { getClient, getHost } from '@optimizely/cms-sdk';
+import { headers } from 'next/headers';
+
+const host = getHost(await headers()) ?? process.env.APPLICATION_HOST;
+const client = getClient({ query: { host } });
+```
 
 ## Trust a proxy's headers
 
