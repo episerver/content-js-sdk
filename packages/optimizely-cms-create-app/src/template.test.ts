@@ -170,6 +170,18 @@ describe('copyTemplate', () => {
     expect(readTarget('src/app/[...slug]/page.tsx')).toBe('export default 1;\n');
   });
 
+  it('restores .gitignore from the packed gitignore at every level', async () => {
+    writeFixtureFile('gitignore', '/node_modules\n');
+    writeFixtureFile('src/gitignore', 'generated\n');
+    stubRegistry({});
+
+    await copyFixture();
+
+    expect(readTarget('.gitignore')).toBe('/node_modules\n');
+    expect(readTarget('src/.gitignore')).toBe('generated\n');
+    expect(targetExists('gitignore')).toBe(false);
+  });
+
   it('copies a template without a package.json and skips the registry', async () => {
     const fetchMock = vi.fn();
 
