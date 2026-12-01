@@ -4,7 +4,7 @@ import { config } from '@optimizely/cms-sdk';
 import { initForms } from '@optimizely/cms-sdk/react/server';
 
 import './globals.css';
-import { initRegistry } from '../../.optimizely/registry';
+import { initRegistry } from '../registry';
 import BlankSection from '@/components/base/BlankSection';
 import FormContainer from '@/components/forms/FormContainer';
 import FormChoice from '@/components/forms/FormChoice';

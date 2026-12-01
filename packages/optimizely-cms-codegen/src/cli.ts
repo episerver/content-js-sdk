@@ -10,10 +10,22 @@ const args = process.argv.slice(2);
 const watchMode = args.includes('--watch') || args.includes('-w');
 const checkMode = args.includes('--check');
 
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const message = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
 
-function logSuccess({ files, registryFile, warnings }: { files: string[]; registryFile: string; warnings: string[] }) {
-  for (const w of warnings) console.warn(`${PREFIX} ${w}`);
+const printWarnings = (warnings: string[]) =>
+  warnings.forEach(w => console.warn(`${PREFIX} ${w}`));
+
+function logSuccess({
+  files,
+  registryFile,
+  warnings,
+}: {
+  files: string[];
+  registryFile: string;
+  warnings: string[];
+}) {
+  printWarnings(warnings);
   console.log(
     `${PREFIX} ✓ Generated registry for ${files.length} components in ${path.relative(root, registryFile)}`,
   );
@@ -42,8 +54,9 @@ async function main() {
   if (checkMode) {
     try {
       const { stale, warnings } = await generate(root, { check: true });
-      for (const w of warnings) console.warn(`${PREFIX} ${w}`);
-      if (stale.length === 0) return console.log(`${PREFIX} ✓ Generated files are up to date`);
+      printWarnings(warnings);
+      if (stale.length === 0)
+        return console.log(`${PREFIX} ✓ Generated files are up to date`);
       console.error(
         `${PREFIX} ✗ Out of date: ${stale.map(f => path.relative(root, f)).join(', ')}. Run opti-codegen and commit the result.`,
       );
@@ -87,12 +100,20 @@ async function watch() {
     ignoreInitial: true,
   });
 
-  const events = { change: '🔄 File changed', add: '➕ File added', unlink: '➖ File removed' };
+  const events = {
+    change: '🔄 File changed',
+    add: '➕ File added',
+    unlink: '➖ File removed',
+  };
   for (const [event, label] of Object.entries(events)) {
     watcher.on(event, filePath => {
       console.log(`\n${PREFIX} ${label}: ${filePath}`);
       regenerate();
-      if (filePath === CONFIG_FILE) setTimeout(() => watch().catch(e => console.error(`${PREFIX} ✗`, message(e))), 400);
+      if (filePath === CONFIG_FILE)
+        setTimeout(
+          () => watch().catch(e => console.error(`${PREFIX} ✗`, message(e))),
+          400,
+        );
     });
   }
 

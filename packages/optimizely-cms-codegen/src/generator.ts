@@ -4,6 +4,7 @@ import ts from 'typescript';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { matchComponents, type ParsedFile } from './match.js';
+import type { FileData, RegistryData } from './types.js';
 
 /**
  * Folder for registry.ts: `src` (Vite, Next with src), else `app` (Next without src), else the root.
@@ -11,7 +12,13 @@ import { matchComponents, type ParsedFile } from './match.js';
  */
 export async function registryDir(root: string) {
   for (const dir of ['src', 'app']) {
-    if (await fs.stat(path.join(root, dir)).then(s => s.isDirectory(), () => false)) return path.join(root, dir);
+    if (
+      await fs.stat(path.join(root, dir)).then(
+        s => s.isDirectory(),
+        () => false,
+      )
+    )
+      return path.join(root, dir);
   }
   return root;
 }
@@ -36,7 +43,9 @@ export async function loadConfig(root: string) {
   }
 
   // Query string busts Node's import cache so watch mode sees config edits.
-  const config = await import(`${pathToFileURL(configPath).href}?t=${Date.now()}-${loadCount++}`);
+  const config = await import(
+    `${pathToFileURL(configPath).href}?t=${Date.now()}-${loadCount++}`
+  );
   return config.default ?? null;
 }
 
@@ -98,7 +107,14 @@ export async function watchTargets(root: string) {
 }
 
 // Build output and tool folders; dot folders (`.next`, `.turbo`, `.vercel`) are skipped by the globs and listed here for the watcher.
-export const IGNORED_DIRS = ['**/node_modules/**', '**/dist/**', '**/build/**', '**/out/**', '**/coverage/**', '**/.*/**'];
+export const IGNORED_DIRS = [
+  '**/node_modules/**',
+  '**/dist/**',
+  '**/build/**',
+  '**/out/**',
+  '**/coverage/**',
+  '**/.*/**',
+];
 
 // ============================================================================
 // Source Parsing
@@ -107,25 +123,6 @@ export const IGNORED_DIRS = ['**/node_modules/**', '**/dist/**', '**/build/**', 
 
 // baseTypes whose keys are valid entries in `mayContainTypes`
 const MAY_CONTAIN_BASE_TYPES = new Set(['_page', '_experience', '_folder']);
-
-export interface FileData {
-  contentTypeNames: string[];
-  contractNames: string[];
-  displayTemplateNames: string[];
-  /** One entry per content type or contract that declares a key. */
-  keys: { name: string; key: string; baseType?: string; isContentType: boolean }[];
-  /** Display templates with the `tag` and `contentType` they declare. */
-  templates: { name: string; contentType?: string; tag?: string }[];
-  /** Names this file imports, as exported by their source (`import { A as B }` gives `A`). */
-  imports: Set<string>;
-  hasDefaultExport: boolean;
-  /** `export const tag = '...'`, the slot a component fills for its content type. */
-  tag?: string;
-  /** `export const tag` exists but is not a string literal. */
-  badTag?: boolean;
-  /** `export const tags = { ... }`, the component's tag variants. */
-  hasTags: boolean;
-}
 
 const hasModifier = (node: ts.Node, kind: ts.SyntaxKind) =>
   ts.canHaveModifiers(node) && !!ts.getModifiers(node)?.some(m => m.kind === kind);
@@ -136,23 +133,35 @@ const stringValue = (node?: ts.Expression) =>
 
 /** The object literal passed to `contentType({...})`, `displayTemplate({...})`, etc. */
 function callObject(init?: ts.Expression): ts.ObjectLiteralExpression | undefined {
-  while (init && (ts.isAsExpression(init) || ts.isSatisfiesExpression(init))) init = init.expression;
+  while (init && (ts.isAsExpression(init) || ts.isSatisfiesExpression(init)))
+    init = init.expression;
   if (!init || !ts.isCallExpression(init)) return;
   let arg = init.arguments[0];
-  while (arg && (ts.isAsExpression(arg) || ts.isSatisfiesExpression(arg))) arg = arg.expression;
+  while (arg && (ts.isAsExpression(arg) || ts.isSatisfiesExpression(arg)))
+    arg = arg.expression;
   return arg && ts.isObjectLiteralExpression(arg) ? arg : undefined;
 }
 
 /** The function name in `fn({...})`, or undefined when the initializer is not a plain call. */
 function calleeName(init?: ts.Expression): string | undefined {
-  while (init && (ts.isAsExpression(init) || ts.isSatisfiesExpression(init))) init = init.expression;
-  return init && ts.isCallExpression(init) && ts.isIdentifier(init.expression) ? init.expression.text : undefined;
+  while (init && (ts.isAsExpression(init) || ts.isSatisfiesExpression(init)))
+    init = init.expression;
+  return init && ts.isCallExpression(init) && ts.isIdentifier(init.expression) ?
+      init.expression.text
+    : undefined;
 }
 
 /** A top-level string property of an object literal. */
-function prop(obj: ts.ObjectLiteralExpression | undefined, name: string): string | undefined {
+function prop(
+  obj: ts.ObjectLiteralExpression | undefined,
+  name: string,
+): string | undefined {
   for (const p of obj?.properties ?? []) {
-    if (ts.isPropertyAssignment(p) && (ts.isIdentifier(p.name) || ts.isStringLiteralLike(p.name)) && p.name.text === name) {
+    if (
+      ts.isPropertyAssignment(p) &&
+      (ts.isIdentifier(p.name) || ts.isStringLiteralLike(p.name)) &&
+      p.name.text === name
+    ) {
       return stringValue(p.initializer);
     }
   }
@@ -179,13 +188,18 @@ function parseFileContent(content: string, fileName: string): FileData {
     if (ts.isImportDeclaration(node)) {
       const bindings = node.importClause?.namedBindings;
       if (bindings && ts.isNamedImports(bindings)) {
-        for (const el of bindings.elements) data.imports.add((el.propertyName ?? el.name).text);
+        for (const el of bindings.elements)
+          data.imports.add((el.propertyName ?? el.name).text);
       }
     } else if (ts.isExportAssignment(node)) {
       data.hasDefaultExport ||= !node.isExportEquals;
     } else if (ts.isExportDeclaration(node)) {
       const named = node.exportClause;
-      if (named && ts.isNamedExports(named) && named.elements.some(e => e.name.text === 'default')) {
+      if (
+        named &&
+        ts.isNamedExports(named) &&
+        named.elements.some(e => e.name.text === 'default')
+      ) {
         data.hasDefaultExport = true;
       }
     } else if (
@@ -194,33 +208,46 @@ function parseFileContent(content: string, fileName: string): FileData {
       hasModifier(node, ts.SyntaxKind.DefaultKeyword)
     ) {
       data.hasDefaultExport = true;
-    } else if (ts.isVariableStatement(node) && hasModifier(node, ts.SyntaxKind.ExportKeyword)) {
+    } else if (
+      ts.isVariableStatement(node) &&
+      hasModifier(node, ts.SyntaxKind.ExportKeyword)
+    ) {
       for (const decl of node.declarationList.declarations) {
         if (!ts.isIdentifier(decl.name)) continue;
         const name = decl.name.text;
         if (name === 'tag') {
           data.tag = stringValue(decl.initializer);
           data.badTag = data.tag === undefined;
-        }
-        else if (name === 'tags') data.hasTags = true;
+        } else if (name === 'tags') data.hasTags = true;
         else {
           // What the variable is assigned decides its kind; the name suffix is the fallback.
           const callee = calleeName(decl.initializer);
-          const known = callee === 'displayTemplate' || callee === 'contract' || callee === 'contentType';
-          const isTemplate = callee === 'displayTemplate' || (!known && name.endsWith('DisplayTemplate'));
-          const isContract = callee === 'contract' || (!known && name.endsWith('Contract'));
-          const isContentType = callee === 'contentType' || (!known && name.endsWith('ContentType'));
+          const known =
+            callee === 'displayTemplate' ||
+            callee === 'contract' ||
+            callee === 'contentType';
+          const isTemplate =
+            callee === 'displayTemplate' || (!known && name.endsWith('DisplayTemplate'));
+          const isContract =
+            callee === 'contract' || (!known && name.endsWith('Contract'));
+          const isContentType =
+            callee === 'contentType' || (!known && name.endsWith('ContentType'));
           if (!isTemplate && !isContract && !isContentType) continue;
 
           const obj = callObject(decl.initializer);
           if (isTemplate) {
             data.displayTemplateNames.push(name);
-            data.templates.push({ name, contentType: prop(obj, 'contentType'), tag: prop(obj, 'tag') });
+            data.templates.push({
+              name,
+              contentType: prop(obj, 'contentType'),
+              tag: prop(obj, 'tag'),
+            });
             continue;
           }
           (isContentType ? data.contentTypeNames : data.contractNames).push(name);
           const key = prop(obj, 'key');
-          if (key) data.keys.push({ name, key, baseType: prop(obj, 'baseType'), isContentType });
+          if (key)
+            data.keys.push({ name, key, baseType: prop(obj, 'baseType'), isContentType });
         }
       }
     }
@@ -249,24 +276,16 @@ function resolveImportPath(file: string, registryFile: string): string {
 // Registry Generation
 // ============================================================================
 
-export interface RegistryData {
-  imports: string[];
-  contentTypes: string[];
-  contracts: string[];
-  displayTemplates: string[];
-  contentTypeKeys: Set<string>;
-  mayContainKeys: Set<string>;
-  /** `slot` is the content type key, or `key:tag` for a tagged component. */
-  components: { slot: string; local: string; tags?: string }[];
-  /** Keys of content types no component was found for. */
-  missingComponents: string[];
-}
-
 /**
  * Read and parse all component files in parallel.
  * Returns parsed data for both registry and type generation.
  */
-async function parseAllFiles(files: string[], registryFile: string, root: string, warnings: string[]): Promise<RegistryData> {
+async function parseAllFiles(
+  files: string[],
+  registryFile: string,
+  root: string,
+  warnings: string[],
+): Promise<RegistryData> {
   const data: RegistryData = {
     imports: [],
     contentTypes: [],
@@ -296,7 +315,9 @@ async function parseAllFiles(files: string[], registryFile: string, root: string
     for (const name of importItems) {
       const other = exportedBy.get(name);
       if (other) {
-        throw new Error(`'${name}' is exported by both ${path.relative(process.cwd(), other)} and ${path.relative(process.cwd(), file)}. Rename one.`);
+        throw new Error(
+          `'${name}' is exported by both ${path.relative(root, other)} and ${path.relative(root, file)}. Rename one.`,
+        );
       }
       exportedBy.set(name, file);
     }
@@ -363,11 +384,14 @@ ${data.displayTemplates.map((t: string) => `  ${t},`).join('\n')}
 ];
 
 ${
-    hasComponents ?
-      `// React components by content type key
+  hasComponents ?
+    `// React components by content type key
 export const components = {
 ${data.components
-  .map(c => `  '${q(c.slot)}': ${c.tags ? `{ default: ${c.local}, tags: ${c.tags} }` : c.local},`)
+  .map(
+    c =>
+      `  '${q(c.slot)}': ${c.tags ? `{ default: ${c.local}, tags: ${c.tags} }` : c.local},`,
+  )
   .join('\n')}
 };
 
@@ -379,12 +403,12 @@ export function initRegistry(
   initDisplayTemplateRegistry(displayTemplates);
   initReactComponentRegistry({ resolver: { ...components, ...extraComponents } });
 }`
-    : `// Initialize registries
+  : `// Initialize registries
 export function initRegistry() {
   initContentTypeRegistry(contentTypes);
   initDisplayTemplateRegistry(displayTemplates);
 }`
-  }
+}
 `;
 }
 
@@ -477,7 +501,9 @@ export async function generate(root = process.cwd(), { check = false } = {}) {
   );
 
   if (data.components.length > 0 && data.missingComponents.length > 0) {
-    warnings.push(`No component found for content type(s): ${data.missingComponents.join(', ')}`);
+    warnings.push(
+      `No component found for content type(s): ${data.missingComponents.join(', ')}`,
+    );
   }
 
   // Generate both file contents

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { FileData, RegistryData } from './generator.js';
+import type { FileData, RegistryData } from './types.js';
 
 export interface ParsedFile {
   file: string;
@@ -7,7 +7,7 @@ export interface ParsedFile {
   importPath: string;
 }
 
-export const stripSuffix = (name: string) => name.replace(/ContentType$/, '');
+const stripSuffix = (name: string) => name.replace(/ContentType$/, '');
 const ownTypes = ({ parsed }: ParsedFile) => parsed.keys.filter(k => k.isContentType);
 
 /**
@@ -26,14 +26,18 @@ function resolveSlot(
 
   const imported = [...parsed.imports];
   const tagged = imported.map(n => templates.get(n)).filter(t => t?.contentType && t.tag);
-  if (tagged.length === 1) return { key: tagged[0]!.contentType!, tag: tagged[0]!.tag, rank: 0 };
+  if (tagged.length === 1)
+    return { key: tagged[0]!.contentType!, tag: tagged[0]!.tag, rank: 0 };
 
   const base = path.basename(file).replace(/\.\w+$/, '');
-  const byName = [...typeKeys].find(([name, key]) => key === base || stripSuffix(name) === base);
+  const byName = [...typeKeys].find(
+    ([name, key]) => key === base || stripSuffix(name) === base,
+  );
   if (byName) return { key: byName[1], tag: parsed.tag, rank: 0 };
 
   const types = imported.filter(n => typeKeys.has(n));
-  if (types.length === 1) return { key: typeKeys.get(types[0])!, tag: parsed.tag, rank: 1 };
+  if (types.length === 1)
+    return { key: typeKeys.get(types[0])!, tag: parsed.tag, rank: 1 };
 }
 
 /**
@@ -61,11 +65,16 @@ export function matchComponents(
     return resolved ? [{ pf, own, resolved }] : [];
   });
   // own-type files first, then other direct matches, then import-only; path order inside each
-  const rankOf = ({ own, resolved }: (typeof candidates)[number]) => (own.length === 1 ? 0 : resolved.rank + 1);
+  const rankOf = ({ own, resolved }: (typeof candidates)[number]) =>
+    own.length === 1 ? 0 : resolved.rank + 1;
   candidates.sort((a, b) => rankOf(a) - rankOf(b));
   const slots = new Map<string, boolean>(); // slot -> claimed by a file's own content type
   const claimedKeys = new Set<string>();
-  const taken = new Set([...data.contentTypes, ...data.contracts, ...data.displayTemplates]);
+  const taken = new Set([
+    ...data.contentTypes,
+    ...data.contracts,
+    ...data.displayTemplates,
+  ]);
 
   for (const { pf, own, resolved } of candidates) {
     const { file, parsed, importPath } = pf;
@@ -79,15 +88,19 @@ export function matchComponents(
     slots.set(slot, own.length === 1);
     claimedKeys.add(resolved.key);
 
-    let local = own.length === 1 ? stripSuffix(own[0].name) + 'Component' : slot.replace(/\W/g, '_') + 'Component';
+    let local =
+      own.length === 1 ?
+        stripSuffix(own[0].name) + 'Component'
+      : slot.replace(/\W/g, '_') + 'Component';
     while (taken.has(local)) local += '_'; // never shadow an exported type or template
     taken.add(local);
     const tags = parsed.hasTags ? `${local}Tags` : undefined;
-    data.imports.push(`import ${local}${tags ? `, { tags as ${tags} }` : ''} from '${importPath}';`);
+    data.imports.push(
+      `import ${local}${tags ? `, { tags as ${tags} }` : ''} from '${importPath}';`,
+    );
     data.components.push({ slot, local, tags });
   }
 
   data.missingComponents = [...typeKeys.values()].filter(k => !claimedKeys.has(k));
   return warnings;
 }
-
