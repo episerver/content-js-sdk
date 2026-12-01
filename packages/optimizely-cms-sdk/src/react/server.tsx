@@ -109,8 +109,9 @@ export function initReactComponentRegistry(options: InitOptions) {
 }
 
 /**
- * Lets a component receive the editor's preview attributes on its root element,
- * so `OptimizelyComponent` adds no extra wrapper `div` in edit mode.
+ * Puts the editor's preview attributes on a component's root element, so no extra
+ * wrapper `div` is added in edit mode. `OptimizelyComponent` does this for every plain
+ * function component already; use this only to apply it explicitly.
  *
  * A root that is not a single DOM element, or that already has a different value
  * for one of the attributes, still gets the wrapper `div`.
@@ -118,7 +119,7 @@ export function initReactComponentRegistry(options: InitOptions) {
 export function withEditableRoot<P extends object>(
   Component: (props: P) => ReactNode | Promise<ReactNode>,
 ) {
-  function WithPreviewAttrs({
+  function WithEditableRoot({
     previewAttrs,
     ...props
   }: P & { previewAttrs?: Record<string, unknown> }) {
@@ -138,8 +139,17 @@ export function withEditableRoot<P extends object>(
     const out = Component(props as unknown as P);
     return out instanceof Promise ? out.then(apply) : apply(out);
   }
-  WithPreviewAttrs.hasEditableRoot = true;
-  return WithPreviewAttrs;
+  WithEditableRoot.hasEditableRoot = true;
+  // Keeps React devtools and stack traces readable: `withEditableRoot(BlankSection)`.
+  WithEditableRoot.displayName = `withEditableRoot(${(Component as { displayName?: string }).displayName ?? Component.name ?? 'Component'})`;
+  return WithEditableRoot;
+}
+
+// One wrapped component per original, so React sees a stable type between renders.
+const editableRoots = new WeakMap<object, unknown>();
+function editableRoot(Component: any) {
+  if (!editableRoots.has(Component)) editableRoots.set(Component, withEditableRoot(Component));
+  return editableRoots.get(Component) as (props: any) => ReactNode;
 }
 
 /** Props for the {@linkcode OptimizelyComponent} component */
@@ -189,11 +199,15 @@ export async function OptimizelyComponent({
         // own type is missing from its schema. Naming the base type helps nobody, so
         // say nothing — an application wanting to render something can register a
         // component for it, which is resolved above like any other.
-        return isBaseType(typename ?? '') ? null : (
-          <FallbackComponent>
-            No component found for content type <b>{typename}</b>
-          </FallbackComponent>
-        );
+        const fallback =
+          isBaseType(typename ?? '') ? null : (
+            <FallbackComponent>
+              No component found for content type <b>{typename}</b>
+            </FallbackComponent>
+          );
+
+        // Keep the editor marker so the node can still be selected.
+        return resolved.previewAttrs ? <div {...resolved.previewAttrs}>{fallback}</div> : fallback;
       }
 
       span.setAttribute(SemanticAttributes.OPTI_COMPONENT_FOUND, true);
@@ -202,13 +216,23 @@ export async function OptimizelyComponent({
       const { previewAttrs } = resolved;
 
       if (previewAttrs) {
-        // A component that sets `hasEditableRoot` puts `previewAttrs` on its own root element.
-        // Every other component keeps the wrapper div.
-        return (Component as any).hasEditableRoot ?
-            <Component {...props} previewAttrs={previewAttrs} />
-          : <div {...previewAttrs}>
-              <Component {...props} />
-            </div>;
+        // Client references are proxies that throw on unknown property reads, so check them first.
+        const isPlainFn =
+          typeof Component === 'function' &&
+          !(Component as any).$$typeof &&
+          !(Component as any).prototype?.isReactComponent;
+
+        if (isPlainFn) {
+          const Editable = (Component as any).hasEditableRoot ? Component : editableRoot(Component);
+          return <Editable {...props} previewAttrs={previewAttrs} />;
+        }
+
+        // Client and class components can't be called directly: keep the wrapper div.
+        return (
+          <div {...previewAttrs}>
+            <Component {...props} />
+          </div>
+        );
       }
 
       return <Component {...props} />;
@@ -231,9 +255,8 @@ export type StructureContainer = (props: StructureContainerProps) => JSX.Element
 export type ComponentContainer = (props: ComponentContainerProps) => JSX.Element;
 
 /**
- * Default wrapper for components when in preview mode.
- * Hands the preview attributes to `OptimizelyComponent`, which puts them on the
- * component's root element, so no extra wrapper div is rendered.
+ * Default wrapper for components: the full-width block, plus the preview attributes
+ * handed to `OptimizelyComponent`, which puts them on the component's root element.
  * */
 function DefaultComponentWrapper({
   children,
@@ -242,9 +265,12 @@ function DefaultComponentWrapper({
 }: ComponentContainerProps) {
   const { pa } = getPreviewUtils(node);
 
-  return React.isValidElement(children) ?
+  const child =
+    React.isValidElement(children) ?
       React.cloneElement(children, { ...pa(node), displaySettings } as any)
     : children;
+
+  return <div style={{ width: '100%', display: 'block' }}>{child}</div>;
 }
 
 export function OptimizelyComposition({

@@ -2,10 +2,11 @@ import { contentType, ContentProps } from '@optimizely/cms-sdk';
 import { RichText } from '@optimizely/cms-sdk/react/richText';
 import { bindCmsField } from '../shared/CmsField';
 import SubNavigationLayout from '../layouts/SubNavigationLayout';
+import { OptimizelyComposition } from '@optimizely/cms-sdk/react/server';
 
 export const NewsPage = contentType({
   key: 'NewsPage',
-  baseType: '_page',
+  baseType: '_experience',
   displayName: 'News Page',
   description: 'News page with text, sidebar, and sub-navigation.',
   mayContainTypes: ['*'],
@@ -46,6 +47,8 @@ export default function News({ content }: NewsPageProps) {
       <CmsField field={c => c.body}>
         <RichText content={content.body?.json} className='prose' />
       </CmsField>
+
+      <OptimizelyComposition nodes={content.composition?.nodes ?? []} />
     </SubNavigationLayout>
   );
 }

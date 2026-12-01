@@ -180,31 +180,29 @@ returns an empty object, so the public site's HTML doesn't change.
 
 ![An article in live preview, with an editable field highlighted](https://files.readme.io/23b3c20-image.png)
 
-## Avoid a duplicate overlay
+## Block markers are added for you
 
 In the editor, the SDK marks each composition node (a section, or a component placed in a
-grid) so editors can select it. It does this by wrapping the component in a `div`. If your
-component already renders a root element, that gives you two overlays on the same block.
-
-Wrap the component in `withEditableRoot()` to put the marker on your root element instead:
+grid) so editors can select it. When your component returns a single DOM element, the SDK
+puts the marker on that element, so you don't call `pa(content)` on the root:
 
 ```tsx
-import { withEditableRoot } from '@optimizely/cms-sdk/react/server';
-
-function BlankSection({ content }: Props) {
+export default function BlankSection({ content }: Props) {
   return (
     <section>
       <OptimizelyGridSection nodes={content.nodes} />
     </section>
   );
 }
-
-export default withEditableRoot(BlankSection);
 ```
 
-The wrapper keeps the `div` when the component returns a fragment, several root elements,
-or a root that already has a different `data-epi-*` value. It applies to server components
-only, not to components marked `'use client'`. Outside the editor it changes nothing.
+The SDK adds a wrapper `div` with the marker instead when the component returns a
+fragment or several root elements, when the root already has a different `data-epi-*`
+value, or when the component is a class or a `'use client'` component. Outside the editor
+nothing changes.
+
+You still need `pa('field')` for property-level editing, as in the previous section. To
+apply the same behaviour to a component yourself, wrap it with `withEditableRoot()`.
 
 ## Recap
 

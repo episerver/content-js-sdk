@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from 'vitest';
+import React from 'react';
 import '@testing-library/jest-dom/vitest';
 
 import { initReactComponentRegistry, withEditableRoot, OptimizelyComposition, type ComponentContainerProps } from '../server.js';
@@ -56,6 +57,7 @@ describe('OptimizelyComposition', () => {
 
     expect(card).toHaveTextContent('card-1');
     expect(card).toHaveAttribute('data-settings', '{"size":"large"}');
+    expect(card.parentElement).toHaveStyle({ width: '100%', display: 'block' });
     expect(card).not.toHaveAttribute('data-epi-block-id');
   });
 
@@ -70,8 +72,34 @@ describe('OptimizelyComposition', () => {
     expect(card.parentElement).not.toHaveAttribute('data-epi-block-id');
   });
 
-  test('wraps a component that does not handle preview attributes itself', async () => {
-    initReactComponentRegistry({ resolver: { Card: ({ content }: { content: { title: string } }) => <p data-testid='card'>{content.title}</p> } });
+  test('puts the marker on a plain component root without any opt-in', async () => {
+    const Plain = ({ content }: { content: { title: string } }) => <p data-testid='card'>{content.title}</p>;
+    initReactComponentRegistry({ resolver: { Card: Plain } });
+    const node = componentNode('card-1', { __context: editContext });
+
+    const { container, getByTestId } = await renderServer(<OptimizelyComposition nodes={[node]} />);
+
+    expect(getByTestId('card')).toHaveAttribute('data-epi-block-id', 'card-1');
+    expect(container.querySelectorAll('[data-epi-block-id]')).toHaveLength(1);
+  });
+
+  test('puts the marker on an async component root', async () => {
+    const Async = async ({ content }: { content: { title: string } }) => <p data-testid='card'>{content.title}</p>;
+    initReactComponentRegistry({ resolver: { Card: Async } });
+    const node = componentNode('card-1', { __context: editContext });
+
+    const { getByTestId } = await renderServer(<OptimizelyComposition nodes={[node]} />);
+
+    expect(getByTestId('card')).toHaveAttribute('data-epi-block-id', 'card-1');
+  });
+
+  test('wraps a class component, which cannot be called directly', async () => {
+    class ClassCard extends React.Component<{ content: { title: string } }> {
+      render() {
+        return <p data-testid='card'>{this.props.content.title}</p>;
+      }
+    }
+    initReactComponentRegistry({ resolver: { Card: ClassCard as never } });
     const node = componentNode('card-1', { __context: editContext });
 
     const { getByTestId } = await renderServer(<OptimizelyComposition nodes={[node]} />);
@@ -99,6 +127,42 @@ describe('OptimizelyComposition', () => {
     const second = await renderServer(<OptimizelyComposition nodes={[node]} />);
     expect(second.getByTestId('card')).toHaveAttribute('data-epi-block-id', 'other');
     expect(second.getByTestId('card').parentElement).toHaveAttribute('data-epi-block-id', 'card-1');
+  });
+
+  test('wraps a client reference without reading other properties from it', async () => {
+    const clientRef = new Proxy(
+      ({ content }: { content: { title: string } }) => <p data-testid='card'>{content.title}</p>,
+      {
+        get(target, key) {
+          if (key === '$$typeof') return Symbol.for('react.client.reference');
+          if (key === 'hasEditableRoot') throw new Error('client reference read');
+          return Reflect.get(target, key);
+        },
+      },
+    );
+    initReactComponentRegistry({ resolver: { Card: clientRef as never } });
+    const node = componentNode('card-1', { __context: editContext });
+
+    const { getByTestId } = await renderServer(<OptimizelyComposition nodes={[node]} />);
+
+    expect(getByTestId('card').parentElement).toHaveAttribute('data-epi-block-id', 'card-1');
+  });
+
+  test('keeps the editor marker for a node with no registered component', async () => {
+    initReactComponentRegistry({ resolver: {} });
+    const node = componentNode('card-1', { __context: editContext });
+
+    const { container } = await renderServer(<OptimizelyComposition nodes={[node]} />);
+
+    expect(container.querySelector('[data-epi-block-id="card-1"]')).not.toBeNull();
+  });
+
+  test('names the wrapped component after the original', () => {
+    function Named() {
+      return <p />;
+    }
+
+    expect(withEditableRoot(Named).displayName).toBe('withEditableRoot(Named)');
   });
 
   test('uses a custom ComponentWrapper with the node and display settings', async () => {

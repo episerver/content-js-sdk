@@ -11,7 +11,7 @@ async function resolveServerTree(node: ReactNode | Promise<ReactNode>): Promise<
 
   if (Array.isArray(awaited)) return Promise.all(awaited.map(resolveServerTree));
   if (!isValidElement<{ children?: ReactNode }>(awaited)) return awaited;
-  if (typeof awaited.type === 'function')
+  if (typeof awaited.type === 'function' && !awaited.type.prototype?.isReactComponent)
     return withKey(awaited.key, await resolveServerTree((awaited.type as ServerComponent)(awaited.props)));
 
   const { children } = awaited.props;

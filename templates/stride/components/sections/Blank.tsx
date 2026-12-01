@@ -3,7 +3,6 @@ import {
   OptimizelyGridSection,
   getPreviewUtils,
   StructureContainerProps,
-  withEditableRoot,
 } from '@optimizely/cms-sdk/react/server';
 import { cn } from '../../lib/utils';
 import {
@@ -48,7 +47,7 @@ function RowWrapper({ children, node }: StructureContainerProps) {
   );
 }
 
-function BlankSection({ content, displaySettings }: BlankSectionProps) {
+export default function BlankSection({ content, displaySettings }: BlankSectionProps) {
   const { pa } = getPreviewUtils(content);
 
   const width = widthStyles[displaySettings?.width ?? 'default'];
@@ -68,5 +67,3 @@ function BlankSection({ content, displaySettings }: BlankSectionProps) {
     </section>
   );
 }
-
-export default withEditableRoot(BlankSection);
