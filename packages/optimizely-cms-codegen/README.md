@@ -183,11 +183,11 @@ Imports all content types and components, and provides initialization:
 
 ```ts
 // @generated – do not edit
-import { BlankExperienceContentType, initContentTypeRegistry, initDisplayTemplateRegistry } from '@optimizely/cms-sdk';
+import { BlankExperienceContentType, BlankSectionContentType, initContentTypeRegistry, initDisplayTemplateRegistry } from '@optimizely/cms-sdk';
 import HeroComponent from './components/Hero';
 import { HeroContentType, HeroDisplayTemplate } from './components/Hero';
 
-export const contentTypes = [BlankExperienceContentType, HeroContentType];
+export const contentTypes = [BlankExperienceContentType, BlankSectionContentType, HeroContentType];
 export const displayTemplates = [HeroDisplayTemplate];
 
 // React components by content type key
@@ -344,7 +344,7 @@ A display template that has no `contentType`, such as one scoped by `baseType` o
 
 If two components claim the same slot, the first file (sorted by path) wins and a warning names the one ignored. A component defined next to its content type always beats an inferred one. Content types with no component are listed in a warning.
 
-Only string literals are read, so `key: MY_KEY` isn't picked up. Anything codegen can't match goes through `initRegistry({ ... })`.
+Only string literals are read, so `key: MY_KEY` isn't picked up. `export { HeroContentType }` and `export { Hero as HeroContentType }` work too; the exported name is what the registry imports. `export { X } from './other'` is not followed. Anything codegen can't match goes through `initRegistry({ ... })`.
 
 ### `global.d.ts`
 

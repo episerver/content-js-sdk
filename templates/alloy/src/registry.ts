@@ -1,6 +1,6 @@
 // @generated – do not edit
 
-import { BlankExperienceContentType, initContentTypeRegistry, initDisplayTemplateRegistry } from '@optimizely/cms-sdk';
+import { BlankExperienceContentType, BlankSectionContentType, initContentTypeRegistry, initDisplayTemplateRegistry } from '@optimizely/cms-sdk';
 import type { ComponentType } from 'react';
 import { initReactComponentRegistry } from '@optimizely/cms-sdk/react/server';
 import { NewsContentType } from './components/News';
@@ -31,6 +31,7 @@ import TeaserComponent from './components/base/Teaser';
 // Content types to register
 export const contentTypes = [
   BlankExperienceContentType,
+  BlankSectionContentType,
   NewsContentType,
   ProductContentType,
   StandardContentType,
@@ -69,7 +70,7 @@ export const components = {
 
 // Initialize registries. `extraComponents` adds or overrides components, such as ones without a content type.
 export function initRegistry(
-  extraComponents: Record<string, ComponentType<any> | { default: ComponentType<any>; tags: Record<string, ComponentType<any>> }> = {},
+  extraComponents: Record<string, ComponentType<any> | { default?: ComponentType<any>; tags: Record<string, ComponentType<any>> }> = {},
 ) {
   initContentTypeRegistry(contentTypes);
   initDisplayTemplateRegistry(displayTemplates);

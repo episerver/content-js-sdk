@@ -7,6 +7,21 @@ export interface ParsedFile {
   importPath: string;
 }
 
+/** Names the generated registry declares or imports itself; an exported name that matches one is imported under an alias. */
+export const REGISTRY_NAMES = [
+  'contentTypes',
+  'displayTemplates',
+  'components',
+  'initRegistry',
+  'extraComponents',
+  'ComponentType',
+  'BlankExperienceContentType',
+  'BlankSectionContentType',
+  'initContentTypeRegistry',
+  'initDisplayTemplateRegistry',
+  'initReactComponentRegistry',
+];
+
 const stripSuffix = (name: string) => name.replace(/ContentType$/, '');
 const ownTypes = ({ parsed }: ParsedFile) => parsed.keys.filter(k => k.isContentType);
 
@@ -71,6 +86,7 @@ export function matchComponents(
   const slots = new Map<string, boolean>(); // slot -> claimed by a file's own content type
   const claimedKeys = new Set<string>();
   const taken = new Set([
+    ...REGISTRY_NAMES,
     ...data.contentTypes,
     ...data.contracts,
     ...data.displayTemplates,
@@ -94,7 +110,9 @@ export function matchComponents(
       : slot.replace(/\W/g, '_') + 'Component';
     while (taken.has(local)) local += '_'; // never shadow an exported type or template
     taken.add(local);
-    const tags = parsed.hasTags ? `${local}Tags` : undefined;
+    let tags = parsed.hasTags ? `${local}Tags` : undefined;
+    while (tags && taken.has(tags)) tags += '_';
+    if (tags) taken.add(tags);
     data.imports.push(
       `import ${local}${tags ? `, { tags as ${tags} }` : ''} from '${importPath}';`,
     );

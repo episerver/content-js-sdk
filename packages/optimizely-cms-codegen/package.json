@@ -24,8 +24,7 @@
   },
   "dependencies": {
     "fast-glob": "^3.3.2",
-    "chokidar": "^3.6.0",
-    "concurrently": "^9.1.2"
+    "chokidar": "^3.6.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
