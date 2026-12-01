@@ -264,13 +264,71 @@ A file matched only by an import never takes a slot from a file matched by one o
 
 #### Tags
 
-Add `export const tag` to a component to fill `'Key:tag'`, or `export const tags` in the content type file to attach variants to the default component:
+A tag lets one content type have more than one component. The registry key for a tagged component is `'Key:tag'` instead of `'Key'`. There are three ways to give a component a tag, and the generator reads all three from the code. It never runs your files.
+
+**1. `export const tag` in the component file**
 
 ```tsx
-export const tags = { teaser: StandardTeaser };
-export default Standard;
-// 'Standard': { default: StandardComponent, tags: StandardComponentTags }
+// Hero.tsx
+export const HeroContentType = contentType({ key: 'Hero', baseType: '_component' });
+export default function Hero() { ... }
+
+// HeroCompact.tsx
+import { HeroContentType } from './Hero';
+export const tag = 'compact';
+export default function HeroCompact() { ... }
 ```
+
+Generated:
+
+```ts
+export const components = {
+  'Hero': HeroComponent,
+  'Hero:compact': Hero_compactComponent,
+};
+```
+
+`HeroCompact.tsx` fills `Hero:compact` because it imports the `Hero` content type and has a tag. Without the tag it would try to fill `Hero`, which `Hero.tsx` already owns.
+
+**2. A display template that has a tag**
+
+```tsx
+// Hero.tsx
+export const HeroCompactDisplayTemplate = displayTemplate({
+  key: 'HeroCompact',
+  contentType: 'Hero',
+  tag: 'compact',
+});
+
+// HeroCompact.tsx
+import { HeroCompactDisplayTemplate } from './Hero';
+export default function HeroCompact() { ... }
+```
+
+The result is the same, `'Hero:compact'`. The generator takes the content type and the tag from the template that the component imports, so the component file needs no `tag` export. The template also goes into `displayTemplates`, so editors can pick it in the CMS.
+
+**3. `export const tags` in the content type file**
+
+```tsx
+// Standard.tsx
+export const StandardContentType = contentType({ key: 'Standard', baseType: '_component' });
+export const tags = { teaser: StandardTeaser };
+export default function Standard() { ... }
+```
+
+Generated:
+
+```ts
+import StandardComponent, { tags as StandardComponentTags } from './components/Standard';
+
+export const components = {
+  'Standard': { default: StandardComponent, tags: StandardComponentTags },
+};
+```
+
+Here the variants live next to the default component, in one entry.
+
+The tag must be a string literal, such as `'compact'`. A file with `export const tag = SOME_CONST` is skipped, and the generator prints a warning with the file name.
 
 How a tag reaches the right component:
 
@@ -396,10 +454,22 @@ Add to your `package.json`:
 
 ## Integration
 
-This package works seamlessly with:
+`@optimizely/cms-codegen` is built for the Content JS SDK and works only with its tools. It does not work with other CMS SDKs.
 
-- **[@optimizely/cms-sdk](https://www.npmjs.com/package/@optimizely/cms-sdk)** - Content fetching and rendering
-- **[@optimizely/cms-cli](https://www.npmjs.com/package/@optimizely/cms-cli)** - Sync content types to CMS
+It reads what the SDK defines:
+
+- `contentType()`, `displayTemplate()` and `contract()` calls in the component files
+- `optimizely.config.mjs`, the same file `@optimizely/cms-cli` uses
+
+It writes what the SDK consumes:
+
+- `registry.ts`, passed to `initContentTypeRegistry`, `initDisplayTemplateRegistry` and `initReactComponentRegistry`
+- `global.d.ts`, which adds the content type keys to the SDK's types
+
+Related packages:
+
+- **[@optimizely/cms-sdk](https://www.npmjs.com/package/@optimizely/cms-sdk)**: fetches and renders content. It is a peer dependency of this package.
+- **[@optimizely/cms-cli](https://www.npmjs.com/package/@optimizely/cms-cli)**: syncs content types to the CMS.
 
 For complete setup instructions, see the [main repository README](https://github.com/episerver/content-js-sdk).
 
