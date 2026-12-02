@@ -141,7 +141,7 @@ function buildNamespace<CT extends AnyContentType>(
 }
 
 // ---------------------------------------------------------------------------
-// createClient — typed, from an explicit map
+// createTypedClient — typed, from an explicit map
 // ---------------------------------------------------------------------------
 
 /**
@@ -152,10 +152,10 @@ function buildNamespace<CT extends AnyContentType>(
  *
  * @example
  * ```ts
- * import { getClient, createClient } from '@optimizely/cms-sdk';
+ * import { getClient, createTypedClient } from '@optimizely/cms-sdk';
  * import { NewsPageCT, ArticlePageCT } from './content-types';
  *
- * const typed = createClient(getClient(), {
+ * const typed = createTypedClient(getClient(), {
  *   news: NewsPageCT,
  *   article: ArticlePageCT,
  * });
@@ -172,7 +172,7 @@ function buildNamespace<CT extends AnyContentType>(
  * Use `optimizely-cms-cli generate client` to generate the type map
  * automatically from your content type files.
  */
-export function createClient<TMap extends ContentTypeMap>(
+export function createTypedClient<TMap extends ContentTypeMap>(
   client: GraphClient,
   types: TMap,
 ): TypedClient<TMap> {
@@ -186,14 +186,14 @@ export function createClient<TMap extends ContentTypeMap>(
 }
 
 // ---------------------------------------------------------------------------
-// createClientFromRegistry — untyped, from the content type registry
+// createTypedClientFromRegistry — untyped, from the content type registry
 // ---------------------------------------------------------------------------
 
 /**
  * Creates a client with namespaces for every content type currently in the
  * registry. Because the registry is populated at runtime, the returned object
  * is `Record<string, TypedContentMethods<AnyContentType>>` — no compile-time
- * narrowing. Use {@link createClient} (or a generated map) when you need full
+ * narrowing. Use {@link createTypedClient} (or a generated map) when you need full
  * type safety.
  *
  * Keys are derived from the content type `key` field, lowercased.
@@ -202,7 +202,7 @@ export function createClient<TMap extends ContentTypeMap>(
  * @param filter - Optional base-type filter (e.g. `'_page'`). When omitted,
  *   all registered content types are included.
  */
-export function createClientFromRegistry(
+export function createTypedClientFromRegistry(
   client: GraphClient,
   filter?: AnyContentType['baseType'],
 ): TypedClient<ContentTypeMap> {
@@ -214,5 +214,5 @@ export function createClientFromRegistry(
     types[entry.key.toLowerCase()] = entry as AnyContentType;
   }
 
-  return createClient(client, types);
+  return createTypedClient(client, types);
 }

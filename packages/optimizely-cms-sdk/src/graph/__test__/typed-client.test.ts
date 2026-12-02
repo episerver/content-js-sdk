@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi, expectTypeOf } from 'vitest';
-import { GraphClient, createClient, createClientFromRegistry } from '../index.js';
+import { GraphClient, createTypedClient, createTypedClientFromRegistry } from '../index.js';
 import type { TypedOrderBy } from '../index.js';
 import { contentType, initContentTypeRegistry } from '../../model/index.js';
 import { metadataResponse, stubGraph } from './helpers.js';
@@ -64,12 +64,12 @@ beforeEach(() => {
 });
 
 // ---------------------------------------------------------------------------
-// createClient (explicit map)
+// createTypedClient (explicit map)
 // ---------------------------------------------------------------------------
 
-describe('createClient', () => {
+describe('createTypedClient', () => {
   test('creates namespaces for each key in the type map', () => {
-    const typed = createClient(client, {
+    const typed = createTypedClient(client, {
       news: NewsPage,
       article: ArticlePage,
     });
@@ -79,7 +79,7 @@ describe('createClient', () => {
   });
 
   test('namespace methods delegate to the underlying GraphClient', async () => {
-    const typed = createClient(client, { news: NewsPage });
+    const typed = createTypedClient(client, { news: NewsPage });
 
     stubGraph(client, {
       metadata: metadataResponse(['NewsPage']),
@@ -91,7 +91,7 @@ describe('createClient', () => {
   });
 
   test('namespace has all expected methods', () => {
-    const typed = createClient(client, { news: NewsPage });
+    const typed = createTypedClient(client, { news: NewsPage });
     expect(typeof typed.news.getByPath).toBe('function');
     expect(typeof typed.news.get).toBe('function');
     expect(typeof typed.news.getItems).toBe('function');
@@ -100,12 +100,12 @@ describe('createClient', () => {
 });
 
 // ---------------------------------------------------------------------------
-// createClientFromRegistry
+// createTypedClientFromRegistry
 // ---------------------------------------------------------------------------
 
-describe('createClientFromRegistry', () => {
+describe('createTypedClientFromRegistry', () => {
   test('creates namespaces from all registered content types', () => {
-    const typed = createClientFromRegistry(client);
+    const typed = createTypedClientFromRegistry(client);
 
     expect(typed.newspage).toBeDefined();
     expect(typed.articlepage).toBeDefined();
@@ -113,7 +113,7 @@ describe('createClientFromRegistry', () => {
   });
 
   test('filters by baseType when specified', () => {
-    const typed = createClientFromRegistry(client, '_page');
+    const typed = createTypedClientFromRegistry(client, '_page');
 
     expect(typed.newspage).toBeDefined();
     expect(typed.articlepage).toBeDefined();
@@ -121,7 +121,7 @@ describe('createClientFromRegistry', () => {
   });
 
   test('keys are lowercased content type keys', () => {
-    const typed = createClientFromRegistry(client);
+    const typed = createTypedClientFromRegistry(client);
     const keys = Object.keys(typed);
     expect(keys).toContain('newspage');
     expect(keys).toContain('articlepage');
@@ -187,7 +187,7 @@ describe('TypedOrderBy', () => {
   });
 
   test('orderBy option is accepted by getItems', () => {
-    const typed = createClient(client, { news: NewsPage });
+    const typed = createTypedClient(client, { news: NewsPage });
     expectTypeOf<{ orderBy: { body: { html: 'DESC' } } }>()
       .toMatchTypeOf<NonNullable<Parameters<typeof typed.news.getItems>[1]>>();
   });

@@ -50,8 +50,8 @@ export {
   ChangesetMetadataOrderByInput,
 } from './options.js';
 export {
-  createClient,
-  createClientFromRegistry,
+  createTypedClient,
+  createTypedClientFromRegistry,
   ContentTypeMap,
   TypedClient,
   TypedContentMethods,

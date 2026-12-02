@@ -514,15 +514,15 @@ provides shorter method names (`getByPath`, `get`, `getItems`, `getPath`), retur
 inferred from the content type definition, typed `orderBy` fields, and automatic filtering
 by content type — `getItems` and `getPath` only return items matching the namespace's type.
 
-### createClient()
+### createTypedClient()
 
 Creates a typed client from an explicit content-type map.
 
 ```ts
-import { getClient, createClient } from '@optimizely/cms-sdk';
+import { getClient, createTypedClient } from '@optimizely/cms-sdk';
 import { NewsPage, StandardPage } from './content-types';
 
-const client = createClient(getClient(), {
+const client = createTypedClient(getClient(), {
   news: NewsPage,
   standard: StandardPage,
 });
@@ -553,23 +553,23 @@ content types:
 optimizely-cms-cli generate client
 ```
 
-### createClientFromRegistry()
+### createTypedClientFromRegistry()
 
 Creates a client from the content types already in the registry. Useful for runtime use
 when you don't need compile-time type narrowing.
 
 ```ts
-import { getClient, createClientFromRegistry } from '@optimizely/cms-sdk';
+import { getClient, createTypedClientFromRegistry } from '@optimizely/cms-sdk';
 
 // All registered content types
-const client = createClientFromRegistry(getClient());
+const client = createTypedClientFromRegistry(getClient());
 
 // Only page types
-const pages = createClientFromRegistry(getClient(), '_page');
+const pages = createTypedClientFromRegistry(getClient(), '_page');
 ```
 
 Keys are the content type's `key` field, lowercased. Because the registry is populated at
-runtime, the return types are not narrowed — use `createClient()` or the generated client
+runtime, the return types are not narrowed — use `createTypedClient()` or the generated client
 for full type safety.
 
 ### Namespace methods

@@ -469,12 +469,12 @@ content-type properties (e.g. rich text) at the top level, with autocomplete for
 
 ```ts
 // Generated file (lib/client.ts)
-import { getClient, createClient } from '@optimizely/cms-sdk';
+import { getClient, createTypedClient } from '@optimizely/cms-sdk';
 import { NewsPage } from '../components/pages/News';
 import { StandardPage } from '../components/pages/Standard';
 
 export function getTypedClient() {
-  return createClient(getClient(), {
+  return createTypedClient(getClient(), {
     news_page: NewsPage,
     standard_page: StandardPage,
   });
