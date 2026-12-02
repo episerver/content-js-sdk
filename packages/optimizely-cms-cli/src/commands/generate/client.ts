@@ -21,6 +21,8 @@ type ContentTypeSource = {
 
 type ImportedSource = ContentTypeSource & { localName: string };
 
+type ClientEntry = { clientKey: string; localName: string; label: string };
+
 // ---------------------------------------------------------------------------
 // Config reading
 // ---------------------------------------------------------------------------
@@ -106,38 +108,75 @@ function toLocalName(source: ContentTypeSource): string {
   return `${source.contentType.key.replace(/[^A-Za-z0-9_$]/g, '_')}ContentType`;
 }
 
-const describeSource = (source: ImportedSource) =>
+const describeSource = (source: ContentTypeSource) =>
   `${source.contentType.key} (${source.file})`;
 
-function findNameConflicts(sources: ImportedSource[]): string[] {
-  const reserved = sources
-    .filter(it => RESERVED_NAMES.includes(it.localName))
-    .map(it => `"${it.localName}" is reserved, used by ${describeSource(it)}`);
-  const clashes = [...new Set(sources.map(it => it.localName))]
-    .map(name => sources.filter(it => it.localName === name))
+function findDuplicates<T>(
+  items: T[],
+  keyOf: (item: T) => string,
+  describe: (item: T) => string,
+): string[] {
+  return [...new Set(items.map(keyOf))]
+    .map(key => items.filter(it => keyOf(it) === key))
     .filter(group => group.length > 1)
-    .map(
-      group =>
-        `"${group[0].localName}" is used by ${group.map(describeSource).join(' and ')}`,
-    );
-
-  return [...reserved, ...clashes];
+    .map(group => `"${keyOf(group[0])}" is used by ${group.map(describe).join(' and ')}`);
 }
 
-function withLocalNames(sources: ContentTypeSource[]): ImportedSource[] {
-  const imported = sources.map(source => ({ ...source, localName: toLocalName(source) }));
-  const conflicts = findNameConflicts(imported);
+function assertNoConflicts(conflicts: string[], subject: string, fix: string): void {
+  if (conflicts.length === 0) return;
 
-  if (conflicts.length > 0)
-    throw new Error(
-      [
-        'Cannot generate the client because of conflicting export names:',
-        ...conflicts.map(it => `  - ${it}`),
-        'Rename the exports so that each content type has a unique name.',
-      ].join('\n'),
-    );
+  throw new Error(
+    [
+      `Cannot generate the client because of conflicting ${subject}:`,
+      ...conflicts.map(it => `  - ${it}`),
+      fix,
+    ].join('\n'),
+  );
+}
+
+function withLocalNames(
+  sources: ContentTypeSource[],
+  reservedNames: string[],
+): ImportedSource[] {
+  const imported = sources.map(source => ({ ...source, localName: toLocalName(source) }));
+  const reserved = imported
+    .filter(it => reservedNames.includes(it.localName))
+    .map(it => `"${it.localName}" is reserved, used by ${describeSource(it)}`);
+  const clashes = findDuplicates(imported, it => it.localName, describeSource);
+
+  assertNoConflicts(
+    [...reserved, ...clashes],
+    'export names',
+    'Rename the exports so that each content type has a unique name.',
+  );
 
   return imported;
+}
+
+function toClientEntries(
+  builtIns: typeof BUILT_IN_ENTRIES,
+  imported: ImportedSource[],
+): ClientEntry[] {
+  const entries = [
+    ...builtIns.map(it => ({
+      clientKey: toClientKey(it.key),
+      localName: it.exportName,
+      label: `${it.key} (built-in)`,
+    })),
+    ...imported.map(it => ({
+      clientKey: toClientKey(it.contentType.key),
+      localName: it.localName,
+      label: describeSource(it),
+    })),
+  ];
+
+  assertNoConflicts(
+    findDuplicates(entries, it => it.clientKey, it => it.label),
+    'client keys',
+    'Rename one of the content type keys.',
+  );
+
+  return entries;
 }
 
 function toImportSpecifier(source: ImportedSource): string {
@@ -169,25 +208,16 @@ function buildImports(
   });
 }
 
-function buildTypeMap(sources: ContentTypeSource[]): string {
-  const entries = sources.map(s => {
-    const clientKey = toClientKey(s.contentType.key);
-    return `  ${clientKey}: ${s.exportName},`;
-  });
-  return `{\n${entries.join('\n')}\n}`;
-}
-
 const BUILT_IN_ENTRIES = [
-  { exportName: 'BlankExperienceContentType', clientKey: 'blank_experience' },
-  { exportName: 'BlankSectionContentType', clientKey: 'blank_section' },
+  { exportName: 'BlankExperienceContentType', key: 'BlankExperience', baseType: '_experience' },
+  { exportName: 'BlankSectionContentType', key: 'BlankSection', baseType: '_section' },
 ];
 
-const RESERVED_NAMES = [
-  'getClient',
-  'createTypedClient',
-  'getTypedClient',
-  ...BUILT_IN_ENTRIES.map(it => it.exportName),
-];
+const SDK_NAMES = ['getClient', 'createTypedClient'];
+const RESERVED_NAMES = [...SDK_NAMES, 'getTypedClient'];
+
+const baseTypeOf = (contentType: AnyContentType) =>
+  'baseType' in contentType ? contentType.baseType : undefined;
 
 /** Builds the source of the generated typed client file. */
 export function generateClientFile(
@@ -196,43 +226,40 @@ export function generateClientFile(
   configDir: string,
   filter?: string,
 ): string {
-  const filtered = filter
-    ? sources.filter(
-        s =>
-          'baseType' in s.contentType &&
-          s.contentType.baseType === filter,
-      )
-    : sources;
+  const matchesFilter = (baseType?: string) => !filter || baseType === filter;
+  const userSources = uniqueByKey(
+    sources.filter(it => matchesFilter(baseTypeOf(it.contentType))),
+  );
 
-  if (filtered.length === 0 && !BUILT_IN_ENTRIES.length) {
+  if (userSources.length === 0)
     throw new Error(
       filter
         ? `No content types found with baseType '${filter}'`
         : 'No content types found in the configured component paths',
     );
-  }
 
-  const imported = withLocalNames(uniqueByKey(filtered));
-  const imports = buildImports(imported, outputDir, configDir);
-  const typeMap = buildTypeMap(filtered);
+  // A user definition with a built-in's key replaces the built-in.
+  const userKeys = userSources.map(it => it.contentType.key);
+  const builtIns = BUILT_IN_ENTRIES.filter(
+    it => matchesFilter(it.baseType) && !userKeys.includes(it.key),
+  );
+  const builtInNames = builtIns.map(it => it.exportName);
 
-  const builtInNames = BUILT_IN_ENTRIES.map(e => e.exportName).join(', ');
-  const allEntries = [
-    ...BUILT_IN_ENTRIES.map(e => `  ${e.clientKey}: ${e.exportName},`),
-    ...imported.map(s => `  ${toClientKey(s.contentType.key)}: ${s.localName},`),
-  ];
+  const imported = withLocalNames(userSources, [...RESERVED_NAMES, ...builtInNames]);
+  const entries = toClientEntries(builtIns, imported);
+  const sdkImport = [...SDK_NAMES, ...builtInNames].join(', ');
 
   return [
     `/**`,
     ` * Auto-generated typed client. Do not edit manually.`,
     ` * Re-generate with: optimizely-cms-cli generate client`,
     ` */`,
-    `import { getClient, createTypedClient, ${builtInNames} } from '@optimizely/cms-sdk';`,
-    ...imports,
+    `import { ${sdkImport} } from '@optimizely/cms-sdk';`,
+    ...buildImports(imported, outputDir, configDir),
     ``,
     `export function getTypedClient() {`,
     `  return createTypedClient(getClient(), {`,
-    ...allEntries,
+    ...entries.map(it => `  ${it.clientKey}: ${it.localName},`),
     `  });`,
     `}`,
     ``,

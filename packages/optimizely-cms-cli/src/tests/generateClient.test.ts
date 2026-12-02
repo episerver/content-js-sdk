@@ -81,4 +81,94 @@ describe('generateClientFile', () => {
       '"getClient" is reserved, used by Client (./components/Client.tsx)',
     );
   });
+
+  test('fails when no content types are found', () => {
+    expect(() => generateClientFile([], outputDir, root)).toThrow(
+      'No content types found in the configured component paths',
+    );
+  });
+
+  test('fails when no content types match the filter', () => {
+    const generate = () =>
+      generateClientFile(
+        [source('./components/Article.tsx', 'ArticleContentType', 'Article')],
+        outputDir,
+        root,
+        '_pgae',
+      );
+
+    expect(generate).toThrow("No content types found with baseType '_pgae'");
+  });
+
+  test('includes the built-in types only when they match the filter', () => {
+    const sources = [source('./components/Article.tsx', 'ArticleContentType', 'Article')];
+
+    const unfiltered = generateClientFile(sources, outputDir, root);
+    const pagesOnly = generateClientFile(sources, outputDir, root, '_page');
+
+    expect(unfiltered).toContain('blank_experience: BlankExperienceContentType,');
+    expect(unfiltered).toContain('blank_section: BlankSectionContentType,');
+    expect(pagesOnly).not.toContain('BlankExperienceContentType');
+    expect(pagesOnly).not.toContain('BlankSectionContentType');
+    expect(pagesOnly).toContain(
+      "import { getClient, createTypedClient } from '@optimizely/cms-sdk';",
+    );
+  });
+
+  test('replaces a built-in type with a user type of the same key', () => {
+    const output = generateClientFile(
+      [
+        {
+          file: './components/BlankExperience.tsx',
+          exportName: 'BlankExperienceContentType',
+          contentType: { key: 'BlankExperience', baseType: '_experience' } as any,
+        },
+      ],
+      outputDir,
+      root,
+    );
+
+    expect(output).toContain(
+      "import { BlankExperienceContentType } from '../components/BlankExperience';",
+    );
+    expect(output).toContain(
+      "import { getClient, createTypedClient, BlankSectionContentType } from '@optimizely/cms-sdk';",
+    );
+    expect(output.match(/blank_experience:/g)).toHaveLength(1);
+  });
+
+  test('fails when two content types map to the same client key', () => {
+    const generate = () =>
+      generateClientFile(
+        [
+          source('./a.tsx', 'BlogPage', 'BlogPage'),
+          source('./b.tsx', 'BlogPageAlt', 'Blog_Page'),
+        ],
+        outputDir,
+        root,
+      );
+
+    expect(generate).toThrow(
+      '"blog_page" is used by BlogPage (./a.tsx) and Blog_Page (./b.tsx)',
+    );
+  });
+
+  test('fails when a user type maps to a built-in client key', () => {
+    const generate = () =>
+      generateClientFile(
+        [
+          {
+            file: './a.tsx',
+            exportName: 'MyBlank',
+            contentType: { key: 'Blank_Section', baseType: '_section' } as any,
+          },
+        ],
+        outputDir,
+        root,
+      );
+
+    expect(generate).toThrow(
+      '"blank_section" is used by BlankSection (built-in) and Blank_Section (./a.tsx)',
+    );
+  });
 });
