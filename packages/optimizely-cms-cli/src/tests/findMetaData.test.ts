@@ -12,7 +12,7 @@ import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
-import { findMetaData } from '../service/utils.js';
+import { findComponentFiles, findMetaData } from '../service/utils.js';
 import { componentSource, printed } from './helpers.js';
 
 const contentTypeSource = (key: string, displayName = key) =>
@@ -143,5 +143,36 @@ describe('findMetaData', () => {
         contracts: [{ key: 'SeoContract', displayName: 'SEO' }],
       });
     });
+  });
+});
+
+describe('findComponentFiles', () => {
+  let tempDir: string;
+  let cwd: string;
+
+  beforeEach(async () => {
+    tempDir = await mkdtemp(join(tmpdir(), 'cli-files-'));
+    cwd = pathToFileURL(tempDir).href;
+    await mkdir(join(tempDir, 'comp', 'nested'), { recursive: true });
+    await mkdir(join(tempDir, 'comp', 'legacy'), { recursive: true });
+    await writeFile(join(tempDir, 'comp', 'Hero.ts'), '');
+    await writeFile(join(tempDir, 'comp', 'nested', 'Card.ts'), '');
+    await writeFile(join(tempDir, 'comp', 'legacy', 'Old.ts'), '');
+  });
+
+  afterEach(async () => {
+    await rm(tempDir, { recursive: true, force: true });
+  });
+
+  test('matches files directly under a ** segment as well as nested ones', async () => {
+    const files = await findComponentFiles(['comp/**/*.ts', '!comp/legacy'], cwd);
+
+    expect(files.sort()).toEqual(['./comp/Hero.ts', './comp/nested/Card.ts']);
+  });
+
+  test('rejects a list made only of exclusion patterns', async () => {
+    await expect(findComponentFiles(['!comp'], cwd)).rejects.toThrow(
+      'cannot have only exclusion patterns',
+    );
   });
 });

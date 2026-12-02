@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import chalk from 'chalk';
 import ora from 'ora';
 import { BaseCommand } from '../../baseCommand.js';
+import { findComponentFiles } from '../../service/utils.js';
 import { isContentType } from '@optimizely/cms-sdk';
 import type { ContentTypes } from '@optimizely/cms-sdk';
 
@@ -19,7 +20,7 @@ type ContentTypeSource = {
 };
 
 // ---------------------------------------------------------------------------
-// Config reading (self-contained to avoid glob top-level import)
+// Config reading
 // ---------------------------------------------------------------------------
 
 async function readConfig(configPath: string) {
@@ -29,52 +30,14 @@ async function readConfig(configPath: string) {
   };
 }
 
-function globToRegex(pattern: string): RegExp {
-  const normalized = pattern.replace(/^\.\//, '');
-  const regex = normalized
-    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-    .replace(/\*\*/g, '<<<GLOBSTAR>>>')
-    .replace(/\*/g, '[^/]*')
-    .replace(/<<<GLOBSTAR>>>/g, '.*');
-  return new RegExp(`^${regex}$`);
-}
-
-async function findFiles(
-  patterns: string[],
-  cwdUrl: string,
-): Promise<string[]> {
-  const { readdir } = await import('node:fs/promises');
-  const cwdPath = fileURLToPath(cwdUrl);
-
-  const include = patterns
-    .filter(p => !p.startsWith('!'))
-    .map(globToRegex);
-  const exclude = patterns
-    .filter(p => p.startsWith('!'))
-    .map(p => globToRegex(p.substring(1)));
-
-  const allFiles = await readdir(cwdPath, { recursive: true });
-  const normalized = allFiles
-    .map(f => f.toString().replace(/\\/g, '/'))
-    .filter(f => /\.(tsx?|jsx?)$/.test(f) && !f.includes('node_modules/'));
-
-  const matched = normalized.filter(file => {
-    const included = include.some(re => re.test(file));
-    const excluded = exclude.some(re => re.test(file));
-    return included && !excluded;
-  });
-
-  return [...new Set(matched)];
-}
-
 async function scanContentTypes(
   componentPaths: string[],
   cwdUrl: string,
 ): Promise<ContentTypeSource[]> {
   const esbuild = await import('esbuild');
   const cwdPath = fileURLToPath(cwdUrl);
+  const files = await findComponentFiles(componentPaths, cwdUrl);
   const tmpDir = await mkdtemp(path.join(tmpdir(), 'optimizely-cli-'));
-  const files = await findFiles(componentPaths, cwdUrl);
   const results: ContentTypeSource[] = [];
 
   for (const file of files) {
