@@ -12,46 +12,35 @@ import type {
   UrlProperty,
 } from '../model/properties.js';
 import type {
-  ContentMetadataOrderByInput,
-  ChangesetMetadataOrderByInput,
   GraphGetContentOptions,
   GraphGetItemOptions,
   GraphGetItemsOptions,
   GraphGetLinksOptions,
   GraphReference,
-  ItemMetadataOrderByInput,
+  OrderBy,
   OrderDirection,
 } from './options.js';
-import { getAllContentTypes, getContentTypeByBaseType } from '../model/contentTypeRegistry.js';
+import { getAllContentTypes } from '../model/contentTypeRegistry.js';
 
-// ---------------------------------------------------------------------------
-// Public types
-// ---------------------------------------------------------------------------
+// PUBLIC TYPES
 
 /** A mapping of user-friendly keys to content type definitions. */
 export type ContentTypeMap = Record<string, AnyContentType>;
 
-/**
- * Maps a content type property to its GraphQL orderBy input type.
- * Based on which property types appear in Graph's orderBy schema.
- */
+// Property types missing here (string, boolean, dateTime…) have no orderBy input in Graph.
 type PropertyOrderByInput<P extends AnyProperty> =
   P extends RichTextProperty ? { html?: OrderDirection }
-  : P extends LinkProperty ? { text?: OrderDirection; title?: OrderDirection; target?: OrderDirection; url?: { [k: string]: OrderDirection } }
-  : P extends ContentProperty ? Record<string, OrderDirection>
-  : P extends ContentReferenceProperty ? Record<string, OrderDirection>
-  : P extends UrlProperty ? { [k: string]: OrderDirection }
-  : P extends IntegerProperty ? OrderDirection
-  : P extends FloatProperty ? OrderDirection
+  : P extends LinkProperty ? { text?: OrderDirection; title?: OrderDirection; target?: OrderDirection; url?: Record<string, OrderDirection> }
+  : P extends ContentProperty | ContentReferenceProperty | UrlProperty ? Record<string, OrderDirection>
+  : P extends IntegerProperty | FloatProperty ? OrderDirection
   : never;
 
-/** Extract orderable property keys (only property types Graph supports in orderBy). */
-type OrderablePropertyKeys<CT extends AnyContentType> =
-  CT extends { properties: infer P }
-    ? P extends Record<string, AnyProperty>
-      ? { [K in keyof P]: PropertyOrderByInput<P[K]> extends never ? never : K }[keyof P] & string
-      : never
-    : never;
+type PropertiesOf<CT> =
+  CT extends { properties: infer P extends Record<string, AnyProperty> } ? P : {};
+
+type PropertyOrderBy<P extends Record<string, AnyProperty>> = {
+  [K in keyof P as PropertyOrderByInput<P[K]> extends never ? never : K]?: PropertyOrderByInput<P[K]>;
+};
 
 /**
  * Typed `orderBy` clause for a specific content type, matching Graph schema.
@@ -60,19 +49,10 @@ type OrderablePropertyKeys<CT extends AnyContentType> =
  * { body: { html: 'ASC' }, _metadata: { published: 'DESC' } }
  * ```
  */
-export type TypedOrderBy<CT extends AnyContentType> = {
-  [K in OrderablePropertyKeys<CT>]?: CT extends { properties: infer P }
-    ? P extends Record<string, AnyProperty> ? K extends keyof P ? PropertyOrderByInput<P[K]> : never : never
-    : never;
-} & {
-  _metadata?: ContentMetadataOrderByInput;
-  _itemMetadata?: ItemMetadataOrderByInput;
-  _changesetMetadata?: ChangesetMetadataOrderByInput;
-  _modified?: OrderDirection;
-};
+export type TypedOrderBy<CT extends AnyContentType> = PropertyOrderBy<PropertiesOf<CT>> &
+  Pick<OrderBy, '_metadata' | '_itemMetadata' | '_changesetMetadata' | '_modified'>;
 
-/** GraphGetItemsOptions with content-type-aware orderBy. */
-type TypedGetItemsOptions<CT extends AnyContentType> = GraphGetLinksOptions & {
+type TypedGetItemsOptions<CT extends AnyContentType> = Omit<GraphGetItemsOptions, 'orderBy'> & {
   orderBy?: TypedOrderBy<CT>;
 };
 
@@ -108,42 +88,30 @@ export type TypedClient<TMap extends ContentTypeMap> = {
   [K in keyof TMap]: TypedContentMethods<TMap[K]>;
 };
 
-// ---------------------------------------------------------------------------
-// Builders
-// ---------------------------------------------------------------------------
+// BUILDERS
 
-function filterByType<T extends { _metadata?: { types?: string[] } }>(
+const filterByType = <T extends { _metadata?: { types?: string[] } }>(
   items: T[] | null,
   contentTypeKey: string,
-): T[] | null {
-  if (!items) return null;
-  return items.filter(item => item._metadata?.types?.includes(contentTypeKey));
-}
+): T[] | null => items?.filter(it => it._metadata?.types?.includes(contentTypeKey)) ?? null;
 
 function buildNamespace<CT extends AnyContentType>(
   client: GraphClient,
   contentType: CT,
 ): TypedContentMethods<CT> {
-  const key = contentType.key;
+  const { key } = contentType;
+
   return {
-    getByPath: (path, options?) =>
-      client.getContentByPath(path, options),
-    get: (reference, options?) =>
-      client.getContent(reference, options),
-    getItems: async (reference, options?) => {
-      const items = await client.getItems(reference, options as GraphGetItemsOptions);
-      return filterByType(items, key);
-    },
-    getPath: async (reference, options?) => {
-      const items = await client.getPath(reference, options);
-      return filterByType(items, key);
-    },
+    getByPath: (path, options) => client.getContentByPath(path, options),
+    get: (reference, options) => client.getContent(reference, options),
+    getItems: async (reference, options) =>
+      filterByType(await client.getItems(reference, options), key),
+    getPath: async (reference, options) =>
+      filterByType(await client.getPath(reference, options), key),
   } as TypedContentMethods<CT>;
 }
 
-// ---------------------------------------------------------------------------
-// createTypedClient — typed, from an explicit map
-// ---------------------------------------------------------------------------
+// CLIENT FACTORIES
 
 /**
  * Creates a typed client from an explicit content-type map.
@@ -177,18 +145,13 @@ export function createTypedClient<TMap extends ContentTypeMap>(
   client: GraphClient,
   types: TMap,
 ): TypedClient<TMap> {
-  const typed = {} as TypedClient<TMap>;
-
-  for (const [key, ct] of Object.entries(types)) {
-    (typed as any)[key] = buildNamespace(client, ct);
-  }
-
-  return typed;
+  return Object.fromEntries(
+    Object.entries(types).map(([key, contentType]) => [
+      key,
+      buildNamespace(client, contentType),
+    ]),
+  ) as TypedClient<TMap>;
 }
-
-// ---------------------------------------------------------------------------
-// createTypedClientFromRegistry — untyped, from the content type registry
-// ---------------------------------------------------------------------------
 
 /**
  * Creates a client with namespaces for every content type currently in the
@@ -207,13 +170,13 @@ export function createTypedClientFromRegistry(
   client: GraphClient,
   filter?: AnyContentType['baseType'],
 ): TypedClient<ContentTypeMap> {
-  const types: ContentTypeMap = {};
-  const entries = filter ? getContentTypeByBaseType(filter) : getAllContentTypes();
+  const contentTypes = getAllContentTypes().filter(
+    (entry): entry is AnyContentType =>
+      'baseType' in entry && (!filter || entry.baseType === filter),
+  );
 
-  for (const entry of entries) {
-    if (!('baseType' in entry)) continue;
-    types[entry.key.toLowerCase()] = entry as AnyContentType;
-  }
-
-  return createTypedClient(client, types);
+  return createTypedClient(
+    client,
+    Object.fromEntries(contentTypes.map(it => [it.key.toLowerCase(), it])),
+  );
 }

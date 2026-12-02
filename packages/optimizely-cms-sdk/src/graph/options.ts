@@ -342,6 +342,8 @@ export type ChangesetMetadataOrderByInput = {
   [K in 'changesetKey' | 'changesetName' | 'status' | 'locale' | (string & {})]?: OrderDirection;
 };
 
+type OrderByValue = OrderDirection | { [nested: string]: OrderByValue } | undefined;
+
 /**
  * Order-by clause matching Graph's `orderBy` format.
  *
@@ -351,8 +353,6 @@ export type ChangesetMetadataOrderByInput = {
  * { body: { html: 'ASC' }, _metadata: { published: 'DESC' } }
  * ```
  */
-type OrderByValue = OrderDirection | { [nested: string]: OrderByValue } | undefined;
-
 export type OrderBy = {
   _metadata?: ContentMetadataOrderByInput;
   _itemMetadata?: ItemMetadataOrderByInput;

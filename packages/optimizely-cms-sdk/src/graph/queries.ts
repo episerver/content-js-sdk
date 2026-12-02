@@ -160,11 +160,7 @@ export function findUnresolvedForms(
 
 // LINKS AND ITEMS QUERIES
 
-const LINKS_BODY = (linkType: 'PATH' | 'ITEMS', orderByClause?: string) => {
-  const pageArgs = orderByClause
-    ? `locale: $locale, orderBy: ${orderByClause}`
-    : `locale: $locale`;
-  return `{
+const LINKS_BODY = (linkType: 'PATH' | 'ITEMS', orderByClause?: string) => `{
     item {
       _id
       _metadata {
@@ -173,7 +169,7 @@ const LINKS_BODY = (linkType: 'PATH' | 'ITEMS', orderByClause?: string) => {
         }
       }
       _link(type: ${linkType}) {
-        _Page(${pageArgs}) {
+        _Page(locale: $locale${orderByClause ? `, orderBy: ${orderByClause}` : ''}) {
           items {
             _metadata {
               key
@@ -193,7 +189,6 @@ const LINKS_BODY = (linkType: 'PATH' | 'ITEMS', orderByClause?: string) => {
       }
     }
   }`;
-};
 
 /** The ancestors of one piece of content. */
 export function getLinksQuery(

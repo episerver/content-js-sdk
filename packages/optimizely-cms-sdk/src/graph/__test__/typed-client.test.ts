@@ -1,12 +1,10 @@
-import { beforeEach, describe, expect, test, vi, expectTypeOf } from 'vitest';
+import { beforeEach, describe, expect, test, expectTypeOf } from 'vitest';
 import { GraphClient, createTypedClient, createTypedClientFromRegistry } from '../index.js';
 import type { TypedOrderBy } from '../index.js';
 import { contentType, initContentTypeRegistry } from '../../model/index.js';
 import { metadataResponse, stubGraph } from './helpers.js';
 
-// ---------------------------------------------------------------------------
-// Fixtures
-// ---------------------------------------------------------------------------
+// FIXTURES
 
 const NewsPage = contentType({
   key: 'NewsPage',
@@ -52,9 +50,7 @@ const TestPage = contentType({
   },
 });
 
-// ---------------------------------------------------------------------------
-// Setup
-// ---------------------------------------------------------------------------
+// SETUP
 
 let client: GraphClient;
 
@@ -63,9 +59,7 @@ beforeEach(() => {
   client = new GraphClient('test-key');
 });
 
-// ---------------------------------------------------------------------------
-// createTypedClient (explicit map)
-// ---------------------------------------------------------------------------
+// CREATE TYPED CLIENT
 
 describe('createTypedClient', () => {
   test('creates namespaces for each key in the type map', () => {
@@ -99,9 +93,7 @@ describe('createTypedClient', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// createTypedClientFromRegistry
-// ---------------------------------------------------------------------------
+// CREATE TYPED CLIENT FROM REGISTRY
 
 describe('createTypedClientFromRegistry', () => {
   test('creates namespaces from all registered content types', () => {
@@ -117,7 +109,7 @@ describe('createTypedClientFromRegistry', () => {
 
     expect(typed.newspage).toBeDefined();
     expect(typed.articlepage).toBeDefined();
-    expect((typed as any).heroblock).toBeUndefined();
+    expect(typed.heroblock).toBeUndefined();
   });
 
   test('keys are lowercased content type keys', () => {
@@ -129,60 +121,51 @@ describe('createTypedClientFromRegistry', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Type-level tests for TypedOrderBy inference
-// ---------------------------------------------------------------------------
+// TYPED ORDER BY
 
 describe('TypedOrderBy', () => {
+  type NewsOrderBy = TypedOrderBy<typeof NewsPage>;
+  type TestOrderBy = TypedOrderBy<typeof TestPage>;
+
   test('accepts richText property as nested orderBy', () => {
-    type NewsOrderBy = TypedOrderBy<typeof NewsPage>;
     expectTypeOf<{ body: { html: 'ASC' } }>().toMatchTypeOf<NewsOrderBy>();
   });
 
   test('does not include string properties', () => {
-    type NewsOrderBy = TypedOrderBy<typeof NewsPage>;
     expectTypeOf<'headline'>().not.toMatchTypeOf<keyof NewsOrderBy>();
   });
 
   test('accepts _metadata fields', () => {
-    type NewsOrderBy = TypedOrderBy<typeof NewsPage>;
     expectTypeOf<{ _metadata: { sortOrder: 'ASC' } }>().toMatchTypeOf<NewsOrderBy>();
     expectTypeOf<{ _metadata: { published: 'DESC' } }>().toMatchTypeOf<NewsOrderBy>();
   });
 
   test('accepts _itemMetadata fields', () => {
-    type NewsOrderBy = TypedOrderBy<typeof NewsPage>;
     expectTypeOf<{ _itemMetadata: { displayName: 'ASC' } }>().toMatchTypeOf<NewsOrderBy>();
   });
 
   test('accepts _modified system field', () => {
-    type NewsOrderBy = TypedOrderBy<typeof NewsPage>;
     expectTypeOf<{ _modified: 'DESC' }>().toMatchTypeOf<NewsOrderBy>();
   });
 
   test('accepts mixed richText property and metadata', () => {
-    type NewsOrderBy = TypedOrderBy<typeof NewsPage>;
     expectTypeOf<{ body: { html: 'ASC' }, _metadata: { published: 'DESC' } }>()
       .toMatchTypeOf<NewsOrderBy>();
   });
 
   test('accepts link property as nested orderBy', () => {
-    type TestOrderBy = TypedOrderBy<typeof TestPage>;
     expectTypeOf<{ link: { text: 'ASC' } }>().toMatchTypeOf<TestOrderBy>();
   });
 
   test('accepts integer property as scalar orderBy', () => {
-    type TestOrderBy = TypedOrderBy<typeof TestPage>;
     expectTypeOf<{ priority: 'ASC' }>().toMatchTypeOf<TestOrderBy>();
   });
 
   test('accepts float property as scalar orderBy', () => {
-    type TestOrderBy = TypedOrderBy<typeof TestPage>;
     expectTypeOf<{ score: 'DESC' }>().toMatchTypeOf<TestOrderBy>();
   });
 
   test('does not include dateTime properties', () => {
-    type TestOrderBy = TypedOrderBy<typeof TestPage>;
     expectTypeOf<'published'>().not.toMatchTypeOf<keyof TestOrderBy>();
   });
 

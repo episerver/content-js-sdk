@@ -103,7 +103,10 @@ export const extractKeyName = (input: PermittedTypes, parentKey: string): string
 
 // FILE COMPILATION AND DISCOVERY
 
-const compileAndImport = async (inputName: string, cwdUrl: string, outDir: string) => {
+/**
+ * Bundles a component file with esbuild into `outDir` and imports the result.
+ */
+export const compileAndImport = async (inputName: string, cwdUrl: string, outDir: string) => {
   const cwdPath = fileURLToPath(cwdUrl);
   const outPath = path.join(outDir, `${inputName}.js`);
 

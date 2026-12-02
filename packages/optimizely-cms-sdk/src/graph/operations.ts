@@ -41,7 +41,6 @@ import {
   type GraphReference,
   type GraphSlot,
   type PreviewParams,
-  type OrderBy,
   type TaxonomyMode,
   type TaxonomyTerm,
   type ResolvedQueryOptions,
@@ -1103,8 +1102,7 @@ const GRAPHQL_NAME = /^[_A-Za-z][_0-9A-Za-z]*$/;
 function serializeOrderByEntry([key, value]: [string, unknown]): string {
   if (!GRAPHQL_NAME.test(key))
     throw new OptimizelyGraphError(`Invalid orderBy field "${key}"`);
-  if (typeof value === 'object')
-    return `${key}: ${serializeOrderBy(value as Record<string, unknown>)}`;
+  if (typeof value === 'object') return `${key}: ${serializeOrderBy(value as object)}`;
   if (typeof value !== 'string' || !ORDER_DIRECTIONS.has(value))
     throw new OptimizelyGraphError(
       `Invalid orderBy direction for "${key}": expected 'ASC' or 'DESC'`,
@@ -1113,32 +1111,12 @@ function serializeOrderByEntry([key, value]: [string, unknown]): string {
   return `${key}: ${value}`;
 }
 
-function serializeOrderBy(obj: Record<string, unknown>): string {
-  const parts = Object.entries(obj)
+function serializeOrderBy(orderBy: object): string {
+  const parts = Object.entries(orderBy)
     .filter(([, value]) => value != null)
     .map(serializeOrderByEntry);
 
   return `{ ${parts.join(', ')} }`;
-}
-
-function buildOrderByClause(orderBy: OrderBy): string {
-  return serializeOrderBy(orderBy as Record<string, unknown>);
-}
-
-function resolveOrderBy(options?: GraphGetItemsOptions): OrderBy | undefined {
-  return options?.orderBy;
-}
-
-function firstOrderField(orderBy: OrderBy): string | undefined {
-  if (orderBy._metadata) {
-    const first = Object.keys(orderBy._metadata)[0];
-    if (first) return first;
-  }
-  for (const [key, value] of Object.entries(orderBy)) {
-    if (key === '_metadata' || value === undefined) continue;
-    if (typeof value === 'string') return key;
-  }
-  return undefined;
 }
 
 /** The children of a page. See `GraphClient.getItems`. */
@@ -1147,14 +1125,14 @@ export async function getItems(
   reference: string | GraphReference,
   options?: GraphGetItemsOptions,
 ) {
-  const orderBy = resolveOrderBy(options);
+  const orderBy = options?.orderBy;
 
   const queryOptions = resolveQueryOptions(context, options);
   const { filter, locales } = linksFilter(reference, queryOptions.host, options);
 
   const variables = { ...filter.variables, locale: toLocaleEnumValues(locales) };
   const publishedOnly = queryOptions.publishedOnly && !filter.variables.version;
-  const orderByClause = orderBy ? buildOrderByClause(orderBy) : undefined;
+  const orderByClause = orderBy && serializeOrderBy(orderBy);
   const query = getItemsQuery('GetItems', filter.filterShape, publishedOnly, orderByClause);
 
   const data = (await context.request(
@@ -1171,22 +1149,12 @@ export async function getItems(
   }
 
   const items = data?._Content?.item._link._Page.items;
-  if (!orderBy || !items) {
-    return items;
-  }
+  // Only `_metadata` is selected on each item, so only its fields can be checked for nulls.
+  const sortField = Object.keys(orderBy?._metadata ?? {})[0];
+  if (!items || !sortField) return items;
 
-  const sortField = firstOrderField(orderBy);
-  if (!sortField) return items;
+  const hasValue = (item: (typeof items)[number]) =>
+    (item._metadata as Record<string, unknown> | undefined)?.[sortField] != null;
 
-  const isMetadataField = sortField in (orderBy._metadata ?? {});
-  const getValue = (item: (typeof items)[number]) => {
-    if (isMetadataField) {
-      return (item._metadata as Record<string, unknown> | undefined)?.[sortField];
-    }
-    return (item as Record<string, unknown>)[sortField];
-  };
-
-  const withValue = items.filter(item => getValue(item) != null);
-  const withoutValue = items.filter(item => getValue(item) == null);
-  return [...withValue, ...withoutValue];
+  return [...items.filter(hasValue), ...items.filter(it => !hasValue(it))];
 }

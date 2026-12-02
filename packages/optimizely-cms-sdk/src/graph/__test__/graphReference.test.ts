@@ -1064,27 +1064,22 @@ describe('GraphClient.getItems() orderBy', () => {
   let client: GraphClient;
   let mockRequest: any;
 
+  const itemsResponse = (items: object[] = []) => ({
+    _Content: { item: { _id: 'test-id', _link: { _Page: { items } } } },
+  });
+
   beforeEach(() => {
     client = new GraphClient('test-key');
     mockRequest = vi.spyOn(client, 'request');
   });
 
   test('includes orderBy with metadata sortOrder ASC', async () => {
-    mockRequest.mockResolvedValueOnce({
-      _Content: {
-        item: {
-          _id: 'test-id',
-          _link: {
-            _Page: {
-              items: [
-                { _metadata: { key: 'a', sortOrder: 1 } },
-                { _metadata: { key: 'b', sortOrder: 2 } },
-              ],
-            },
-          },
-        },
-      },
-    });
+    mockRequest.mockResolvedValueOnce(
+      itemsResponse([
+        { _metadata: { key: 'a', sortOrder: 1 } },
+        { _metadata: { key: 'b', sortOrder: 2 } },
+      ]),
+    );
 
     await client.getItems({ key: 'parent-key' }, { orderBy: { _metadata: { sortOrder: 'ASC' } } });
 
@@ -1093,21 +1088,12 @@ describe('GraphClient.getItems() orderBy', () => {
   });
 
   test('includes orderBy with metadata sortOrder DESC', async () => {
-    mockRequest.mockResolvedValueOnce({
-      _Content: {
-        item: {
-          _id: 'test-id',
-          _link: {
-            _Page: {
-              items: [
-                { _metadata: { key: 'a', sortOrder: 2 } },
-                { _metadata: { key: 'b', sortOrder: 1 } },
-              ],
-            },
-          },
-        },
-      },
-    });
+    mockRequest.mockResolvedValueOnce(
+      itemsResponse([
+        { _metadata: { key: 'a', sortOrder: 2 } },
+        { _metadata: { key: 'b', sortOrder: 1 } },
+      ]),
+    );
 
     await client.getItems({ key: 'parent-key' }, { orderBy: { _metadata: { sortOrder: 'DESC' } } });
 
@@ -1116,18 +1102,7 @@ describe('GraphClient.getItems() orderBy', () => {
   });
 
   test('does not include orderBy when not provided', async () => {
-    mockRequest.mockResolvedValueOnce({
-      _Content: {
-        item: {
-          _id: 'test-id',
-          _link: {
-            _Page: {
-              items: [{ _metadata: { key: 'a' } }],
-            },
-          },
-        },
-      },
-    });
+    mockRequest.mockResolvedValueOnce(itemsResponse([{ _metadata: { key: 'a' } }]));
 
     await client.getItems({ key: 'parent-key' });
 
@@ -1136,18 +1111,7 @@ describe('GraphClient.getItems() orderBy', () => {
   });
 
   test('supports multiple metadata fields', async () => {
-    mockRequest.mockResolvedValueOnce({
-      _Content: {
-        item: {
-          _id: 'test-id',
-          _link: {
-            _Page: {
-              items: [{ _metadata: { key: 'a' } }],
-            },
-          },
-        },
-      },
-    });
+    mockRequest.mockResolvedValueOnce(itemsResponse([{ _metadata: { key: 'a' } }]));
 
     await client.getItems({ key: 'parent-key' }, {
       orderBy: { _metadata: { published: 'DESC', displayName: 'ASC' } },
@@ -1158,18 +1122,7 @@ describe('GraphClient.getItems() orderBy', () => {
   });
 
   test('supports content-type property fields at top level', async () => {
-    mockRequest.mockResolvedValueOnce({
-      _Content: {
-        item: {
-          _id: 'test-id',
-          _link: {
-            _Page: {
-              items: [{ _metadata: { key: 'a' } }],
-            },
-          },
-        },
-      },
-    });
+    mockRequest.mockResolvedValueOnce(itemsResponse([{ _metadata: { key: 'a' } }]));
 
     await client.getItems({ key: 'parent-key' }, {
       orderBy: { heading: 'DESC', _metadata: { published: 'ASC' } },
@@ -1181,23 +1134,14 @@ describe('GraphClient.getItems() orderBy', () => {
   });
 
   test('moves items with null metadata sort field values to end', async () => {
-    mockRequest.mockResolvedValueOnce({
-      _Content: {
-        item: {
-          _id: 'test-id',
-          _link: {
-            _Page: {
-              items: [
-                { _metadata: { key: 'a', sortOrder: null } },
-                { _metadata: { key: 'b', sortOrder: 2 } },
-                { _metadata: { key: 'c', sortOrder: 1 } },
-                { _metadata: { key: 'd', sortOrder: null } },
-              ],
-            },
-          },
-        },
-      },
-    });
+    mockRequest.mockResolvedValueOnce(
+      itemsResponse([
+        { _metadata: { key: 'a', sortOrder: null } },
+        { _metadata: { key: 'b', sortOrder: 2 } },
+        { _metadata: { key: 'c', sortOrder: 1 } },
+        { _metadata: { key: 'd', sortOrder: null } },
+      ]),
+    );
 
     const result = await client.getItems(
       { key: 'parent-key' },
@@ -1212,18 +1156,9 @@ describe('GraphClient.getItems() orderBy', () => {
   });
 
   test('includes published orderBy in query', async () => {
-    mockRequest.mockResolvedValueOnce({
-      _Content: {
-        item: {
-          _id: 'test-id',
-          _link: {
-            _Page: {
-              items: [{ _metadata: { key: 'a', published: '2026-01-01' } }],
-            },
-          },
-        },
-      },
-    });
+    mockRequest.mockResolvedValueOnce(
+      itemsResponse([{ _metadata: { key: 'a', published: '2026-01-01' } }]),
+    );
 
     await client.getItems({ key: 'parent-key' }, { orderBy: { _metadata: { published: 'DESC' } } });
 
@@ -1232,18 +1167,7 @@ describe('GraphClient.getItems() orderBy', () => {
   });
 
   test('query includes published in metadata selection fields', async () => {
-    mockRequest.mockResolvedValueOnce({
-      _Content: {
-        item: {
-          _id: 'test-id',
-          _link: {
-            _Page: {
-              items: [],
-            },
-          },
-        },
-      },
-    });
+    mockRequest.mockResolvedValueOnce(itemsResponse());
 
     await client.getItems({ key: 'parent-key' });
 
@@ -1270,9 +1194,7 @@ describe('GraphClient.getItems() orderBy', () => {
   });
 
   test('skips undefined values', async () => {
-    mockRequest.mockResolvedValueOnce({
-      _Content: { item: { _id: 'test-id', _link: { _Page: { items: [] } } } },
-    });
+    mockRequest.mockResolvedValueOnce(itemsResponse());
 
     await client.getItems(
       { key: 'parent-key' },
