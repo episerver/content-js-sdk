@@ -1,5 +1,9 @@
 import { ItemsResponse } from './createQuery.js';
-import { GraphResponseError, GraphMissingContentTypeError } from './error.js';
+import {
+  GraphResponseError,
+  GraphMissingContentTypeError,
+  OptimizelyGraphError,
+} from './error.js';
 import {
   type ScalarFilter,
   type GraphVariationInput,
@@ -1091,17 +1095,27 @@ export async function getPath(
   return sortedKeys.map(key => linkMap.get(key)).filter(item => item !== undefined);
 }
 
-function serializeOrderBy(obj: Record<string, unknown>): string {
-  const parts: string[] = [];
+const ORDER_DIRECTIONS = new Set(['ASC', 'DESC']);
+const GRAPHQL_NAME = /^[_A-Za-z][_0-9A-Za-z]*$/;
 
-  for (const [key, value] of Object.entries(obj)) {
-    if (value === undefined) continue;
-    if (typeof value === 'string') {
-      parts.push(`${key}: ${value}`);
-    } else if (typeof value === 'object' && value !== null) {
-      parts.push(`${key}: ${serializeOrderBy(value as Record<string, unknown>)}`);
-    }
-  }
+// Inlined into the query text, so every key and value must be checked to prevent injection.
+function serializeOrderByEntry([key, value]: [string, unknown]): string {
+  if (!GRAPHQL_NAME.test(key))
+    throw new OptimizelyGraphError(`Invalid orderBy field "${key}"`);
+  if (typeof value === 'object')
+    return `${key}: ${serializeOrderBy(value as Record<string, unknown>)}`;
+  if (typeof value !== 'string' || !ORDER_DIRECTIONS.has(value))
+    throw new OptimizelyGraphError(
+      `Invalid orderBy direction for "${key}": expected 'ASC' or 'DESC'`,
+    );
+
+  return `${key}: ${value}`;
+}
+
+function serializeOrderBy(obj: Record<string, unknown>): string {
+  const parts = Object.entries(obj)
+    .filter(([, value]) => value != null)
+    .map(serializeOrderByEntry);
 
   return `{ ${parts.join(', ')} }`;
 }

@@ -1250,6 +1250,38 @@ describe('GraphClient.getItems() orderBy', () => {
     const query = mockRequest.mock.calls[0][0] as string;
     expect(query).toContain('published');
   });
+
+  test('rejects a direction that is not ASC or DESC', async () => {
+    const orderBy = { _metadata: { published: 'DESC } } x: _Content {' } } as any;
+
+    await expect(client.getItems({ key: 'parent-key' }, { orderBy })).rejects.toThrow(
+      `Invalid orderBy direction for "published"`,
+    );
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  test('rejects a field name that is not a GraphQL name', async () => {
+    const orderBy = { 'heading: ASC } x': 'ASC' } as any;
+
+    await expect(client.getItems({ key: 'parent-key' }, { orderBy })).rejects.toThrow(
+      'Invalid orderBy field',
+    );
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  test('skips undefined values', async () => {
+    mockRequest.mockResolvedValueOnce({
+      _Content: { item: { _id: 'test-id', _link: { _Page: { items: [] } } } },
+    });
+
+    await client.getItems(
+      { key: 'parent-key' },
+      { orderBy: { _metadata: { published: 'DESC', sortOrder: undefined } } },
+    );
+
+    const query = mockRequest.mock.calls[0][0] as string;
+    expect(query).toContain('orderBy: { _metadata: { published: DESC } }');
+  });
 });
 
 describe('GraphClient.getPreviewContent() query options', () => {
