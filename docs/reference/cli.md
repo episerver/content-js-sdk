@@ -454,10 +454,10 @@ optimizely-cms-cli generate client [config] [--output <path>] [--filter <baseTyp
 
 #### Flags
 
-| Flag              | Short | Default          | Description                                                        |
-| ----------------- | ----- | ---------------- | ------------------------------------------------------------------ |
-| `--output <path>` | `-o`  | `./lib/client.ts`| The output file path for the generated client                      |
-| `--filter <type>` | `-f`  |                  | Only include content types with this baseType (e.g. `_page`)       |
+| Flag              | Short | Default                     | Description                                                  |
+| ----------------- | ----- | --------------------------- | ------------------------------------------------------------ |
+| `--output <path>` | `-o`  | `./src/client.generated.ts` | The output file path for the generated client                |
+| `--filter <type>` | `-f`  |                             | Only include content types with this baseType (e.g. `_page`) |
 
 #### What gets generated
 
@@ -468,13 +468,15 @@ matches Graph's format: metadata fields under `_metadata`, orderable
 content-type properties (e.g. rich text) at the top level, with autocomplete for both.
 
 ```ts
-// Generated file (lib/client.ts)
-import { getClient, createTypedClient } from '@optimizely/cms-sdk';
-import { NewsPage } from '../components/pages/News';
-import { StandardPage } from '../components/pages/Standard';
+// Generated file (src/client.generated.ts)
+import { getClient, createTypedClient, BlankExperienceContentType, BlankSectionContentType } from '@optimizely/cms-sdk';
+import { NewsPage } from './components/pages/News';
+import { StandardPage } from './components/pages/Standard';
 
 export function getTypedClient() {
   return createTypedClient(getClient(), {
+    blank_experience: BlankExperienceContentType,
+    blank_section: BlankSectionContentType,
     news_page: NewsPage,
     standard_page: StandardPage,
   });
@@ -493,10 +495,12 @@ optimizely-cms-cli generate client
 ```
 
 ```text
-✔ Found 17 content types
-✔ Generated typed client at ./lib/client.ts
-  standard_page → StandardPage (components/pages/Standard.tsx)
-  news_page → NewsPage (components/pages/News.tsx)
+✔ Found 19 content types
+✔ Generated typed client at ./src/client.generated.ts
+  blank_experience → BlankExperience (built-in)
+  blank_section → BlankSection (built-in)
+  news_page → NewsPage (./src/components/pages/News.tsx)
+  standard_page → StandardPage (./src/components/pages/Standard.tsx)
   ...
 ```
 
@@ -509,7 +513,7 @@ optimizely-cms-cli generate client --filter _page
 #### Using a custom output path
 
 ```sh
-optimizely-cms-cli generate client --output ./src/generated/client.ts
+optimizely-cms-cli generate client --output ./app/client.generated.ts
 ```
 
 #### Adding a script to package.json

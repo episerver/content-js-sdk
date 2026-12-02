@@ -251,7 +251,7 @@ export default class GenerateClient extends BaseCommand<typeof GenerateClient> {
     output: Flags.string({
       char: 'o',
       description: 'output file path for the generated client',
-      default: './lib/client.ts',
+      default: './src/client.generated.ts',
     }),
     filter: Flags.string({
       char: 'f',
@@ -264,9 +264,9 @@ export default class GenerateClient extends BaseCommand<typeof GenerateClient> {
 
   static override examples = [
     '<%= config.bin %> <%= command.id %>',
-    '<%= config.bin %> <%= command.id %> --output ./src/generated/client.ts',
+    '<%= config.bin %> <%= command.id %> --output ./app/client.generated.ts',
     '<%= config.bin %> <%= command.id %> --filter _page',
-    '<%= config.bin %> <%= command.id %> ./custom-config.mjs -o ./lib/client.ts',
+    '<%= config.bin %> <%= command.id %> ./custom-config.mjs -o ./app/client.generated.ts',
   ];
 
   public async run(): Promise<void> {
