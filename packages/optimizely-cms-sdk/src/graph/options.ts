@@ -363,6 +363,9 @@ export type OrderBy = {
 
 export type GraphGetLinksOptions = GraphQueryOptions & {
   locales?: string[];
+};
+
+export type GraphGetItemsOptions = GraphGetLinksOptions & {
   orderBy?: OrderBy;
 };
 

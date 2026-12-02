@@ -16,6 +16,7 @@ import type {
   ChangesetMetadataOrderByInput,
   GraphGetContentOptions,
   GraphGetItemOptions,
+  GraphGetItemsOptions,
   GraphGetLinksOptions,
   GraphReference,
   ItemMetadataOrderByInput,
@@ -70,8 +71,8 @@ export type TypedOrderBy<CT extends AnyContentType> = {
   _modified?: OrderDirection;
 };
 
-/** GraphGetLinksOptions with content-type-aware orderBy. */
-type TypedGetLinksOptions<CT extends AnyContentType> = Omit<GraphGetLinksOptions, 'orderBy'> & {
+/** GraphGetItemsOptions with content-type-aware orderBy. */
+type TypedGetItemsOptions<CT extends AnyContentType> = GraphGetLinksOptions & {
   orderBy?: TypedOrderBy<CT>;
 };
 
@@ -89,12 +90,12 @@ export type TypedContentMethods<CT extends AnyContentType> = {
 
   getItems(
     reference: string | GraphReference,
-    options?: TypedGetLinksOptions<CT>,
+    options?: TypedGetItemsOptions<CT>,
   ): Promise<ContentProps<CT>[] | null>;
 
   getPath(
     reference: string | GraphReference,
-    options?: TypedGetLinksOptions<CT>,
+    options?: GraphGetLinksOptions,
   ): Promise<ContentProps<CT>[] | null>;
 };
 
@@ -130,11 +131,11 @@ function buildNamespace<CT extends AnyContentType>(
     get: (reference, options?) =>
       client.getContent(reference, options),
     getItems: async (reference, options?) => {
-      const items = await client.getItems(reference, options as GraphGetLinksOptions);
+      const items = await client.getItems(reference, options as GraphGetItemsOptions);
       return filterByType(items, key);
     },
     getPath: async (reference, options?) => {
-      const items = await client.getPath(reference, options as GraphGetLinksOptions);
+      const items = await client.getPath(reference, options);
       return filterByType(items, key);
     },
   } as TypedContentMethods<CT>;

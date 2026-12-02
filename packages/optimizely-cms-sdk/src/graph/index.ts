@@ -12,6 +12,7 @@ import {
   type GraphAuth,
   type GraphGetContentOptions,
   type GraphGetItemOptions,
+  type GraphGetItemsOptions,
   type GraphGetLinksOptions,
   type GraphGetPreviewOptions,
   type GraphOptions,
@@ -36,6 +37,7 @@ export { GraphVariationInput } from './filters.js';
 export {
   GraphGetContentOptions,
   GraphGetItemOptions,
+  GraphGetItemsOptions,
   GraphGetLinksOptions,
   GraphGetPreviewOptions,
   GraphOptions,
@@ -375,7 +377,7 @@ export class GraphClient {
    * });
    * ```
    */
-  async getItems(reference: string | GraphReference, options?: GraphGetLinksOptions) {
+  async getItems(reference: string | GraphReference, options?: GraphGetItemsOptions) {
     return operations.getItems(this, reference, options);
   }
 }

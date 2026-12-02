@@ -191,4 +191,10 @@ describe('TypedOrderBy', () => {
     expectTypeOf<{ orderBy: { body: { html: 'DESC' } } }>()
       .toMatchTypeOf<NonNullable<Parameters<typeof typed.news.getItems>[1]>>();
   });
+
+  test('orderBy option is not accepted by getPath', () => {
+    const typed = createTypedClient(client, { news: NewsPage });
+    expectTypeOf<NonNullable<Parameters<typeof typed.news.getPath>[1]>>()
+      .not.toHaveProperty('orderBy');
+  });
 });

@@ -35,8 +35,8 @@ Some methods take extra options of their own: `variation` for `getContentByPath(
 `locales` for `getPath()` and `getItems()`, and `orderBy` for `getItems()`.
 
 The option types are exported from `@optimizely/cms-sdk`: `GraphGetContentOptions`,
-`GraphGetItemOptions`, `GraphGetPreviewOptions`, `GraphGetLinksOptions` and
-`GraphQueryOptions`.
+`GraphGetItemOptions`, `GraphGetPreviewOptions`, `GraphGetLinksOptions`,
+`GraphGetItemsOptions` and `GraphQueryOptions`.
 
 ## getContentByPath()
 
@@ -370,7 +370,7 @@ const ancestors = await getClient().getPath({
 Fetches the child pages of a page, for navigation menus.
 
 ```ts
-client.getItems(reference: string | GraphReference, options?: GraphGetLinksOptions): Promise<PageLink[] | null>
+client.getItems(reference: string | GraphReference, options?: GraphGetItemsOptions): Promise<PageLink[] | null>
 ```
 
 ### Parameters
@@ -580,10 +580,10 @@ Each namespace on a typed client has these methods:
 | ------------------ | ---------------------------------------------------------------------------------------------- | -------------------------------- |
 | `getByPath` | `(path: string, options?: GraphGetContentOptions) => Promise<ContentProps<CT>[]>`               | Content at a URL path            |
 | `get`       | `(reference: string \| GraphReference, options?: GraphGetItemOptions) => Promise<ContentProps<CT> \| null>` | One content item by key |
-| `getItems`         | `(reference: string \| GraphReference, options?: TypedGetLinksOptions<CT>) => Promise<ContentProps<CT>[] \| null>` | Child pages of this type |
-| `getPath`          | `(reference: string \| GraphReference, options?: TypedGetLinksOptions<CT>) => Promise<ContentProps<CT>[] \| null>` | Ancestors of this type   |
+| `getItems`         | `(reference: string \| GraphReference, options?: TypedGetItemsOptions<CT>) => Promise<ContentProps<CT>[] \| null>` | Child pages of this type |
+| `getPath`          | `(reference: string \| GraphReference, options?: GraphGetLinksOptions) => Promise<ContentProps<CT>[] \| null>` | Ancestors of this type   |
 
-The `orderBy` option in `getItems` and `getPath` matches Graph's `orderBy` format.
+The `orderBy` option in `getItems` matches Graph's `orderBy` format.
 Metadata fields go under `_metadata`, `_itemMetadata` or `_changesetMetadata`. Orderable
 content-type properties (such as rich text) appear at the top level with their
 Graph-specific input shape (e.g. `body: { html: 'ASC' }`).

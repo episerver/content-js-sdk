@@ -17,6 +17,7 @@ export {
 export {
   GraphClient,
   GraphGetContentOptions,
+  GraphGetItemsOptions,
   GraphGetLinksOptions,
   GraphVariationInput,
   getClient,

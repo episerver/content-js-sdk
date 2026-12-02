@@ -34,6 +34,7 @@ import {
   type GraphClientContext,
   type GraphGetContentOptions,
   type GraphGetItemOptions,
+  type GraphGetItemsOptions,
   type GraphGetLinksOptions,
   type GraphGetPreviewOptions,
   type GraphQueryOptions,
@@ -1124,7 +1125,7 @@ function buildOrderByClause(orderBy: OrderBy): string {
   return serializeOrderBy(orderBy as Record<string, unknown>);
 }
 
-function resolveOrderBy(options?: GraphGetLinksOptions): OrderBy | undefined {
+function resolveOrderBy(options?: GraphGetItemsOptions): OrderBy | undefined {
   return options?.orderBy;
 }
 
@@ -1144,7 +1145,7 @@ function firstOrderField(orderBy: OrderBy): string | undefined {
 export async function getItems(
   context: GraphClientContext,
   reference: string | GraphReference,
-  options?: GraphGetLinksOptions,
+  options?: GraphGetItemsOptions,
 ) {
   const orderBy = resolveOrderBy(options);
 
