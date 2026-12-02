@@ -19,6 +19,8 @@ type ContentTypeSource = {
   contentType: AnyContentType;
 };
 
+type ImportedSource = ContentTypeSource & { localName: string };
+
 // ---------------------------------------------------------------------------
 // Config reading
 // ---------------------------------------------------------------------------
@@ -90,30 +92,81 @@ function toClientKey(key: string): string {
     .toLowerCase();
 }
 
+// Barrel files re-export the same definition, so the first file in `components` order wins (as in push).
+function uniqueByKey(sources: ContentTypeSource[]): ContentTypeSource[] {
+  return sources.filter(
+    (source, index) =>
+      sources.findIndex(it => it.contentType.key === source.contentType.key) === index,
+  );
+}
+
+function toLocalName(source: ContentTypeSource): string {
+  if (source.exportName !== 'default') return source.exportName;
+
+  return `${source.contentType.key.replace(/[^A-Za-z0-9_$]/g, '_')}ContentType`;
+}
+
+const describeSource = (source: ImportedSource) =>
+  `${source.contentType.key} (${source.file})`;
+
+function findNameConflicts(sources: ImportedSource[]): string[] {
+  const reserved = sources
+    .filter(it => RESERVED_NAMES.includes(it.localName))
+    .map(it => `"${it.localName}" is reserved, used by ${describeSource(it)}`);
+  const clashes = [...new Set(sources.map(it => it.localName))]
+    .map(name => sources.filter(it => it.localName === name))
+    .filter(group => group.length > 1)
+    .map(
+      group =>
+        `"${group[0].localName}" is used by ${group.map(describeSource).join(' and ')}`,
+    );
+
+  return [...reserved, ...clashes];
+}
+
+function withLocalNames(sources: ContentTypeSource[]): ImportedSource[] {
+  const imported = sources.map(source => ({ ...source, localName: toLocalName(source) }));
+  const conflicts = findNameConflicts(imported);
+
+  if (conflicts.length > 0)
+    throw new Error(
+      [
+        'Cannot generate the client because of conflicting export names:',
+        ...conflicts.map(it => `  - ${it}`),
+        'Rename the exports so that each content type has a unique name.',
+      ].join('\n'),
+    );
+
+  return imported;
+}
+
+function toImportSpecifier(source: ImportedSource): string {
+  return source.exportName === source.localName
+    ? source.exportName
+    : `${source.exportName} as ${source.localName}`;
+}
+
 function buildImports(
-  sources: ContentTypeSource[],
+  sources: ImportedSource[],
   outputDir: string,
   configDir: string,
 ): string[] {
-  const byFile = new Map<string, ContentTypeSource[]>();
-  for (const source of sources) {
-    const list = byFile.get(source.file) ?? [];
-    list.push(source);
-    byFile.set(source.file, list);
-  }
+  const files = [...new Set(sources.map(it => it.file))];
 
-  const lines: string[] = [];
-  for (const [file, entries] of byFile) {
+  return files.map(file => {
     const absFile = path.resolve(configDir, file);
-    let rel = path.relative(outputDir, absFile).replace(/\\/g, '/');
-    rel = rel.replace(/\.(tsx?|jsx?)$/, '');
-    if (!rel.startsWith('.')) rel = './' + rel;
+    const relative = path
+      .relative(outputDir, absFile)
+      .replace(/\\/g, '/')
+      .replace(/\.(tsx?|jsx?)$/, '');
+    const specifier = relative.startsWith('.') ? relative : `./${relative}`;
+    const names = sources
+      .filter(it => it.file === file)
+      .map(toImportSpecifier)
+      .join(', ');
 
-    const names = entries.map(e => e.exportName).join(', ');
-    lines.push(`import { ${names} } from '${rel}';`);
-  }
-
-  return lines;
+    return `import { ${names} } from '${specifier}';`;
+  });
 }
 
 function buildTypeMap(sources: ContentTypeSource[]): string {
@@ -129,7 +182,15 @@ const BUILT_IN_ENTRIES = [
   { exportName: 'BlankSectionContentType', clientKey: 'blank_section' },
 ];
 
-function generateClientFile(
+const RESERVED_NAMES = [
+  'getClient',
+  'createTypedClient',
+  'getTypedClient',
+  ...BUILT_IN_ENTRIES.map(it => it.exportName),
+];
+
+/** Builds the source of the generated typed client file. */
+export function generateClientFile(
   sources: ContentTypeSource[],
   outputDir: string,
   configDir: string,
@@ -151,13 +212,14 @@ function generateClientFile(
     );
   }
 
-  const imports = buildImports(filtered, outputDir, configDir);
+  const imported = withLocalNames(uniqueByKey(filtered));
+  const imports = buildImports(imported, outputDir, configDir);
   const typeMap = buildTypeMap(filtered);
 
   const builtInNames = BUILT_IN_ENTRIES.map(e => e.exportName).join(', ');
   const allEntries = [
     ...BUILT_IN_ENTRIES.map(e => `  ${e.clientKey}: ${e.exportName},`),
-    ...filtered.map(s => `  ${toClientKey(s.contentType.key)}: ${s.exportName},`),
+    ...imported.map(s => `  ${toClientKey(s.contentType.key)}: ${s.localName},`),
   ];
 
   return [
@@ -237,13 +299,19 @@ export default class GenerateClient extends BaseCommand<typeof GenerateClient> {
     const configDir = path.dirname(configFilePath);
     const configDirUrl = pathToFileURL(configDir).href;
 
-    const sources = await scanContentTypes(componentPaths, configDirUrl);
+    const sources = uniqueByKey(await scanContentTypes(componentPaths, configDirUrl));
     spinner.succeed(
       `Found ${sources.length} content type${sources.length === 1 ? '' : 's'}`,
     );
 
     const outputDir = path.dirname(outputPath);
-    const content = generateClientFile(sources, outputDir, configDir, flags.filter);
+    let content: string;
+    try {
+      content = generateClientFile(sources, outputDir, configDir, flags.filter);
+    } catch (error) {
+      console.error(chalk.red((error as Error).message));
+      process.exit(1);
+    }
 
     await mkdir(outputDir, { recursive: true });
     await writeFile(outputPath, content, 'utf-8');
