@@ -103,7 +103,10 @@ export const extractKeyName = (input: PermittedTypes, parentKey: string): string
 
 // FILE COMPILATION AND DISCOVERY
 
-const compileAndImport = async (inputName: string, cwdUrl: string, outDir: string) => {
+/**
+ * Bundles a component file with esbuild into `outDir` and imports the result.
+ */
+export const compileAndImport = async (inputName: string, cwdUrl: string, outDir: string) => {
   const cwdPath = fileURLToPath(cwdUrl);
   const outPath = path.join(outDir, `${inputName}.js`);
 
@@ -216,6 +219,22 @@ const processFile = async (
 };
 
 /**
+ * Resolves the `components` config patterns (including `!` exclusions) to a list of files.
+ */
+export const findComponentFiles = async (
+  componentPaths: string[],
+  cwd: string,
+): Promise<string[]> => {
+  const cleanedPaths = componentPaths.map(p => p.trim()).filter(p => p.length > 0);
+  const { include: includePatterns, exclude: excludePatterns } =
+    separatePatterns(cleanedPaths);
+
+  validatePatterns(includePatterns, excludePatterns);
+
+  return findFilesFromPatterns(includePatterns, excludePatterns, cwd);
+};
+
+/**
  * Discovers and compiles component files from glob patterns, extracting all metadata.
  */
 export const findMetaData = async (
@@ -227,14 +246,8 @@ export const findMetaData = async (
   displayTemplates: DisplayTemplate[];
   contracts: ContentTypes.Contract[];
 }> => {
+  const allFiles = await findComponentFiles(componentPaths, cwd);
   const tmpDir = await mkdtemp(path.join(tmpdir(), 'optimizely-cli-'));
-  const cleanedPaths = componentPaths.map(p => p.trim()).filter(p => p.length > 0);
-  const { include: includePatterns, exclude: excludePatterns } =
-    separatePatterns(cleanedPaths);
-
-  validatePatterns(includePatterns, excludePatterns);
-
-  const allFiles = await findFilesFromPatterns(includePatterns, excludePatterns, cwd);
   const results = await Promise.all(
     allFiles.map(file => processFile(file, cwd, tmpDir, log)),
   );

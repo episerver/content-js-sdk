@@ -12,8 +12,8 @@ import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
-import { findMetaData } from '../service/utils.js';
-import { componentSource, printed } from './helpers.js';
+import { findComponentFiles, findMetaData } from '../service/utils.js';
+import { componentSource, printed, writeProject } from './helpers.js';
 
 const contentTypeSource = (key: string, displayName = key) =>
   `export const ${key} = { __type: 'contentType', key: '${key}', displayName: '${displayName}', baseType: 'component', properties: {} };\n`;
@@ -143,5 +143,28 @@ describe('findMetaData', () => {
         contracts: [{ key: 'SeoContract', displayName: 'SEO' }],
       });
     });
+  });
+});
+
+describe('findComponentFiles', () => {
+  test('matches files directly under a ** segment as well as nested ones', async () => {
+    const tempDir = await mkdtemp(join(tmpdir(), 'cli-files-'));
+
+    try {
+      await writeProject(tempDir, {}, {
+        'comp/Hero.ts': '',
+        'comp/nested/Card.ts': '',
+        'comp/legacy/Old.ts': '',
+      });
+
+      const files = await findComponentFiles(
+        ['comp/**/*.ts', '!comp/legacy'],
+        pathToFileURL(tempDir).href,
+      );
+
+      expect(files.sort()).toEqual(['./comp/Hero.ts', './comp/nested/Card.ts']);
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
   });
 });
