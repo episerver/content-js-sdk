@@ -45,6 +45,7 @@ function copyDir(src: string, dest: string): void {
 const WORKSPACE_PACKAGES: Record<string, keyof typeof PACKAGES> = {
   [PACKAGES.sdk.name]: 'sdk',
   [PACKAGES.cli.name]: 'cli',
+  [PACKAGES.codegen.name]: 'codegen',
 };
 
 function replaceWorkspaceVersions(pkgPath: string, versions: Record<string, string>): void {
