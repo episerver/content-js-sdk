@@ -48,6 +48,15 @@ describe('RichText Component', () => {
     expect(screen.getByText('Text with <HTML> entities & symbols')).toBeInTheDocument();
   });
 
+  test('decodes opening and closing quote entities to the right characters', () => {
+    const content = {
+      type: 'richText' as const,
+      children: [{ type: 'paragraph', children: [{ text: '&ldquo;Hi&rdquo; &lsquo;a&rsquo; &LDQUO;b&RDQUO; &LSQUO;c&RSQUO;' }] }] as Node[],
+    };
+    render(<RichText content={content} />);
+    expect(screen.getByText('\u201CHi\u201D \u2018a\u2019 \u201Cb\u201D \u2018c\u2019')).toBeInTheDocument();
+  });
+
   test('leaves HTML entities alone when decoding is off', () => {
     render(<RichText content={htmlEntitiesContent} decodeHtmlEntities={false} />);
     expect(screen.getByText('Text with &lt;HTML&gt; entities &amp; symbols')).toBeInTheDocument();
