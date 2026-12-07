@@ -26,6 +26,7 @@ const FRAMEWORK_DEFAULT_EXPORT_FILES = [
   'packages/optimizely-cms-cli/src/commands/**',
   'packages/optimizely-cms-cli/src/hooks/**',
   'packages/optimizely-cms-hosting/src/astro/cacheProvider.ts',
+  'packages/optimizely-cms-hosting/src/nextjs/cacheHandler.ts',
 ];
 
 // TYPES
@@ -149,6 +150,44 @@ const NAMING_CONVENTION = [
   { selector: 'variable', types: ['boolean'], modifiers: ['destructured'], format: null },
 ];
 
+// MAGIC NUMBERS
+
+const ARITHMETIC = new Set(['BinaryExpression', 'UnaryExpression']);
+
+/** Whether a number is only an operand in a `const` initializer, as `const DAY_MS = 24 * 60 * 60 * 1000`. */
+function isInConstArithmetic(/** @type {any} */ node) {
+  let current = node;
+  while (ARITHMETIC.has(current.parent?.type)) current = current.parent;
+
+  const declarator = current.parent;
+  return (
+    current !== node &&
+    declarator?.type === 'VariableDeclarator' &&
+    declarator.parent.kind === 'const'
+  );
+}
+
+// The plugin's declared type omits `rules`, which it has at runtime
+const tseslintRules = /** @type {Record<string, import('eslint').Rule.RuleModule>} */ (
+  Reflect.get(tseslint.plugin, 'rules')
+);
+const baseNoMagicNumbers = tseslintRules['no-magic-numbers'];
+
+// §6.15: typescript-eslint's no-magic-numbers, which has no option to allow arithmetic in a const
+/** @type {import('eslint').Rule.RuleModule} */
+const noMagicNumbers = {
+  meta: baseNoMagicNumbers.meta,
+  create: context =>
+    baseNoMagicNumbers.create(
+      Object.create(context, {
+        report: {
+          value: (/** @type {any} */ descriptor) =>
+            isInConstArithmetic(descriptor.node) || context.report(descriptor),
+        },
+      }),
+    ),
+};
+
 // CONFIG
 
 export default defineConfig([
@@ -166,6 +205,7 @@ export default defineConfig([
       'check-file': checkFile,
       jsdoc,
       'prefer-arrow-functions': preferArrowFunctions,
+      local: { rules: { 'no-magic-numbers': noMagicNumbers } },
     },
     languageOptions: {
       parser: tseslint.parser,
@@ -283,7 +323,7 @@ export default defineConfig([
       '@typescript-eslint/prefer-readonly': LEVEL, // §5.9, §6.12
       '@typescript-eslint/no-misused-spread': LEVEL, // §6.13
       'no-implicit-coercion': [LEVEL, { boolean: false }], // §6.14
-      '@typescript-eslint/no-magic-numbers': [
+      'local/no-magic-numbers': [
         LEVEL,
         {
           ignore: [-1, 0, 1, 2],
@@ -345,7 +385,7 @@ export default defineConfig([
       ], // §8.1
       'no-restricted-syntax': restrictedSyntax(['genericError']),
       '@typescript-eslint/explicit-module-boundary-types': 'off',
-      '@typescript-eslint/no-magic-numbers': 'off',
+      'local/no-magic-numbers': 'off',
       'jsdoc/require-jsdoc': 'off',
       'max-lines': 'off',
     },

@@ -821,6 +821,8 @@ if (Number.isNaN(timeout)) throw new OptimizelyCliError('GRAPH_TIMEOUT must be a
 ### §6.15 Magic values
 
 Give numbers and strings whose meaning isn't obvious a named constant (§2.1).
+The constant may build its value from several numbers, which is often easier to
+read than the result.
 
 ```ts
 // Avoid
