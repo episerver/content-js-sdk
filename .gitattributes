@@ -1,0 +1,6 @@
+# LF line endings in the repository and the working tree (CODE_STYLE §1.2)
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.episerverdata binary
