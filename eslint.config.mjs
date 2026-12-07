@@ -341,6 +341,8 @@ export default defineConfig([
       'jsdoc/require-jsdoc': [
         LEVEL,
         {
+          // The fixer inserts empty /** */ blocks
+          enableFixer: false,
           publicOnly: true,
           require: {
             ArrowFunctionExpression: true,
