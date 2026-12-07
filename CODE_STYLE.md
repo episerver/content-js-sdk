@@ -114,6 +114,9 @@ review. The main settings are 2-space indentation, single quotes, semicolons, tr
 commas, a 90-character line width, and arrow parameters without parentheses when there is
 only one (`it => it.id`).
 
+A pre-commit hook runs `eslint --fix` and Prettier on the staged files. `pnpm install`
+installs it. Run `pnpm lint` to check the whole codebase.
+
 ### §1.2 Encoding
 
 Files **must** be UTF-8 with LF line endings.
