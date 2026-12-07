@@ -146,9 +146,13 @@ export function createClient(options: ClientOptions) {
 ### §2.2 Descriptive names
 
 Names **should** be descriptive, not abbreviated: `contentType`, not `ct`. Short names are
-fine in scopes of a few lines. The accepted short names are `acc` for a `reduce`
-accumulator, `it` (iterator) for the callback parameter in `map`/`filter`/`find`, and
-`prop` for a property parameter.
+fine in scopes of a few lines. The accepted short names are:
+
+- `acc` for a `reduce` accumulator
+- `it` (iterator) for the callback parameter in `map`/`filter`/`find`
+- `prop` for a property parameter
+- `ctx` for a context
+- `src` and `dest` for a source and destination
 
 ```ts
 // Avoid
