@@ -116,7 +116,11 @@ const NAMING_CONVENTION = [
   { selector: 'variable', modifiers: ['destructured'], format: null },
   { selector: 'function', format: ['strictCamelCase', 'StrictPascalCase'] },
   { selector: 'parameter', format: ['strictCamelCase', 'StrictPascalCase'] },
-  { selector: 'parameter', filter: { regex: '^_$', match: true }, format: null },
+  {
+    selector: ['parameter', 'variable'],
+    filter: { regex: '^_$', match: true },
+    format: null,
+  },
   {
     selector: 'classProperty',
     modifiers: ['static', 'readonly'],

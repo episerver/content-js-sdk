@@ -223,14 +223,16 @@ Do not prefix or suffix names with `_` to mark them private. Use `private` or si
 export the name. A double underscore (`__context`, `__composition`) marks an SDK-internal
 field on content objects. Never export types for those fields from a package entry point.
 
-A bare `_` is the only accepted name for a parameter whose value is not used.
+A bare `_` is the only accepted name for a parameter or destructured value that is not used.
 
 ```ts
 // Avoid
 items.map((_item, index) => index);
+const { extends: _extends, ...rest } = contentType;
 
 // Prefer
 items.map((_, index) => index);
+const { extends: _, ...rest } = contentType;
 ```
 
 ### §2.8 File names
