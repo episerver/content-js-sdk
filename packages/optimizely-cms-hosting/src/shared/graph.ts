@@ -1,9 +1,14 @@
 import { GraphClient } from '@optimizely/cms-sdk';
+import { OptimizelyHostingError } from '../error.js';
 import { toPath, unique, withTimeout } from '../util/general.js';
 
 type Urls = { default?: string | null; hierarchical?: string | null };
 type PathResponse = { _Content?: { item?: { _metadata?: { url?: Urls } } } };
 
+/** The parts of a Graph `docId`. */
+export type DocId = { id: string; locale: string; status: string };
+
+const LOOKUP_TIMEOUT_MS = 10_000;
 const PATH_QUERY = `
 query ResolveDocPaths($id: String, $locale: Locales) {
   _Content(ids: [$id], locale: [$locale]) {
@@ -16,7 +21,7 @@ query ResolveDocPaths($id: String, $locale: Locales) {
  * content id without dashes, the Graph locale and the status, such as
  * `Published` or `Previous`. Locale names can contain underscores.
  */
-export const parseDocId = (docId: string) => {
+export function parseDocId(docId: string): DocId {
   const [uuid, ...rest] = docId.split('_');
   const middle = rest.slice(0, -1);
   // Version-specific docIds carry a numeric version before the locale; no locale is numeric
@@ -27,9 +32,7 @@ export const parseDocId = (docId: string) => {
     locale: localeParts.join('_').replaceAll('-', '_'),
     status: rest.at(-1) ?? '',
   };
-};
-
-const LOOKUP_TIMEOUT_MS = 10_000;
+}
 
 /**
  * Resolves the `docId` of a Graph webhook to the URL paths of that content:
@@ -38,7 +41,9 @@ const LOOKUP_TIMEOUT_MS = 10_000;
  */
 export async function resolveDocPaths(docId: string): Promise<string[]> {
   const singleKey = process.env.OPTIMIZELY_GRAPH_SINGLE_KEY;
-  if (!singleKey) throw new Error('OPTIMIZELY_GRAPH_SINGLE_KEY is not set');
+  if (!singleKey) {
+    throw new OptimizelyHostingError('OPTIMIZELY_GRAPH_SINGLE_KEY is not set');
+  }
 
   // GraphClient normalizes the gateway itself and defaults it when unset
   const client = new GraphClient(singleKey, {

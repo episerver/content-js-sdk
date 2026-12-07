@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { handleGraphWebhook, homePagePaths, type OriginCache } from './handleWebhook.js';
+import type * as graph from '../graph.js';
+import { handleGraphWebhook, homePagePaths, type OriginCache } from '../handleWebhook.js';
 
 const mocks = vi.hoisted(() => ({
   resolveDocPaths: vi.fn(),
@@ -10,17 +11,18 @@ const mocks = vi.hoisted(() => ({
 // The status suffix does not matter, as in docPaths.ts
 const keyOf = (docId: string) => docId.split('_').slice(0, -1).join('_');
 
-vi.mock('./graph.js', async importOriginal => ({
-  ...(await importOriginal<typeof import('./graph.js')>()),
+vi.mock('../graph.js', async importOriginal => ({
+  ...(await importOriginal<typeof graph>()),
   resolveDocPaths: mocks.resolveDocPaths,
 }));
-vi.mock('./cdn.js', () => ({ purgeCdnPaths: mocks.purgeCdnPaths }));
-vi.mock('./docPaths.js', () => ({
+vi.mock('../cdn.js', () => ({ purgeCdnPaths: mocks.purgeCdnPaths }));
+vi.mock('../docPaths.js', () => ({
   rememberDocPaths: async (docId: string, paths: string[]) =>
     void mocks.remembered.set(keyOf(docId), paths),
   recallDocPaths: async (docId: string) => mocks.remembered.get(keyOf(docId)) ?? [],
-  forgetDocPaths: async (docIds: string[]) =>
-    docIds.forEach(docId => mocks.remembered.delete(keyOf(docId))),
+  async forgetDocPaths(docIds: string[]) {
+    for (const docId of docIds) mocks.remembered.delete(keyOf(docId));
+  },
 }));
 
 const webhook = (body: unknown, apiKey: string | null = 'callback-key') =>

@@ -6,7 +6,14 @@ import {
 } from '@redis/entraid';
 import { isIP } from 'node:net';
 import { createCluster } from 'redis';
-import { deserialize, log, serialize, withTimeout } from '../util/general.js';
+import { OptimizelyHostingError } from '../error.js';
+import {
+  deserialize,
+  log,
+  MS_PER_SECOND,
+  serialize,
+  withTimeout,
+} from '../util/general.js';
 
 type Cluster = ReturnType<typeof createAzureCluster>;
 type MemoryEntry = { value: string; size: number; expiresAt: number };
@@ -21,6 +28,18 @@ type StoreState = {
 
 /** Cache owner, so Next.js pages, Astro pages and webhook data never share a key. */
 export type CacheNamespace = 'nextjs' | 'astro' | 'webhook';
+
+/** A JSON cache store created by {@link createCacheStore}. */
+export type CacheStore = {
+  get<T>(path: string): Promise<T | null>;
+  set(path: string, value: unknown, ttlSeconds?: number): Promise<void>;
+  /** Like `set`, but throws when Redis is up and the write fails, as other instances would miss it. */
+  setOrThrow(path: string, value: unknown, ttlSeconds?: number): Promise<void>;
+  /** Throws when Redis is up but the delete fails, since Redis would still serve the entries. */
+  delete(paths: string[]): Promise<void>;
+  /** Deletes every entry of this namespace and deployment slot. */
+  clear(): Promise<void>;
+};
 
 const DEFAULT_PORT = 10000;
 const CONNECT_TIMEOUT_MS = 10_000;
@@ -47,10 +66,10 @@ const { memory } = state;
 
 // CONNECTION
 
-const parseRedisUrl = (url: string) => {
+function parseRedisUrl(url: string) {
   const [host, port] = url.replace(/^rediss?:\/\//, '').split(':');
   return { host, port: port ? Number(port) : DEFAULT_PORT };
-};
+}
 
 const createAzureCluster = (host: string, port: number, clientId: string) =>
   createCluster({
@@ -73,13 +92,13 @@ const createAzureCluster = (host: string, port: number, clientId: string) =>
     },
   });
 
-const connect = async (url: string): Promise<Cluster | null> => {
+async function connect(url: string): Promise<Cluster | null> {
   const { host, port } = parseRedisUrl(url);
   const clientId = process.env.AZURE_CLIENT_ID;
   let client: Cluster | undefined;
 
   try {
-    if (!clientId) throw new Error('AZURE_CLIENT_ID is not set');
+    if (!clientId) throw new OptimizelyHostingError('AZURE_CLIENT_ID is not set');
 
     client = createAzureCluster(host, port, clientId);
     client.on('error', (error: Error) => log.error('Redis error', error));
@@ -96,9 +115,18 @@ const connect = async (url: string): Promise<Cluster | null> => {
     log.warn('Redis unavailable, using the in-memory cache', error);
     return null;
   }
-};
+}
 
-const getRedis = async () => {
+async function connectShared(url: string) {
+  try {
+    state.cluster = await connect(url);
+    return state.cluster;
+  } finally {
+    state.connecting = null;
+  }
+}
+
+async function getRedis() {
   if (state.cluster) return state.cluster;
 
   const url = process.env.REDIS_URL;
@@ -109,17 +137,15 @@ const getRedis = async () => {
   }
   if (!url || Date.now() < state.retryAfter) return null;
 
-  state.connecting ??= connect(url)
-    .then(client => (state.cluster = client))
-    .finally(() => (state.connecting = null));
+  state.connecting ??= connectShared(url);
   // Only the first attempt is awaited; after a failure, requests use memory while it reconnects
   return state.retryAfter ? null : state.connecting;
-};
+}
 
-const withRedis = async <T>(
+async function withRedis<T>(
   operation: (redis: Cluster) => Promise<T>,
   timeoutMs = OPERATION_TIMEOUT_MS,
-) => {
+) {
   const redis = await getRedis();
   if (!redis) return UNAVAILABLE;
 
@@ -129,16 +155,16 @@ const withRedis = async <T>(
     log.error('Redis operation failed, using the in-memory cache', error);
     return UNAVAILABLE;
   }
-};
+}
 
 // MEMORY FALLBACK
 
-const removeMemory = (key: string) => {
+function removeMemory(key: string) {
   state.memoryBytes -= memory.get(key)?.size ?? 0;
   memory.delete(key);
-};
+}
 
-const readMemory = (key: string) => {
+function readMemory(key: string) {
   const entry = memory.get(key);
 
   if (!entry) return null;
@@ -151,11 +177,9 @@ const readMemory = (key: string) => {
   memory.delete(key);
   memory.set(key, entry);
   return entry.value;
-};
+}
 
-const oldestKey = () => memory.keys().next().value!;
-
-const writeMemory = (key: string, value: string, ttlSeconds?: number) => {
+function writeMemory(key: string, value: string, ttlSeconds?: number) {
   const size = Buffer.byteLength(value);
 
   removeMemory(key);
@@ -164,12 +188,16 @@ const writeMemory = (key: string, value: string, ttlSeconds?: number) => {
   memory.set(key, {
     value,
     size,
-    expiresAt: ttlSeconds ? Date.now() + ttlSeconds * 1000 : Infinity,
+    expiresAt: ttlSeconds ? Date.now() + ttlSeconds * MS_PER_SECOND : Infinity,
   });
   state.memoryBytes += size;
 
-  while (state.memoryBytes > MEMORY_LIMIT_BYTES) removeMemory(oldestKey());
-};
+  // Oldest first; deleting the current key of a Map iteration is safe
+  for (const oldestKey of memory.keys()) {
+    if (state.memoryBytes <= MEMORY_LIMIT_BYTES) break;
+    removeMemory(oldestKey);
+  }
+}
 
 // STORE
 
@@ -183,7 +211,7 @@ const escapeGlob = (text: string) => text.replace(/[*?[\]\\]/g, '\\$&');
 export function createCacheStore(
   namespace: CacheNamespace,
   { sharedAcrossDeployments = false } = {},
-) {
+): CacheStore {
   const deploymentId = process.env.OPTIMIZELY_DXP_DEPLOYMENT_ID ?? 'default';
   const prefix = `${namespace}:${sharedAcrossDeployments ? 'shared' : deploymentId}:`;
   const toKey = (path: string) => `${prefix}${path}`;
@@ -198,7 +226,7 @@ export function createCacheStore(
       return raw ? (deserialize(raw) as T) : null;
     },
 
-    async set(path: string, value: unknown, ttlSeconds?: number) {
+    async set(path, value, ttlSeconds) {
       const key = toKey(path);
       const serialized = serialize(value);
       const written = await withRedis(redis =>
@@ -208,8 +236,7 @@ export function createCacheStore(
       if (written === UNAVAILABLE) writeMemory(key, serialized, ttlSeconds);
     },
 
-    /** Like `set`, but throws when Redis is up and the write fails, as other instances would miss it. */
-    async setOrThrow(path: string, value: unknown, ttlSeconds?: number) {
+    async setOrThrow(path, value, ttlSeconds) {
       const key = toKey(path);
       const serialized = serialize(value);
       const redis = await getRedis();
@@ -226,13 +253,12 @@ export function createCacheStore(
       await withTimeout(write, OPERATION_TIMEOUT_MS, 'Redis write');
     },
 
-    /** Throws when Redis is up but the delete fails, since Redis would still serve the entries. */
-    async delete(paths: string[]) {
+    async delete(paths) {
       const keys = paths.map(toKey);
       const redis = await getRedis();
 
       // Also when Redis is up, so entries written during an earlier outage cannot resurface
-      keys.forEach(removeMemory);
+      for (const key of keys) removeMemory(key);
       if (!redis) return;
 
       // One DEL per key: a multi-key DEL fails when the keys hash to different cluster slots
@@ -240,7 +266,6 @@ export function createCacheStore(
       await withTimeout(deletes, OPERATION_TIMEOUT_MS, 'Redis delete');
     },
 
-    /** Deletes every entry of this namespace and deployment slot. */
     async clear() {
       const scanOptions = { MATCH: `${escapeGlob(prefix)}*`, COUNT: 500 };
 
@@ -258,7 +283,9 @@ export function createCacheStore(
           ),
         CLEAR_TIMEOUT_MS,
       );
-      [...memory.keys()].filter(key => key.startsWith(prefix)).forEach(removeMemory);
+      for (const key of memory.keys()) {
+        if (key.startsWith(prefix)) removeMemory(key);
+      }
     },
   };
 }

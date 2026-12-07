@@ -38,7 +38,7 @@ export type WebhookOptions = {
  * `/en/news/article`), since home pages commonly list other pages. The
  * default of `alsoRefresh`.
  */
-export const homePagePaths = ({ locale, paths }: ContentChange) => {
+export function homePagePaths({ locale, paths }: ContentChange): string[] {
   const localeSegment = locale.toLowerCase().replaceAll('_', '-');
   const localeHomes = paths
     .map(path => path.split('/')[1])
@@ -46,12 +46,12 @@ export const homePagePaths = ({ locale, paths }: ContentChange) => {
     .map(segment => `/${segment}`);
 
   return ['/', ...localeHomes];
-};
+}
 
 // REQUEST
 
 // Why the request is not from Graph, or undefined when it is
-const authorizationProblem = (request: Request) => {
+function authorizationProblem(request: Request) {
   const provided = request.headers.get('x-api-key');
   const expected = process.env.OPTIMIZELY_GRAPH_CALLBACK_APIKEY;
 
@@ -59,10 +59,10 @@ const authorizationProblem = (request: Request) => {
   if (!provided) return 'no x-api-key header';
   if (!secretsMatch(provided, expected)) return 'wrong x-api-key';
   return undefined;
-};
+}
 
 // Read as text: Graph sends the JSON body as text/plain
-const parsePayload = async (request: Request) => {
+async function parsePayload(request: Request) {
   try {
     const payload: unknown = JSON.parse(await request.text());
     return payload && typeof payload === 'object' && !Array.isArray(payload) ?
@@ -71,7 +71,7 @@ const parsePayload = async (request: Request) => {
   } catch {
     return undefined;
   }
-};
+}
 
 // Only published versions had pages; Graph also lists deleted drafts and previous versions
 const deletedDocIds = (payload: WebhookPayload) =>
@@ -83,14 +83,14 @@ const deletedDocIds = (payload: WebhookPayload) =>
 // INVALIDATION
 
 // alsoRefresh paths come from site code, so they are normalized like Graph's
-const withAlsoRefreshed = (docId: string, paths: string[], options: WebhookOptions) => {
+function withAlsoRefresh(docId: string, paths: string[], options: WebhookOptions) {
   const alsoRefresh = options.alsoRefresh ?? homePagePaths;
   const locale = parseDocId(docId).locale;
 
   return [...paths, ...alsoRefresh({ docId, locale, paths }).map(toPath)];
-};
+}
 
-const refresh = async (paths: string[], cache: OriginCache) => {
+async function refresh(paths: string[], cache: OriginCache) {
   // Origin first: a CDN purged earlier could fetch the old page again
   const results = await Promise.allSettled(paths.map(it => cache.invalidate(it)));
   const refreshed = paths.filter((_, index) => results[index].status === 'fulfilled');
@@ -105,16 +105,18 @@ const refresh = async (paths: string[], cache: OriginCache) => {
     );
   }
 
-  await purgeCdnPaths(paths).catch(error => log.error('CDN purge failed', error));
-};
+  await purgeCdnPaths(paths).catch((error: unknown) =>
+    log.error('CDN purge failed', error),
+  );
+}
 
-const handleDocChange = async (
+async function handleDocChange(
   docId: string,
   cache: OriginCache,
   options: WebhookOptions,
-) => {
+) {
   const [resolved, remembered] = await Promise.all([
-    resolveDocPaths(docId).catch(error => {
+    resolveDocPaths(docId).catch((error: unknown) => {
       log.error(`Resolving ${docId} failed`, error);
       return [];
     }),
@@ -127,14 +129,14 @@ const handleDocChange = async (
 
   // Remembered paths also cover content that moved: its old URL still holds the old page
   const paths = unique([...resolved, ...remembered]);
-  await refresh(unique(withAlsoRefreshed(docId, paths, options)), cache);
-};
+  await refresh(unique(withAlsoRefresh(docId, paths, options)), cache);
+}
 
-const handleBulkDeletion = async (
+async function handleBulkDeletion(
   docIds: string[],
   cache: OriginCache,
   options: WebhookOptions,
-) => {
+) {
   const deleted = await Promise.all(
     docIds.map(async docId => ({
       docId,
@@ -152,10 +154,10 @@ const handleBulkDeletion = async (
     log.info(`Cleared the origin cache, no URL known for deleted ${unknown.join(', ')}`);
   }
 
-  const paths = deleted.flatMap(it => withAlsoRefreshed(it.docId, it.paths, options));
+  const paths = deleted.flatMap(it => withAlsoRefresh(it.docId, it.paths, options));
   await refresh(unique(paths), cache);
   await forgetDocPaths(docIds);
-};
+}
 
 /**
  * Handles an Optimizely Graph webhook: checks the `x-api-key` header, then
@@ -166,7 +168,7 @@ export async function handleGraphWebhook(
   request: Request,
   cache: OriginCache,
   options: WebhookOptions = {},
-) {
+): Promise<Response> {
   const problem = authorizationProblem(request);
 
   if (problem) {
@@ -189,10 +191,11 @@ export async function handleGraphWebhook(
     `Received the Graph webhook ${subject}.${action}${docId ? ` for ${docId}` : ''}`,
   );
 
-  if (subject === 'doc' && (action === 'updated' || action === 'expired') && docId)
+  if (subject === 'doc' && (action === 'updated' || action === 'expired') && docId) {
     await handleDocChange(docId, cache, options);
-  else if (subject === 'bulk' && action === 'completed' && deleted.length)
+  } else if (subject === 'bulk' && action === 'completed' && deleted.length) {
     await handleBulkDeletion(deleted, cache, options);
+  }
 
   return Response.json({ received: true });
 }

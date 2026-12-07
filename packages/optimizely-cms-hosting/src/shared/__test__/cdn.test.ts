@@ -3,19 +3,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const getToken = vi.hoisted(() => vi.fn());
 
 vi.mock('@azure/identity', () => ({
-  ManagedIdentityCredential: vi.fn(function () {
-    return { getToken };
-  }),
+  // A class, since cdn.ts calls it with `new`
+  ManagedIdentityCredential: vi.fn(
+    class {
+      getToken = getToken;
+    },
+  ),
 }));
 
 const API_URL = 'https://platform.test';
 const HOUR_MS = 60 * 60 * 1000;
 
-const loadCdn = async () => {
-  const cdn = await import('./cdn.js');
+async function loadCdn() {
+  const cdn = await import('../cdn.js');
   const { ManagedIdentityCredential } = await import('@azure/identity');
   return { ...cdn, ManagedIdentityCredential };
-};
+}
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -23,7 +26,7 @@ const json = (body: unknown, status = 200) =>
     headers: { 'content-type': 'application/json' },
   });
 
-const hostnames = (...names: [string, boolean?][]) =>
+const hostnames = (...names: Array<[string, boolean?]>) =>
   json({
     items: names.map(([hostname, isCustomHostname]) => ({ hostname, isCustomHostname })),
   });

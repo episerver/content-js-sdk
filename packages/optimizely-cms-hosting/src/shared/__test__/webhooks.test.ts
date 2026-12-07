@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { registerWebhook } from './webhooks.js';
+import { registerWebhook } from '../webhooks.js';
 
 const ENDPOINT = 'https://cg.optimizely.com/api/webhooks';
 const CALLBACK_URL = 'https://mysite.dxcloud.test/hooks/graph';

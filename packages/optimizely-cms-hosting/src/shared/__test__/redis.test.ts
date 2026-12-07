@@ -22,7 +22,7 @@ vi.mock('@redis/entraid', () => ({
 const STORE_STATE = Symbol.for('@optimizely/cms-hosting/redis');
 
 const loadStore = async () => {
-  const { createCacheStore } = await import('./redis.js');
+  const { createCacheStore } = await import('../redis.js');
   const { createCluster } = await import('redis');
   const { ManagedIdentityCredential } = await import('@azure/identity');
   return {

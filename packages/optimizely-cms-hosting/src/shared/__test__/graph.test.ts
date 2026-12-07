@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { parseDocId, resolveDocPaths } from './graph.js';
+import { parseDocId, resolveDocPaths } from '../graph.js';
 
 const graph = vi.hoisted(() => ({ constructor: vi.fn(), request: vi.fn() }));
 

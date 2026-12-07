@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const STORE_STATE = Symbol.for('@optimizely/cms-hosting/redis');
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const loadDocPaths = () => import('./docPaths.js');
+const loadDocPaths = () => import('../docPaths.js');
 
 beforeEach(() => {
   vi.resetModules();
