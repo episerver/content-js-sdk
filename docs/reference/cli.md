@@ -15,6 +15,7 @@ optimizely-cms-cli <command> [arguments] [flags]
 | [`config pull`](#config-pull)                                         | Generates TypeScript files, or JSON, from the CMS        |
 | [`config delete`](#config-delete)                                     | Deletes the content types defined in your config file    |
 | [`content delete`](#content-delete)                                   | Deletes one content type                                 |
+| [`generate client`](#generate-client)                                 | Generates a typed GraphQL client from your content types |
 | [`danger delete-all-content-types`](#danger-delete-all-content-types) | Deletes every user-defined content type in the CMS       |
 | [`deploy`](#deploy)                                                   | Packages the project and deploys it to front-end hosting |
 
@@ -66,11 +67,12 @@ instance and calls `<url>/_cms/v1`.
 `deploy` uses its own credentials instead, created in the **API** tab of the DXP
 management portal:
 
-| Variable                       | Required     | Description                            |
-| ------------------------------ | ------------ | -------------------------------------- |
-| `OPTIMIZELY_DXP_PROJECT_ID`    | For `deploy` | The front-end hosting project ID       |
-| `OPTIMIZELY_DXP_CLIENT_KEY`    | For `deploy` | The client key of a Deployment API key |
-| `OPTIMIZELY_DXP_CLIENT_SECRET` | For `deploy` | The client secret of the same key      |
+| Variable                       | Required     | Description                                                                                                                         |
+| ------------------------------ | ------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `OPTIMIZELY_DXP_PROJECT_ID`    | For `deploy` | The front-end hosting project ID                                                                                                    |
+| `OPTIMIZELY_DXP_CLIENT_KEY`    | For `deploy` | The client key of a Deployment API key                                                                                              |
+| `OPTIMIZELY_DXP_CLIENT_SECRET` | For `deploy` | The client secret of the same key                                                                                                   |
+| `OPTIMIZELY_DXP_API_URL`       | No           | The Deployment API URL. Defaults to `https://paasportal.episerver.net/api/v1.0`. Set it when your project is on another portal host |
 
 > [!NOTE]
 >
@@ -282,14 +284,17 @@ be combined with `--output`.
 
 #### Interactive and non-interactive mode
 
-What `config pull` does depends on whether stdout is a terminal:
+What `config pull` does depends on whether stdin and stdout are both a terminal:
 
 - **In a terminal**, it asks for anything the flags leave open: the output directory, how
   to organise the files, and whether to generate a `registry.ts` file (optionally with a
   `config()` call).
-- **When stdout is not a terminal**, such as in CI or when you pipe or redirect the
-  output, it always prints JSON to stdout, as if you passed `--json`. Progress messages go
-  to stderr.
+- **When either is not a terminal**, such as in CI or when you pipe or redirect input or
+  output, it never prompts:
+  - With none of `--output`, `--group`, `--individual` or `--single-file`, it prints JSON
+    to stdout, as if you passed `--json`. Progress messages go to stderr.
+  - With any of them, it writes the files. The output directory defaults to
+    `./src/content-types` and the layout to `--group`.
 
 #### Output layout
 
@@ -431,6 +436,98 @@ optimizely-cms-cli content delete <key> [--host <url>]
 optimizely-cms-cli content delete Article
 ```
 
+## `generate client`
+
+Scans the content types declared through your config file and generates a typed GraphQL
+client. Each content type becomes a namespace with methods whose return types and `orderBy`
+fields are inferred from the content type definition.
+
+```sh
+optimizely-cms-cli generate client [config] [--output <path>] [--filter <baseType>]
+```
+
+### Reference
+
+#### Arguments
+
+- `config` (optional) — the path to the config file. Defaults to `./optimizely.config.mjs`.
+
+#### Flags
+
+| Flag              | Short | Default                     | Description                                                  |
+| ----------------- | ----- | --------------------------- | ------------------------------------------------------------ |
+| `--output <path>` | `-o`  | `./src/client.generated.ts` | The output file path for the generated client                |
+| `--filter <type>` | `-f`  |                             | Only include content types with this baseType (e.g. `_page`) |
+
+#### What gets generated
+
+The generated file exports a `getTypedClient()` function that wraps `getClient()` with
+typed namespaces. Each namespace has `getByPath`, `get`, `getItems` and
+`getPath` methods with strongly-typed return values. The `orderBy` option in `getItems`
+matches Graph's format: metadata fields under `_metadata`, orderable
+content-type properties (e.g. rich text) at the top level, with autocomplete for both.
+
+```ts
+// Generated file (src/client.generated.ts)
+import { getClient, createTypedClient, BlankExperienceContentType, BlankSectionContentType } from '@optimizely/cms-sdk';
+import { NewsPage } from './components/pages/News';
+import { StandardPage } from './components/pages/Standard';
+
+export function getTypedClient() {
+  return createTypedClient(getClient(), {
+    blank_experience: BlankExperienceContentType,
+    blank_section: BlankSectionContentType,
+    news_page: NewsPage,
+    standard_page: StandardPage,
+  });
+}
+```
+
+For untyped operations (such as `getPreviewContent()`), use `getClient()` directly.
+See [Typed client](./graph-client.md#typed-client) for the full API.
+
+### Usage
+
+#### Generating the typed client
+
+```sh
+optimizely-cms-cli generate client
+```
+
+```text
+✔ Found 19 content types
+✔ Generated typed client at ./src/client.generated.ts
+  blank_experience → BlankExperience (built-in)
+  blank_section → BlankSection (built-in)
+  news_page → NewsPage (./src/components/pages/News.tsx)
+  standard_page → StandardPage (./src/components/pages/Standard.tsx)
+  ...
+```
+
+#### Generating only page types
+
+```sh
+optimizely-cms-cli generate client --filter _page
+```
+
+#### Using a custom output path
+
+```sh
+optimizely-cms-cli generate client --output ./app/client.generated.ts
+```
+
+#### Adding a script to package.json
+
+```json
+{
+  "scripts": {
+    "generate:client": "optimizely-cms-cli generate client"
+  }
+}
+```
+
+Then run `npm run generate:client` after adding or changing content types.
+
 ## `danger delete-all-content-types`
 
 Deletes every user-defined content type in the CMS, including types that are not in your
@@ -488,6 +585,7 @@ optimizely-cms-cli deploy --env <name> [flags]
 | `--output <path>`     | `-o`  |                                                | Write the package to this directory instead of deploying it                                                                |
 | `--name <name>`       |       | The `package.json` name                        | The package name                                                                                                           |
 | `--version <version>` |       | The `package.json` version and a UTC timestamp | The exact package version                                                                                                  |
+| `--no-build`          |       |                                                | Skip the local `build` script run before packaging                                                                         |
 | `--no-complete`       |       |                                                | Stop when the deployment awaits verification                                                                               |
 | `--yes`               | `-y`  |                                                | Skip the confirmation prompt for Production environments                                                                   |
 | `--timeout <minutes>` |       | `30`                                           | How long to wait for each deployment stage                                                                                 |
@@ -498,6 +596,9 @@ optimizely-cms-cli deploy --env <name> [flags]
   variables, and `--host` doesn't apply.
 - **It checks the project before uploading.** It needs `next` or `astro` as a dependency,
   `build` and `start` scripts, and exactly one `package-lock.json` or `yarn.lock`.
+- **It builds the project locally before uploading.** It runs the `build` script, so the
+  dependencies must be installed. A failing build stops the command before the upload.
+  `--no-build` skips it.
 
 ### Usage
 

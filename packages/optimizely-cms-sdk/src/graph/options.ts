@@ -1,4 +1,5 @@
 import { GraphVariationInput } from './filters.js';
+import type { InferredContentMetadata } from '../infer.js';
 import {
   DEFAULT_MAX_FRAGMENT_THRESHOLD,
   DEFAULT_EXPAND_CONTRACTS,
@@ -7,11 +8,15 @@ import {
   GRAPH_PATH,
 } from './constants.js';
 import { RichTextFormat } from '../util/queryUtils.js';
+import type { PlatformAdapter } from './platform.js';
 
 // PUBLIC TYPES
 
 /** Slot values for selecting the Graph engine version */
 export type GraphSlot = 'Current' | 'New';
+
+/** The CMS product behind a Graph endpoint: CMS SaaS, or CMS 13 PaaS. */
+export type GraphPlatform = 'saas' | 'paas';
 
 /**
  * Controls whether DAM (Digital Asset Management) asset fragments are included
@@ -82,8 +87,15 @@ export type GraphQueryOptions = {
   /**
    * Application host to filter paths by, for a CMS instance serving several
    * sites. Only applies to lookups by path; ignored when content is addressed
-   * by key.
-   * Overrides the global `host` setting in `GraphOptions`.
+   * by key. Overrides the global `host` setting in `GraphOptions`.
+   *
+   * Use the application URL set in the CMS, e.g. `'https://www.example.com'`,
+   * or `getHost()` to derive it from the incoming request.
+   * The SDK lowercases it and drops any path or trailing slash. A bare host
+   * gets `https://`. Don't use the platform hostname (`app-xxxxx.cms.optimizely.com`
+   * or `OPTIMIZELY_SITE_HOSTNAME`); that is the webhook address, not your site.
+   * If the host matches no application, every path lookup comes back empty and
+   * the SDK logs one warning for that host.
    */
   host?: string;
   /**
@@ -305,25 +317,85 @@ export type GraphOptions = {
    * @default 'OptimizelySDK/{version} (JS)'
    */
   userAgent?: string;
+  /**
+   * Milliseconds to wait for a Graph response before the request fails.
+   * @default 30000
+   */
+  requestTimeout?: number;
   /** Settings that shape the generated GraphQL query. */
   fragment?: GraphFragmentOptions;
   /** Defaults for the per-request options, overridable on any single call. */
   query?: GraphQueryOptions;
+  /**
+   * The CMS product behind the Graph endpoint. Set `'paas'` for CMS 13 PaaS.
+   * @default 'saas'
+   */
+  platform?: GraphPlatform;
 };
 
 export type GraphGetContentOptions = GraphQueryOptions & {
   variation?: GraphVariationInput;
 };
 
+export type OrderDirection = 'ASC' | 'DESC';
+
+/** Matches `IContentMetadataOrderByInput` from Graph schema. */
+export type ContentMetadataOrderByInput = {
+  [K in keyof InferredContentMetadata]?: OrderDirection | { [field: string]: OrderDirection };
+};
+
+/** Matches `_MetadataOrderByInput` from Graph schema. Accepts unknown fields for forward compat. */
+export type ItemMetadataOrderByInput = {
+  [K in 'key' | 'displayName' | 'lastModified' | 'type' | 'categories' | (string & {})]?: OrderDirection;
+};
+
+/** Matches `_ChangesetMetadataOrderByInput` from Graph schema. Accepts unknown fields for forward compat. */
+export type ChangesetMetadataOrderByInput = {
+  [K in 'changesetKey' | 'changesetName' | 'status' | 'locale' | (string & {})]?: OrderDirection;
+};
+
+type OrderByValue = OrderDirection | { [nested: string]: OrderByValue } | undefined;
+
+/**
+ * Order-by clause matching Graph's `orderBy` format.
+ *
+ * ```ts
+ * { _metadata: { published: 'DESC', sortOrder: 'ASC' } }
+ * { _modified: 'DESC' }
+ * { body: { html: 'ASC' }, _metadata: { published: 'DESC' } }
+ * ```
+ */
+export type OrderBy = {
+  _metadata?: ContentMetadataOrderByInput;
+  _itemMetadata?: ItemMetadataOrderByInput;
+  _changesetMetadata?: ChangesetMetadataOrderByInput;
+  _modified?: OrderDirection;
+  [field: string]: OrderByValue;
+};
+
 export type GraphGetLinksOptions = GraphQueryOptions & {
   locales?: string[];
+};
+
+export type GraphGetItemsOptions = GraphGetLinksOptions & {
+  orderBy?: OrderBy;
 };
 
 export type GraphGetItemOptions = GraphQueryOptions & {
   previewToken?: string;
 };
 
-export type GraphGetPreviewOptions = GraphQueryOptions;
+export type GraphGetPreviewOptions = GraphQueryOptions & {
+  /**
+   * Forces the preview token into every media URL (`src()`, `getSrcset`, rich-text images).
+   *
+   * Not recommended: the token changes on every save, so every image and video reloads
+   * each time. The SDK's content-saved listener adds the token only to media that fails
+   * to load. Use this only on a preview route that runs no client code.
+   * @default false
+   */
+  forceMediaToken?: boolean;
+};
 
 export type PreviewParams = {
   preview_token: string;
@@ -369,6 +441,7 @@ export interface GraphClientContext {
   readonly userAgent: string;
   readonly fragmentDefaults: ResolvedFragmentOptions;
   readonly queryDefaults: ResolvedQueryOptions;
+  readonly platform: PlatformAdapter;
   request(
     query: string,
     variables: any,

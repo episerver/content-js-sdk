@@ -212,8 +212,21 @@ config({
 });
 ```
 
-You can also pass `host` to a single `getContentByPath()` call. See
-[`config()`](./config.md).
+You can also pass `host` to a single `getContentByPath()` call. To serve several sites
+from one deployment, read it from the request with `getHost()`. See
+[Serve several sites from one CMS](../guides/multi-site.md).
+
+### Every page is empty after setting `host`
+
+**Cause:** `query.host` doesn't match any application URL in the CMS, so every path lookup
+comes back empty. The SDK logs one warning per host:
+`No content found at "<path>" for host "<host>"`. A common mistake is using the platform
+hostname (`app-xxxxx.cms.optimizely.com`) instead of the site's public URL.
+
+**Fix:** Set `host` to the application URL shown in the CMS, e.g.
+`https://www.example.com`. The SDK adds `https://` to a bare host and drops any path or
+trailing slash. If the host comes from `getHost()` behind a proxy, see
+[Trust a proxy's headers](../guides/multi-site.md#trust-a-proxys-headers).
 
 ### `GraphFragmentThresholdError: Fragment generation for "<type>" produced <n> inner fragments`
 
@@ -334,7 +347,8 @@ If you need the HTML string, set `fragment.richTextFormat` to `'html'` or `'both
   listen for those events.
 
 **Fix:** Render both on your preview route. In Next.js, use `<NextPreviewComponent>`,
-which refreshes the Server Components instead of reloading the page. See
+which refreshes the Server Components instead of reloading the page. In Astro, use
+[`<OptimizelyPreview>`](./astro-components.md#optimizelypreview), which covers both. See
 [Live preview](../learn/live-preview.md).
 
 ### `Invalid URL` when the preview route loads
@@ -368,6 +382,18 @@ belongs to another instance.
 
 **Fix:** Enable **Use Preview Tokens** on the application, and check that the app's
 `OPTIMIZELY_GRAPH_SINGLE_KEY` comes from the same CMS.
+
+### Unpublished images or videos don't load in preview
+
+**Cause:** Media URLs are rendered without the preview token, and nothing on the preview
+route loads failed media again with it. Either the route renders no preview component, or
+the component doesn't know the CMS host.
+
+**Fix:** Render `NextPreviewComponent` or `PreviewComponent` on the preview route and pass
+`cmsUrl={process.env.OPTIMIZELY_CMS_URL}`, or load the communication injector script from
+that host. On a route that runs no client code, pass `{ forceMediaToken: true }` to
+`getPreviewContent()` instead. See
+[Images and videos in preview](../learn/live-preview.md#images-and-videos-in-preview).
 
 ### Click-to-edit outlines don't appear
 

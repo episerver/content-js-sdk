@@ -223,8 +223,8 @@ built this way.
 
 ## Live preview
 
-`createContentSavedListener` handles CMS save events: URL normalisation, debouncing,
-duplicate filtering, same-URL detection and the hard-reload fallback.
+`createContentSavedListener` handles CMS save events: pairing the two events each save
+sends, URL normalisation, same-URL detection and the hard-reload fallback.
 
 ```ts
 const listener = createContentSavedListener({
@@ -237,11 +237,77 @@ const stop = listener.start();
 ```
 
 - Nothing subscribes until `start()`, so importing on a server is safe.
-- `refreshTimeout` coalesces the burst of events one save emits into a single navigation;
-  `false` navigates immediately, with a 50 ms duplicate guard.
+- Each save sends an event with the editor's preview token, then one when the change is
+  ready. The listener navigates once, on the ready event, to the first event's URL. If
+  either never arrives, it navigates after 5 seconds anyway.
+- `refreshTimeout` delays that navigation and merges saves that finish within it;
+  `false` navigates immediately.
 - Call `listener.update(options)` on every render instead of recreating the listener,
   which would cancel a pending refresh.
 - Without `onNavigate`, the page hard-reloads.
+- `start()` also starts `startMediaTokenRetry`, which loads media that fails to load
+  again with the preview token. Pass `cmsUrl` (usually `OPTIMIZELY_CMS_URL`) to name the
+  CMS host; without it, the host of the communication injector script is used. Turn it
+  off with `mediaTokenRetry: false`.
+
+Media URLs are rendered without the preview token, so they stay the same between saves.
+`startMediaTokenRetry` is exported on its own too, for a preview route that doesn't use
+the listener:
+
+```ts
+import { startMediaTokenRetry } from '@optimizely/cms-sdk/core';
+
+const stop = startMediaTokenRetry({ cmsUrl: 'https://<your-instance>.cms.optimizely.com' });
+```
+
+- It adds the token only to URLs on the CMS host. Without a known CMS
+  host, nothing is retried.
+- It reads the token when media fails: from `getToken()` when given, otherwise from the
+  page URL's `preview_token`.
+- It replaces a stale token, and never requests media again with the token it already
+  failed with.
+- A preview route that runs no client code can't retry. Pass `{ forceMediaToken: true }`
+  to `getPreviewContent()` to put the token in every media URL instead.
+
+### Refreshing without a client-side router
+
+Without a client-side router, as in Astro or any other server-rendered site, the only
+thing `onNavigate` can do is reload the page. That loses the scroll position and reloads
+every image. `refreshInPlace()` returns an `onNavigate` that fetches the new preview URL
+and patches only what changed.
+
+```ts
+import {
+  createContentSavedListener,
+  refreshInPlace,
+} from '@optimizely/cms-sdk/core/preview';
+
+createContentSavedListener({ onNavigate: refreshInPlace() }).start();
+```
+
+`@optimizely/cms-sdk/core/preview` exports only the listener and `refreshInPlace`, so the
+browser doesn't load the rest of core. Wrap the rendered content in an element marked as
+the preview root:
+
+```html
+<div data-optimizely-preview-root>
+  <!-- rendered content -->
+</div>
+```
+
+- Pass `refreshInPlace({ root: '#content' })` to use another selector.
+- Nodes that didn't change stay in the DOM, so scroll position, images and the editor's
+  overlays survive. Preview image URLs carry a token that changes on every save, so URLs
+  that differ only by that token keep their current value and don't download again.
+- A request still pending when the next save arrives is cancelled.
+- The address bar switches to the new preview URL, so a manual reload shows the latest
+  draft.
+- It falls back to a full reload when either page has no root, the target is another path,
+  or the request fails.
+- `<script>` tags in the fetched content don't run.
+
+In Astro, the [`OptimizelyPreview`](../reference/astro-components.md#optimizelypreview)
+component sets all of this up, including the communication injector script.
 
 ## Forms
 
@@ -351,7 +417,8 @@ on a host serving one request at a time, but not on a server handling concurrent
 
 `getRichTextTree(content)` turns a rich-text field into a tree of `RenderNode`s. A binding
 walks it with three helpers: `getRichTextElement(node)` gives an element node's `tag`,
-`selfClosing`, `attributes` and `style` (with the image preview token applied);
+`selfClosing`, `attributes` and `style` (with the image preview token applied when the
+preview opted in with `forceMediaToken`);
 `getMarkTag(mark)` gives a text mark's tag; and `toStyleString(style)` writes the style
 for frameworks that take a string.
 

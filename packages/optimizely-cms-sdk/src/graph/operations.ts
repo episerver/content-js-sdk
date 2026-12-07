@@ -1,9 +1,9 @@
+import { ItemsResponse } from './createQuery.js';
 import {
-  createSingleContentQuery,
-  ItemsResponse,
-  createMultipleContentQuery,
-} from './createQuery.js';
-import { GraphResponseError, GraphMissingContentTypeError } from './error.js';
+  GraphResponseError,
+  GraphMissingContentTypeError,
+  OptimizelyGraphError,
+} from './error.js';
 import {
   type ScalarFilter,
   type GraphVariationInput,
@@ -12,11 +12,17 @@ import {
   referenceScalarFilter,
   getVariationMode,
   getVariationVariables,
+  toLocaleEnumValues,
 } from './filters.js';
 import { setContext } from '../context/config.js';
-import { getContentType, isContentTypeRegistered } from '../model/contentTypeRegistry.js';
+import {
+  getAllContentTypes,
+  getContentType,
+  isContentTypeRegistered,
+} from '../model/contentTypeRegistry.js';
 import { isFormContentType } from '../model/formContentTypes.js';
 import { contentTypeCanHoldForms } from '../util/queryUtils.js';
+import { stripSourcePrefix } from '../util/baseTypeUtil.js';
 import { SemanticAttributes, logWarning } from '../telemetry/index.js';
 import {
   withGetContentByPathSpan,
@@ -24,15 +30,18 @@ import {
   withGetContentSpan,
 } from '../telemetry/spans.js';
 import {
+  type DamMode,
   type GraphClientContext,
   type GraphGetContentOptions,
   type GraphGetItemOptions,
+  type GraphGetItemsOptions,
   type GraphGetLinksOptions,
   type GraphGetPreviewOptions,
   type GraphQueryOptions,
   type GraphReference,
   type GraphSlot,
   type PreviewParams,
+  type TaxonomyMode,
   type TaxonomyTerm,
   type ResolvedQueryOptions,
   fragmentContext,
@@ -47,11 +56,7 @@ import {
   findUnresolvedForms,
   getItemsQuery,
   getLinksQuery,
-  getMetadataQuery,
   hasOwnSectionTypes,
-  liftSectionNodes,
-  removeTypePrefix,
-  toLocaleEnumValues,
 } from './queries.js';
 
 // SECTION TYPES
@@ -64,6 +69,9 @@ import {
  * than on the client because `getClient()` returns a new client per call, and
  * the in-flight promise is shared so concurrent first requests make one lookup.
  */
+/** How long a content fetch waits for the shared lookup before assuming the default. */
+const SECTION_TYPES_WAIT_MS = 3000;
+
 const sectionTypesByEndpoint = new Map<
   string,
   Promise<ReadonlySet<string> | undefined>
@@ -107,6 +115,19 @@ function getSectionTypes(
 
   sectionTypesByEndpoint.set(endpoint, pending);
   return pending;
+}
+
+/** Like {@linkcode getSectionTypes}, but a slow lookup falls back to `undefined` for this call only. */
+function getSectionTypesBounded(
+  context: GraphClientContext,
+): Promise<ReadonlySet<string> | undefined> {
+  let timer: ReturnType<typeof setTimeout>;
+  const fallback = new Promise<undefined>(resolve => {
+    timer = setTimeout(() => resolve(undefined), SECTION_TYPES_WAIT_MS);
+  });
+  return Promise.race([getSectionTypes(context), fallback]).finally(() =>
+    clearTimeout(timer),
+  );
 }
 
 // FORMS
@@ -165,7 +186,7 @@ async function resolveFormNodes<T>(
 
       // Built here rather than delegating to `getContent`, which would spend a
       // metadata round trip rediscovering a content type we already know.
-      const query = createSingleContentQuery(FORM_CONTAINER_TYPE, {
+      const query = context.platform.contentQuery('single', FORM_CONTAINER_TYPE, {
         ...fragmentContext(context, options.damEnabled, false),
         formsEnabled: true,
         sectionTypes: options.sectionTypes,
@@ -182,7 +203,9 @@ async function resolveFormNodes<T>(
         queryOptions.slot,
       );
 
-      const container = liftSectionNodes(removeTypePrefix(response?._Content?.item));
+      const container = dropUnsetProperties(
+        context.platform.normalize(response?._Content?.item),
+      );
       const nodes = container?.nodes ?? [];
       forms.forEach(form => {
         form.nodes = nodes;
@@ -246,6 +269,119 @@ function hoistCategories(item: any): any {
     }
   });
   return item;
+}
+
+/** The property types Graph answers with a hollow object rather than with null. */
+const HOLLOW_PROPERTY_TYPES = ['contentReference', 'url', 'link'];
+
+/** Whether a value holds nothing at all. `__typename` does not count as a value. */
+function isUnset(value: any): boolean {
+  if (value === null || value === undefined) return true;
+  if (typeof value !== 'object' || Array.isArray(value)) return false;
+
+  return Object.entries(value).every(
+    ([key, entry]) => key === '__typename' || isUnset(entry),
+  );
+}
+
+/**
+ * The content type a response node belongs to.
+ *
+ * A registry key may be namespaced (`graph:Teaser`) while Graph answers with
+ * the bare type name, the same mismatch `stripSourcePrefix` handles when
+ * queries are generated. Two namespaced keys can share a bare name, and
+ * guessing between them would be worse than leaving the node alone.
+ */
+function resolveContentType(name?: string) {
+  // A Graph base type is never registered, and scanning for one costs more
+  // than the lookup it would save.
+  if (!name || name.startsWith('_')) return undefined;
+
+  const exact = getContentType(name);
+  if (exact) return exact;
+
+  const namespaced = getAllContentTypes().filter(
+    entry => stripSourcePrefix(entry.key) === name,
+  );
+  return namespaced.length === 1 ? namespaced[0] : undefined;
+}
+
+/**
+ * The properties declared for a response node.
+ *
+ * `_metadata.types` is read alongside `__typename` because a content area may
+ * select a contract whose concrete implementations are never registered: Graph
+ * answers with the concrete type name, and only the contract knows what its
+ * properties are. `removeTypePrefix` un-aliases those fields from the same
+ * list. The concrete type wins where both declare a name.
+ */
+function declaredProperties(node: any, typeKey?: string): Record<string, any> {
+  const names: string[] =
+    typeKey ? [typeKey] : [node.__typename, ...(node._metadata?.types ?? [])];
+
+  const declared: Record<string, any> = {};
+  for (const name of names) {
+    const contentType = resolveContentType(name);
+    if (!contentType || !('properties' in contentType)) continue;
+
+    for (const [property, definition] of Object.entries(contentType.properties ?? {})) {
+      declared[property] ??= definition;
+    }
+  }
+  return declared;
+}
+
+/**
+ * Replaces a reference, `url` or `link` property with `null` when nothing was
+ * filled in. Graph answers those with the full shape and every field null,
+ * which is truthy, so a `content.image &&` guard would pass.
+ *
+ * Which properties those are comes from the content type, not from the shape of
+ * the response: an authored `json` payload may look like anything, and the
+ * `url` nested inside a reference that does point somewhere must survive.
+ *
+ * @param typeKey - The content type describing this value. Only an embedded
+ *   component needs it; its fragment carries no `__typename` to look it up by.
+ */
+function dropUnsetProperties(value: any, typeKey?: string): any {
+  if (Array.isArray(value)) {
+    value.forEach(entry => dropUnsetProperties(entry, typeKey));
+    return value;
+  }
+  if (!value || typeof value !== 'object') return value;
+
+  const properties = declaredProperties(value, typeKey);
+
+  for (const [name, nested] of Object.entries(value)) {
+    const property = properties[name];
+    // An array of references is declared once, on its items.
+    const declared = property?.type === 'array' ? property.items : property;
+
+    if (declared?.type === 'json') {
+      // Whatever the editor put there. Not ours to rewrite.
+      continue;
+    }
+
+    if (declared && HOLLOW_PROPERTY_TYPES.includes(declared.type)) {
+      // An empty slot in an array is dropped rather than nulled: the inferred
+      // element type is not nullable, and a hole is nothing anyone can render.
+      value[name] =
+        Array.isArray(nested) ? nested.filter(entry => !isUnset(entry))
+        : isUnset(nested) ? null
+        : nested;
+    }
+
+    // Keep walking: a composition, a content area or a reference's `item` all
+    // hold content of their own. Only a component is described by the declared
+    // type — a reference's `{ key, url, item }` wrapper is not, and reading the
+    // target's schema onto it would null the wrapper's own `url`.
+    dropUnsetProperties(
+      value[name],
+      declared?.type === 'component' ? declared.contentType?.key : undefined,
+    );
+  }
+
+  return value;
 }
 
 // TAXONOMY HIERARCHY RESOLUTION
@@ -547,6 +683,12 @@ async function applyTaxonomy(
 
 // METADATA
 
+/** Applies a `dam` or `taxonomy` setting to what the schema probe detected. */
+const resolveMode = (mode: DamMode | TaxonomyMode, detected: boolean): boolean =>
+  mode === 'on' ? true
+  : mode === 'off' ? false
+  : detected;
+
 /**
  * Fetches the content type metadata for a given content input.
  *
@@ -570,7 +712,7 @@ async function getContentMetaData(
   // Skip if forms aren't registered; local lookup, no round trip.
   const mayRenderForms = isContentTypeRegistered(FORM_CONTAINER_TYPE);
 
-  const query = getMetadataQuery(
+  const query = context.platform.metadataQuery(
     filter.filterShape,
     getVariationMode(variation),
     mayRenderForms,
@@ -591,31 +733,20 @@ async function getContentMetaData(
       queryOptions.slot,
       queryOptions.stored,
     ),
-    getSectionTypes(context),
+    getSectionTypesBounded(context),
   ]);
 
-  const contentTypeName = data._Content?.item?._metadata?.types?.[0];
-
-  // Determine if DAM is enabled based on the presence of cmp_Asset type
-  // The metadata query always probes for cmp_Asset; forced modes just ignore it.
+  const { contentTypeName, damDetected, taxonomyDetected, formsOnPage } =
+    context.platform.readMetadata(data);
   const { dam, taxonomy } = context.fragmentDefaults;
-  const damEnabled =
-    dam === 'on' ? true
-    : dam === 'off' ? false
-    : data.damAssetType !== null;
-
-  const hasCategoriesField = Array.isArray(data.taxonomyType?.fields)
-    && data.taxonomyType.fields.some((f: { name: string }) => f.name === 'categories');
-  const taxonomyEnabled =
-    taxonomy === 'on' ? true
-    : taxonomy === 'off' ? false
-    : hasCategoriesField;
+  const damEnabled = resolveMode(dam, damDetected);
+  const taxonomyEnabled = resolveMode(taxonomy, taxonomyDetected);
 
   // The probe covers a form in a composition. Content type checks cover
   // the form container itself and forms in content areas.
   const needsForms =
     mayRenderForms &&
-    ((data.formsOnPage?.total ?? 0) > 0 ||
+    (formsOnPage ||
       (typeof contentTypeName === 'string' &&
         (isFormContentType(contentTypeName) ||
           contentTypeCanHoldForms(contentTypeName))));
@@ -647,6 +778,13 @@ async function getContentMetaData(
 
 // CONTENT FETCHING
 
+/**
+ * Hosts that have matched content, or have already been warned about. A wrong
+ * host empties every page, so one warning per host is enough; a host that has
+ * matched once is known good and never warns.
+ */
+const checkedHosts = new Set<string>();
+
 /** Every item published at a URL path. See `GraphClient.getContentByPath`. */
 export async function getContentByPath<T = any>(
   context: GraphClientContext,
@@ -670,15 +808,31 @@ export async function getContentByPath<T = any>(
         options?.variation,
       );
 
+    const host = filter.variables.host as string | undefined;
+
     if (!contentTypeName) {
       span.setAttribute(SemanticAttributes.OPTI_CONTENT_FOUND, false);
+      if (host && !checkedHosts.has(host)) {
+        checkedHosts.add(host);
+        logWarning(
+          `No content found at "${path}" for host "${host}". If every page is empty, check that host ` +
+            'matches an application URL in the CMS, including the scheme (e.g. "https://www.example.com"). ' +
+            'Shown once per host.',
+          {
+            [SemanticAttributes.OPTI_HOST]: host,
+            [SemanticAttributes.OPTI_CONTENT_PATH]: path,
+          },
+        );
+      }
       return [];
     }
+
+    if (host) checkedHosts.add(host);
 
     span.setAttribute(SemanticAttributes.OPTI_CONTENT_TYPE, contentTypeName);
 
     try {
-      const query = createMultipleContentQuery(contentTypeName, {
+      const query = context.platform.contentQuery('multiple', contentTypeName, {
         ...fragmentContext(context, damEnabled, taxonomyEnabled),
         formsEnabled,
         sectionTypes,
@@ -698,7 +852,10 @@ export async function getContentByPath<T = any>(
 
       const items = await Promise.all(
         response?._Content?.items.map((item: unknown) =>
-          resolveFormNodes(context, hoistCategories(liftSectionNodes(removeTypePrefix(item))), {
+          resolveFormNodes(
+            context,
+            dropUnsetProperties(hoistCategories(context.platform.normalize(item))),
+            {
             damEnabled,
             taxonomyEnabled,
             sectionTypes,
@@ -749,7 +906,7 @@ export async function getPreviewContent(
         {
           request: {
             variables: filter.variables,
-            query: getMetadataQuery(filter.filterShape, 'all'),
+            query: context.platform.metadataQuery(filter.filterShape, 'all'),
           },
         },
       );
@@ -757,8 +914,11 @@ export async function getPreviewContent(
 
     span.setAttribute(SemanticAttributes.OPTI_CONTENT_TYPE, contentTypeName);
 
+    const mediaToken = options?.forceMediaToken ? params.preview_token : undefined;
+
     setContext({
       previewToken: params.preview_token,
+      mediaToken,
       version: params.ver,
       locale: params.loc,
       type: contentTypeName,
@@ -766,7 +926,7 @@ export async function getPreviewContent(
       mode: params.ctx,
     });
 
-    const query = createSingleContentQuery(contentTypeName, {
+    const query = context.platform.contentQuery('single', contentTypeName, {
       ...fragmentContext(context, damEnabled, taxonomyEnabled),
       formsEnabled,
       sectionTypes,
@@ -786,7 +946,9 @@ export async function getPreviewContent(
 
     const result = await resolveFormNodes(
       context,
-      hoistCategories(liftSectionNodes(removeTypePrefix(response?._Content?.item))),
+      dropUnsetProperties(
+        hoistCategories(context.platform.normalize(response?._Content?.item)),
+      ),
       {
         damEnabled,
         taxonomyEnabled,
@@ -803,7 +965,11 @@ export async function getPreviewContent(
       locale: params.loc,
     });
 
-    return decorateWithContext(result, params);
+    return decorateWithContext(result, {
+      edit: params.ctx === 'edit',
+      preview_token: params.preview_token,
+      ...(mediaToken && { media_token: mediaToken }),
+    });
   });
 }
 
@@ -847,7 +1013,7 @@ export async function getContent(
     span.setAttribute(SemanticAttributes.OPTI_CONTENT_TYPE, contentTypeName);
 
     try {
-      const query = createSingleContentQuery(contentTypeName, {
+      const query = context.platform.contentQuery('single', contentTypeName, {
         ...fragmentContext(context, damEnabled, taxonomyEnabled),
         formsEnabled,
         sectionTypes,
@@ -866,7 +1032,9 @@ export async function getContent(
 
       const result = await resolveFormNodes(
         context,
-        hoistCategories(liftSectionNodes(removeTypePrefix(response?._Content?.item))),
+        dropUnsetProperties(
+          hoistCategories(context.platform.normalize(response?._Content?.item)),
+        ),
         {
           damEnabled,
           taxonomyEnabled,
@@ -966,18 +1134,45 @@ export async function getPath(
   return sortedKeys.map(key => linkMap.get(key)).filter(item => item !== undefined);
 }
 
+const ORDER_DIRECTIONS = new Set(['ASC', 'DESC']);
+const GRAPHQL_NAME = /^[_A-Za-z][_0-9A-Za-z]*$/;
+
+// Inlined into the query text, so every key and value must be checked to prevent injection.
+function serializeOrderByEntry([key, value]: [string, unknown]): string {
+  if (!GRAPHQL_NAME.test(key))
+    throw new OptimizelyGraphError(`Invalid orderBy field "${key}"`);
+  if (typeof value === 'object') return `${key}: ${serializeOrderBy(value as object)}`;
+  if (typeof value !== 'string' || !ORDER_DIRECTIONS.has(value))
+    throw new OptimizelyGraphError(
+      `Invalid orderBy direction for "${key}": expected 'ASC' or 'DESC'`,
+    );
+
+  return `${key}: ${value}`;
+}
+
+function serializeOrderBy(orderBy: object): string {
+  const parts = Object.entries(orderBy)
+    .filter(([, value]) => value != null)
+    .map(serializeOrderByEntry);
+
+  return `{ ${parts.join(', ')} }`;
+}
+
 /** The children of a page. See `GraphClient.getItems`. */
 export async function getItems(
   context: GraphClientContext,
   reference: string | GraphReference,
-  options?: GraphGetLinksOptions,
+  options?: GraphGetItemsOptions,
 ) {
+  const orderBy = options?.orderBy;
+
   const queryOptions = resolveQueryOptions(context, options);
   const { filter, locales } = linksFilter(reference, queryOptions.host, options);
 
   const variables = { ...filter.variables, locale: toLocaleEnumValues(locales) };
   const publishedOnly = queryOptions.publishedOnly && !filter.variables.version;
-  const query = getItemsQuery('GetItems', filter.filterShape, publishedOnly);
+  const orderByClause = orderBy && serializeOrderBy(orderBy);
+  const query = getItemsQuery('GetItems', filter.filterShape, publishedOnly, orderByClause);
 
   const data = (await context.request(
     query,
@@ -992,5 +1187,13 @@ export async function getItems(
     return null;
   }
 
-  return data?._Content?.item._link._Page.items;
+  const items = data?._Content?.item._link._Page.items;
+  // Only `_metadata` is selected on each item, so only its fields can be checked for nulls.
+  const sortField = Object.keys(orderBy?._metadata ?? {})[0];
+  if (!items || !sortField) return items;
+
+  const hasValue = (item: (typeof items)[number]) =>
+    (item._metadata as Record<string, unknown> | undefined)?.[sortField] != null;
+
+  return [...items.filter(hasValue), ...items.filter(it => !hasValue(it))];
 }

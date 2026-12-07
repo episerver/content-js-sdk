@@ -7,8 +7,8 @@ import { useTransition, type ReactNode } from 'react';
 
 export interface NextPreviewComponentProps {
   /**
-   * Delay in ms before triggering navigation. False to disable.
-   * Coalesces the burst of events the CMS emits for a single save.
+   * Delay in ms between the CMS reporting a save as ready and navigating. False to
+   * disable. Merges back-to-back saves into one refresh.
    * @default 50
    */
   refreshTimeout?: number | false;
@@ -17,6 +17,9 @@ export interface NextPreviewComponentProps {
    * Optional loading indicator shown during refresh delay.
    */
   children?: ReactNode;
+
+  /** The CMS URL for retrying media with the preview token. See `PreviewComponentProps.cmsUrl`. */
+  cmsUrl?: string;
 }
 
 /**
@@ -35,6 +38,7 @@ export interface NextPreviewComponentProps {
 export function NextPreviewComponent({
   refreshTimeout = 50,
   children,
+  cmsUrl,
 }: NextPreviewComponentProps = {}) {
   const router = useRouter();
 
@@ -47,6 +51,7 @@ export function NextPreviewComponent({
     <PreviewComponent
       refreshTimeout={refreshTimeout}
       busy={isPending}
+      cmsUrl={cmsUrl}
       onNavigate={(url: string, isSameUrl: boolean) => {
         startTransition(() => {
           if (isSameUrl) {

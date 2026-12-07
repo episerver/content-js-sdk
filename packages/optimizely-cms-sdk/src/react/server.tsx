@@ -24,6 +24,7 @@ import {
   ExperienceComponentNode,
   DisplaySettingsType,
 } from '../infer.js';
+import { isBaseType } from '../util/baseTypeUtil.js';
 import { isDev } from '../util/environment.js';
 import { OptimizelyReactError } from './error.js';
 import { withComponentRenderSpan } from '../telemetry/spans.js';
@@ -107,6 +108,50 @@ export function initReactComponentRegistry(options: InitOptions) {
   initComponentRegistry(options);
 }
 
+/**
+ * Puts the editor's preview attributes on a component's root element, so no extra
+ * wrapper `div` is added in edit mode. `OptimizelyComponent` does this for every plain
+ * function component already; use this only to apply it explicitly.
+ *
+ * A root that is not a single DOM element, or that already has a different value
+ * for one of the attributes, still gets the wrapper `div`.
+ */
+export function withEditableRoot<P extends object>(
+  Component: (props: P) => ReactNode | Promise<ReactNode>,
+) {
+  function WithEditableRoot({
+    previewAttrs,
+    ...props
+  }: P & { previewAttrs?: Record<string, unknown> }) {
+    const apply = (out: ReactNode) => {
+      if (!previewAttrs) return out;
+      const root =
+        React.isValidElement<Record<string, unknown>>(out) && typeof out.type === 'string' ?
+          out
+        : null;
+      const conflicts =
+        root && Object.entries(previewAttrs).some(([k, v]) => k in root.props && root.props[k] !== v);
+      return root && !conflicts ?
+          React.cloneElement(root, previewAttrs)
+        : <div {...previewAttrs}>{out}</div>;
+    };
+
+    const out = Component(props as unknown as P);
+    return out instanceof Promise ? out.then(apply) : apply(out);
+  }
+  WithEditableRoot.hasEditableRoot = true;
+  // Keeps React devtools and stack traces readable: `withEditableRoot(BlankSection)`.
+  WithEditableRoot.displayName = `withEditableRoot(${(Component as { displayName?: string }).displayName ?? Component.name ?? 'Component'})`;
+  return WithEditableRoot;
+}
+
+// One wrapped component per original, so React sees a stable type between renders.
+const editableRoots = new WeakMap<object, unknown>();
+function editableRoot(Component: any) {
+  if (!editableRoots.has(Component)) editableRoots.set(Component, withEditableRoot(Component));
+  return editableRoots.get(Component) as (props: any) => ReactNode;
+}
+
 /** Props for the {@linkcode OptimizelyComponent} component */
 type OptimizelyComponentProps = {
   /** Data read from the CMS */
@@ -149,26 +194,48 @@ export async function OptimizelyComponent({
 
       if (!Component) {
         span.setAttribute(SemanticAttributes.OPTI_COMPONENT_FOUND, false);
-        return (
-          <FallbackComponent>
-            No component found for content type <b>{typename}</b>
-          </FallbackComponent>
-        );
+
+        // Graph answers with a base type (`_Content`, `_Component`, …) when the item's
+        // own type is missing from its schema. Naming the base type helps nobody, so
+        // say nothing — an application wanting to render something can register a
+        // component for it, which is resolved above like any other.
+        const fallback =
+          isBaseType(typename ?? '') ? null : (
+            <FallbackComponent>
+              No component found for content type <b>{typename}</b>
+            </FallbackComponent>
+          );
+
+        // Keep the editor marker so the node can still be selected.
+        return resolved.previewAttrs ? <div {...resolved.previewAttrs}>{fallback}</div> : fallback;
       }
 
       span.setAttribute(SemanticAttributes.OPTI_COMPONENT_FOUND, true);
 
-      const element = (
-        <Component
-          content={contentProps}
-          displaySettings={displaySettings}
-          {...componentProps}
-        />
-      );
+      const props = { content: contentProps, displaySettings, ...componentProps };
+      const { previewAttrs } = resolved;
 
-      return resolved.previewAttrs ?
-          <div {...resolved.previewAttrs}>{element}</div>
-        : element;
+      if (previewAttrs) {
+        // Client references are proxies that throw on unknown property reads, so check them first.
+        const isPlainFn =
+          typeof Component === 'function' &&
+          !(Component as any).$$typeof &&
+          !(Component as any).prototype?.isReactComponent;
+
+        if (isPlainFn) {
+          const Editable = (Component as any).hasEditableRoot ? Component : editableRoot(Component);
+          return <Editable {...props} previewAttrs={previewAttrs} />;
+        }
+
+        // Client and class components can't be called directly: keep the wrapper div.
+        return (
+          <div {...previewAttrs}>
+            <Component {...props} />
+          </div>
+        );
+      }
+
+      return <Component {...props} />;
     },
   );
 }
@@ -188,8 +255,8 @@ export type StructureContainer = (props: StructureContainerProps) => JSX.Element
 export type ComponentContainer = (props: ComponentContainerProps) => JSX.Element;
 
 /**
- * Default wrapper for components when in preview mode.
- * Adds necessary preview attributes to the wrapper div.
+ * Default wrapper for components: the full-width block, plus the preview attributes
+ * handed to `OptimizelyComponent`, which puts them on the component's root element.
  * */
 function DefaultComponentWrapper({
   children,
@@ -198,17 +265,12 @@ function DefaultComponentWrapper({
 }: ComponentContainerProps) {
   const { pa } = getPreviewUtils(node);
 
-  // Clone children and inject displaySettings if it's a valid React element
-  const childrenWithProps =
-    React.isValidElement(children) && displaySettings ?
-      React.cloneElement(children, { displaySettings } as any)
+  const child =
+    React.isValidElement(children) ?
+      React.cloneElement(children, { ...pa(node), displaySettings } as any)
     : children;
 
-  return (
-    <div {...pa(node)} style={{ width: '100%', display: 'block' }}>
-      {childrenWithProps}
-    </div>
-  );
+  return <div style={{ width: '100%', display: 'block' }}>{child}</div>;
 }
 
 export function OptimizelyComposition({

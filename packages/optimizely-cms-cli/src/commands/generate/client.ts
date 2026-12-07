@@ -1,0 +1,318 @@
+import { Args, Flags } from '@oclif/core';
+import * as path from 'node:path';
+import { writeFile, access, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { pathToFileURL } from 'node:url';
+import chalk from 'chalk';
+import ora from 'ora';
+import { BaseCommand } from '../../baseCommand.js';
+import { compileAndImport, findComponentFiles, readFromPath } from '../../service/utils.js';
+import { pluralize } from '../../utils/general.js';
+import {
+  BlankExperienceContentType,
+  BlankSectionContentType,
+  isContentType,
+} from '@optimizely/cms-sdk';
+import type { ContentTypes } from '@optimizely/cms-sdk';
+
+type AnyContentType = ContentTypes.AnyContentType;
+
+type ContentTypeSource = {
+  file: string;
+  exportName: string;
+  contentType: AnyContentType;
+};
+
+type ImportedSource = ContentTypeSource & { localName: string };
+
+type ClientEntry = { clientKey: string; localName: string; label: string };
+
+// CONTENT TYPE DISCOVERY
+
+const toSources = (file: string, loaded: Record<string, unknown>): ContentTypeSource[] =>
+  Object.entries(loaded).flatMap(([exportName, value]) =>
+    isContentType(value) ? [{ file, exportName, contentType: value }] : [],
+  );
+
+async function scanContentTypes(
+  componentPaths: string[],
+  cwdUrl: string,
+): Promise<ContentTypeSource[]> {
+  const files = await findComponentFiles(componentPaths, cwdUrl);
+  const tmpDir = await mkdtemp(path.join(tmpdir(), 'optimizely-cli-'));
+
+  try {
+    // Files that fail to build or import are left out of the client.
+    const loaded = await Promise.all(
+      files.map(file => compileAndImport(file, cwdUrl, tmpDir).catch(() => ({}))),
+    );
+
+    return files.flatMap((file, index) => toSources(file, loaded[index]));
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+}
+
+// CODE GENERATION
+
+function toClientKey(key: string): string {
+  return key
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/[^a-zA-Z0-9]+/g, '_')
+    .replace(/(^_|_$)/g, '')
+    .toLowerCase();
+}
+
+// Barrel files re-export the same definition, so the first file in `components` order wins (as in push).
+function uniqueByKey(sources: ContentTypeSource[]): ContentTypeSource[] {
+  return sources.filter(
+    (source, index) =>
+      sources.findIndex(it => it.contentType.key === source.contentType.key) === index,
+  );
+}
+
+function toLocalName(source: ContentTypeSource): string {
+  if (source.exportName !== 'default') return source.exportName;
+
+  return `${source.contentType.key.replace(/[^A-Za-z0-9_$]/g, '_')}ContentType`;
+}
+
+const describeSource = (source: ContentTypeSource) =>
+  `${source.contentType.key} (${source.file})`;
+
+function findDuplicates<T>(
+  items: T[],
+  keyOf: (item: T) => string,
+  describe: (item: T) => string,
+): string[] {
+  return [...new Set(items.map(keyOf))]
+    .map(key => items.filter(it => keyOf(it) === key))
+    .filter(group => group.length > 1)
+    .map(group => `"${keyOf(group[0])}" is used by ${group.map(describe).join(' and ')}`);
+}
+
+function assertNoConflicts(conflicts: string[], subject: string, fix: string): void {
+  if (conflicts.length === 0) return;
+
+  throw new Error(
+    [
+      `Cannot generate the client because of conflicting ${subject}:`,
+      ...conflicts.map(it => `  - ${it}`),
+      fix,
+    ].join('\n'),
+  );
+}
+
+function withLocalNames(
+  sources: ContentTypeSource[],
+  reservedNames: string[],
+): ImportedSource[] {
+  const imported = sources.map(source => ({ ...source, localName: toLocalName(source) }));
+  const reserved = imported
+    .filter(it => reservedNames.includes(it.localName))
+    .map(it => `"${it.localName}" is reserved, used by ${describeSource(it)}`);
+  const clashes = findDuplicates(imported, it => it.localName, describeSource);
+
+  assertNoConflicts(
+    [...reserved, ...clashes],
+    'export names',
+    'Rename the exports so that each content type has a unique name.',
+  );
+
+  return imported;
+}
+
+function toClientEntries(
+  builtIns: typeof BUILT_IN_ENTRIES,
+  imported: ImportedSource[],
+): ClientEntry[] {
+  const entries = [
+    ...builtIns.map(it => ({
+      clientKey: toClientKey(it.contentType.key),
+      localName: it.exportName,
+      label: `${it.contentType.key} (built-in)`,
+    })),
+    ...imported.map(it => ({
+      clientKey: toClientKey(it.contentType.key),
+      localName: it.localName,
+      label: describeSource(it),
+    })),
+  ];
+
+  assertNoConflicts(
+    findDuplicates(entries, it => it.clientKey, it => it.label),
+    'client keys',
+    'Rename one of the content type keys.',
+  );
+
+  return entries;
+}
+
+function toImportSpecifier(source: ImportedSource): string {
+  return source.exportName === source.localName
+    ? source.exportName
+    : `${source.exportName} as ${source.localName}`;
+}
+
+function buildImports(
+  sources: ImportedSource[],
+  outputDir: string,
+  configDir: string,
+): string[] {
+  const files = [...new Set(sources.map(it => it.file))];
+
+  return files.map(file => {
+    const absFile = path.resolve(configDir, file);
+    const relative = path
+      .relative(outputDir, absFile)
+      .replace(/\\/g, '/')
+      .replace(/\.(tsx?|jsx?)$/, '');
+    const specifier = relative.startsWith('.') ? relative : `./${relative}`;
+    const names = sources
+      .filter(it => it.file === file)
+      .map(toImportSpecifier)
+      .join(', ');
+
+    return `import { ${names} } from '${specifier}';`;
+  });
+}
+
+const BUILT_IN_ENTRIES: { exportName: string; contentType: AnyContentType }[] = [
+  { exportName: 'BlankExperienceContentType', contentType: BlankExperienceContentType },
+  { exportName: 'BlankSectionContentType', contentType: BlankSectionContentType },
+];
+
+const SDK_NAMES = ['getClient', 'createTypedClient'];
+const RESERVED_NAMES = [...SDK_NAMES, 'getTypedClient'];
+
+const baseTypeOf = (contentType: AnyContentType) =>
+  'baseType' in contentType ? contentType.baseType : undefined;
+
+/** Builds the source of the generated typed client file and the entries it contains. */
+export function generateClientFile(
+  sources: ContentTypeSource[],
+  outputDir: string,
+  configDir: string,
+  filter?: string,
+): { content: string; entries: ClientEntry[] } {
+  const matchesFilter = (contentType: AnyContentType) =>
+    !filter || baseTypeOf(contentType) === filter;
+  const userSources = uniqueByKey(sources.filter(it => matchesFilter(it.contentType)));
+
+  if (userSources.length === 0)
+    throw new Error(
+      filter
+        ? `No content types found with baseType '${filter}'`
+        : 'No content types found in the configured component paths',
+    );
+
+  // A user definition with a built-in's key replaces the built-in.
+  const userKeys = userSources.map(it => it.contentType.key);
+  const builtIns = BUILT_IN_ENTRIES.filter(
+    it => matchesFilter(it.contentType) && !userKeys.includes(it.contentType.key),
+  );
+  const builtInNames = builtIns.map(it => it.exportName);
+
+  const imported = withLocalNames(userSources, [...RESERVED_NAMES, ...builtInNames]);
+  const entries = toClientEntries(builtIns, imported);
+  const sdkImport = [...SDK_NAMES, ...builtInNames].join(', ');
+
+  const content = [
+    `/**`,
+    ` * Auto-generated typed client. Do not edit manually.`,
+    ` * Re-generate with: optimizely-cms-cli generate client`,
+    ` */`,
+    `import { ${sdkImport} } from '@optimizely/cms-sdk';`,
+    ...buildImports(imported, outputDir, configDir),
+    ``,
+    `export function getTypedClient() {`,
+    `  return createTypedClient(getClient(), {`,
+    ...entries.map(it => `  ${it.clientKey}: ${it.localName},`),
+    `  });`,
+    `}`,
+    ``,
+  ].join('\n');
+
+  return { content, entries };
+}
+
+// COMMAND
+
+export default class GenerateClient extends BaseCommand<typeof GenerateClient> {
+  static override args = {
+    config: Args.string({
+      description: 'path to the Optimizely configuration file',
+      default: './optimizely.config.mjs',
+    }),
+  };
+
+  static override flags = {
+    output: Flags.string({
+      char: 'o',
+      description: 'output file path for the generated client',
+      default: './src/client.generated.ts',
+    }),
+    filter: Flags.string({
+      char: 'f',
+      description: 'only include content types with this baseType (e.g. _page, _experience)',
+    }),
+  };
+
+  static override description =
+    'Generate a typed GraphQL client from discovered content types';
+
+  static override examples = [
+    '<%= config.bin %> <%= command.id %>',
+    '<%= config.bin %> <%= command.id %> --output ./app/client.generated.ts',
+    '<%= config.bin %> <%= command.id %> --filter _page',
+    '<%= config.bin %> <%= command.id %> ./custom-config.mjs -o ./app/client.generated.ts',
+  ];
+
+  public async run(): Promise<void> {
+    const { args, flags } = await this.parse(GenerateClient);
+    const configFilePath = path.resolve(process.cwd(), args.config);
+    const outputPath = path.resolve(process.cwd(), flags.output);
+
+    try {
+      await access(configFilePath, constants.R_OK);
+    } catch {
+      console.error(chalk.red(`Configuration file not found: ${configFilePath}`));
+      process.exit(1);
+    }
+
+    const configUrl = pathToFileURL(configFilePath).href;
+    const { componentPaths } = await readFromPath(configUrl);
+
+    if (!componentPaths || !Array.isArray(componentPaths)) {
+      console.error(
+        chalk.red('Invalid configuration: "components" field must be an array'),
+      );
+      process.exit(1);
+    }
+
+    const spinner = ora('Scanning content types...').start();
+    const configDir = path.dirname(configFilePath);
+    const configDirUrl = pathToFileURL(configDir).href;
+    const outputDir = path.dirname(outputPath);
+
+    const sources = await scanContentTypes(componentPaths, configDirUrl);
+    let generated: ReturnType<typeof generateClientFile>;
+    try {
+      generated = generateClientFile(sources, outputDir, configDir, flags.filter);
+    } catch (error) {
+      spinner.fail();
+      console.error(chalk.red((error as Error).message));
+      process.exit(1);
+    }
+
+    const { content, entries } = generated;
+    spinner.succeed(`Found ${entries.length} content ${pluralize(entries.length, 'type')}`);
+
+    await mkdir(outputDir, { recursive: true });
+    await writeFile(outputPath, content, 'utf-8');
+
+    console.log(chalk.green(`✔ Generated typed client at ${chalk.bold(flags.output)}`));
+    entries.forEach(it => console.log(chalk.dim(`  ${it.clientKey} → ${it.label}`)));
+  }
+}

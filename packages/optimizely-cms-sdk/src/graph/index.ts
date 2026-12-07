@@ -6,12 +6,17 @@ import {
 import { logError, logWarning, SemanticAttributes } from '../telemetry/index.js';
 import { withRequestSpan } from '../telemetry/spans.js';
 import { setTelemetryOptions, type TelemetryOptions } from '../telemetry/settings.js';
-import { DEFAULT_GRAPH_URL, DEFAULT_USER_AGENT } from './constants.js';
+import {
+  DEFAULT_GRAPH_URL,
+  DEFAULT_REQUEST_TIMEOUT,
+  DEFAULT_USER_AGENT,
+} from './constants.js';
 import { authModeFor, resolveAuthHeaders, validateAuth } from './auth.js';
 import {
   type GraphAuth,
   type GraphGetContentOptions,
   type GraphGetItemOptions,
+  type GraphGetItemsOptions,
   type GraphGetLinksOptions,
   type GraphGetPreviewOptions,
   type GraphOptions,
@@ -28,6 +33,7 @@ import {
   withDefaults,
 } from './options.js';
 import * as operations from './operations.js';
+import { type PlatformAdapter, resolvePlatform } from './platform.js';
 
 // PUBLIC TYPES
 
@@ -35,6 +41,7 @@ export { GraphVariationInput } from './filters.js';
 export {
   GraphGetContentOptions,
   GraphGetItemOptions,
+  GraphGetItemsOptions,
   GraphGetLinksOptions,
   GraphGetPreviewOptions,
   GraphOptions,
@@ -42,7 +49,20 @@ export {
   GraphReference,
   GraphSlot,
   PreviewParams,
+  OrderBy,
+  OrderDirection,
+  ContentMetadataOrderByInput,
+  ItemMetadataOrderByInput,
+  ChangesetMetadataOrderByInput,
 } from './options.js';
+export {
+  createTypedClient,
+  createTypedClientFromRegistry,
+  ContentTypeMap,
+  TypedClient,
+  TypedContentMethods,
+  TypedOrderBy,
+} from './typed-client.js';
 export type {
   DamMode,
   GraphActingUser,
@@ -52,6 +72,7 @@ export type {
   GraphAuthMode,
   GraphAuthResolver,
   GraphFragmentOptions,
+  GraphPlatform,
   GraphSecrets,
   TaxonomyTerm,
   TaxonomyMode,
@@ -102,6 +123,12 @@ export class GraphClient {
   /** The resolved `query` group: what every request uses unless it overrides it. */
   readonly queryDefaults: ResolvedQueryOptions;
 
+  /** How requests are built and responses read for the configured CMS product. */
+  readonly platform: PlatformAdapter;
+
+  /** Milliseconds before a Graph request is aborted. */
+  readonly requestTimeout: number;
+
   // The key is required, other options have defaults or can be set globally
   constructor(apiKey: string, options: Omit<GraphOptions, 'apiKey'> = {}) {
     validateAuth(options.auth, options.secrets);
@@ -114,6 +141,8 @@ export class GraphClient {
 
     this.fragmentDefaults = withDefaults(DEFAULT_FRAGMENT_OPTIONS, options.fragment);
     this.queryDefaults = withDefaults(defaultQueryOptions(options.auth), options.query);
+    this.platform = resolvePlatform(options.platform);
+    this.requestTimeout = options.requestTimeout ?? DEFAULT_REQUEST_TIMEOUT;
   }
 
   // TRANSPORT
@@ -134,6 +163,7 @@ export class GraphClient {
       slot || 'Current',
       !!previewToken,
       authModeFor(this.auth, previewToken),
+      this.platform.name,
       async span => {
         const url = new URL(this.graphUrl);
 
@@ -172,10 +202,13 @@ export class GraphClient {
           method: 'POST',
           headers,
           body,
+          signal: AbortSignal.timeout(this.requestTimeout),
         }).catch(err => {
-          if (err instanceof TypeError) {
+          if (err instanceof TypeError || err?.name === 'TimeoutError') {
             const optiErr = new OptimizelyGraphError(
-              'Error when calling `fetch`. Ensure the Graph URL is correct or try again later.',
+              err.name === 'TimeoutError' ?
+                `Error when calling \`fetch\`: no response from Graph within ${this.requestTimeout} ms (\`requestTimeout\`). Try again later or raise the timeout.`
+              : 'Error when calling `fetch`. Ensure the Graph URL is correct or try again later.',
             );
             optiErr.cause = err;
             // Exception is automatically recorded by createSpan wrapper
@@ -335,7 +368,7 @@ export class GraphClient {
    * - String format: `graph://Page/880777d5a2824399b07e93e3ca70668e?loc=en`
    *
    * @param input - URL path string or GraphReference object/string
-   * @param options - Optional host and locales filters
+   * @param options - Optional host, locales filters, and orderBy
    * @returns A list with the metadata information of all child/descendant pages
    *
    * @example
@@ -348,9 +381,14 @@ export class GraphClient {
    *
    * // Using string format
    * const items = await client.getItems('graph://Page/880777d5a2824399b07e93e3ca70668e?loc=en');
+   *
+   * // With orderBy
+   * const items = await client.getItems('/blog', {
+   *   orderBy: { _metadata: { sortOrder: 'ASC' } },
+   * });
    * ```
    */
-  async getItems(reference: string | GraphReference, options?: GraphGetLinksOptions) {
+  async getItems(reference: string | GraphReference, options?: GraphGetItemsOptions) {
     return operations.getItems(this, reference, options);
   }
 }
@@ -395,7 +433,7 @@ export function getGraphConfig(): GraphOptions | null {
  *   apiKey: process.env.OPTIMIZELY_GRAPH_SINGLE_KEY!,
  *   graphUrl: process.env.OPTIMIZELY_GRAPH_GATEWAY, // optional
  *   fragment: { richTextFormat: 'json' }, // optional
- *   query: { cache: true, host: 'example.com' }, // optional
+ *   query: { cache: true, host: 'https://www.example.com' }, // optional
  *   telemetry: { componentMetrics: false }, // optional
  * });
  *
@@ -422,6 +460,7 @@ export function config({
   // Checked here as well as in the constructor so a malformed `auth` fails when the app
   // starts up rather than on whichever request happens to build a client first.
   validateAuth(options.auth, options.secrets);
+  resolvePlatform(options.platform);
 
   setGraphConfig(options);
   setTelemetryOptions(telemetry);
@@ -454,7 +493,7 @@ const mergeGraphOptions = (
  * config({
  *   apiKey: process.env.OPTIMIZELY_GRAPH_SINGLE_KEY!,
  *   graphUrl: process.env.OPTIMIZELY_GRAPH_GATEWAY, // optional
- *   query: { host: 'example.com' }, // optional
+ *   query: { host: 'https://www.example.com' }, // optional
  * });
  *
  * // In your components
@@ -464,7 +503,7 @@ const mergeGraphOptions = (
  * const content = await client.getContentByPath('/my-page/');
  *
  * // Or override config for specific use cases
- * const customClient = getClient({ query: { host: 'custom.example.com' } });
+ * const customClient = getClient({ query: { host: 'https://custom.example.com' } });
  * const jsonOnly = getClient({ fragment: { richTextFormat: 'json' } });
  * ```
  */

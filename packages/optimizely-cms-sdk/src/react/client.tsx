@@ -30,9 +30,8 @@ export interface PreviewComponentProps {
   onNavigate?: NavigateCallback;
 
   /**
-   * Delay in ms before triggering navigation. False to disable.
-   * Coalesces the burst of events the CMS emits for a single save (page plus each
-   * nested block), which land within a few ms of each other.
+   * Delay in ms between the CMS reporting a save as ready and navigating. False to
+   * disable. Merges back-to-back saves into one refresh.
    * @default 50
    */
   refreshTimeout?: number | false;
@@ -48,15 +47,22 @@ export interface PreviewComponentProps {
    * so `onNavigate` resolving does not mean the new content has arrived.
    */
   busy?: boolean;
+
+  /**
+   * The CMS URL, usually `OPTIMIZELY_CMS_URL`. Media on this host that fails to
+   * load is retried with the preview token. Read once, when the component mounts.
+   * @default the host the CMS communication injector script loads from
+   */
+  cmsUrl?: string;
 }
 
 /**
- * Listens for Optimizely CMS content saved events and triggers navigation/refresh.
- * Rapid saves are coalesced into a single refresh.
+ * Listens for Optimizely CMS content saved events and triggers navigation/refresh,
+ * once per save, after the CMS reports the change as ready.
  */
 export const PreviewComponent: FunctionComponent<
   PropsWithChildren<PreviewComponentProps>
-> = ({ onNavigate, refreshTimeout = 50, children, busy = false }) => {
+> = ({ onNavigate, refreshTimeout = 50, children, busy = false, cmsUrl }) => {
   const [showMask, setShowMask] = useState<boolean>(false);
 
   const [listener] = useState(createContentSavedListener);
@@ -68,6 +74,7 @@ export const PreviewComponent: FunctionComponent<
       onNavigate,
       refreshTimeout,
       onBusyChange: setShowMask,
+      cmsUrl,
     });
   });
 

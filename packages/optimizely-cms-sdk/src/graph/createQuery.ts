@@ -27,6 +27,7 @@ import { GraphMissingContentTypeError, GraphQueryGenerationError } from './error
 import {
   type FilterShape,
   type VariationMode,
+  LOCALE_CLAUSE,
   getFilterVarDecls,
   getFilterWhereClause,
   getVariationVarDecls,
@@ -252,7 +253,6 @@ export const createFragment = (
 
   if (visited.size === 0) refreshCache();
   visited.add(fragmentName);
-  ctx.ancestors.add(fragmentName);
 
   // Create telemetry span only at root level (not for recursive calls)
   const isRootCall = visited.size === 1;
@@ -303,11 +303,11 @@ export const createFragment = (
     // Sections fetch their own composition unless nested in one already.
     // Standalone sections need composition to render properly. The field
     // must be known to exist; use caller's schema list if available,
-    // otherwise fall back to the forms container.
+    // otherwise only the forms container, which is known to have it.
     const canBeAsked =
       ctx.sectionTypes ?
         ctx.sectionTypes.has(stripSourcePrefix(contentTypeName))
-      : isRootCall || isFormContentType(contentTypeName);
+      : isFormContentType(contentTypeName);
     const isStandaloneSection =
       canBeAsked && !insideComposition && !isExperience && holdsComposition(contentType);
 
@@ -348,7 +348,6 @@ export const createFragment = (
     span.end();
   }
 
-  ctx.ancestors.delete(fragmentName);
   return result;
 };
 
@@ -394,7 +393,7 @@ const generateSingleContentQuery = (
   const query = `
 ${fragments.join('\n')}
 query ${SINGLE_OP_NAMES[filterShape]}(${allVars}) {
-  _Content(${whereClause}${variationClause}) {
+  _Content(${whereClause}${LOCALE_CLAUSE}${variationClause}) {
     item {
       __typename
       ${fragmentName}
@@ -458,7 +457,7 @@ const generateMultipleContentQuery = (
   const query = `
 ${fragments.join('\n')}
 query ${MULTIPLE_OP_NAMES[filterShape]}(${allVars}) {
-  _Content(${whereClause}${variationClause}) {
+  _Content(${whereClause}${LOCALE_CLAUSE}${variationClause}) {
     items {
       __typename
       ${fragmentName}

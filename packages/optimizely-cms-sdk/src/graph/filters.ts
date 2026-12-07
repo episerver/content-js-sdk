@@ -44,8 +44,28 @@ export type VariationMode =
   | 'all'
   | { count: number; includeOriginal?: boolean };
 
-export function pathScalarFilter(path: string, host?: string): ScalarFilter {
+const HAS_SCHEME = /^[a-z][a-z\d+.-]*:\/\//i;
+
+/**
+ * Reduces a host to the form Graph stores in `_metadata.url.base`: lowercase
+ * scheme and host, no path, no trailing slash. A bare host gets `https://`.
+ * A value that doesn't parse as a URL is passed through trimmed.
+ */
+export function normalizeHost(host?: string): string | undefined {
+  const trimmed = host?.trim();
+  if (!trimmed) return undefined;
+
+  try {
+    const { origin } = new URL(HAS_SCHEME.test(trimmed) ? trimmed : `https://${trimmed}`);
+    return origin === 'null' ? trimmed : origin;
+  } catch {
+    return trimmed;
+  }
+}
+
+export function pathScalarFilter(path: string, rawHost?: string): ScalarFilter {
   const { pathWithTrailingSlash, pathWithoutTrailingSlash } = normalizePath(path);
+  const host = normalizeHost(rawHost);
   return {
     filterShape: 'by-path',
     variables: {
@@ -71,6 +91,33 @@ export function previewScalarFilter(params: {
   };
 }
 
+/**
+ * Converts a BCP-47 locale to the `Locales` enum's identifier syntax, in the
+ * casing the enum uses: `en-BE` and `en-be` both become `en_BE`.
+ *
+ * A tag without subtags is left alone, so `ALL` and `NEUTRAL` survive.
+ */
+export function toLocaleEnumValues(locales?: string[]): string[] | undefined {
+  return locales?.map(locale =>
+    locale.includes('-') ? canonicalLocale(locale).replace(/-/g, '_') : locale,
+  );
+}
+
+/** A locale in its canonical BCP-47 casing, or unchanged if it is not a valid tag. */
+function canonicalLocale(locale: string): string {
+  try {
+    return Intl.getCanonicalLocales(locale)[0];
+  } catch {
+    return locale;
+  }
+}
+
+/**
+ * The filter identifying one content item by key.
+ *
+ * The locale goes to the `locale:` field argument, not to a `_metadata.locale`
+ * predicate, which would exclude language fallbacks.
+ */
 export function referenceScalarFilter(reference: {
   key: string;
   locale?: string;
@@ -81,7 +128,7 @@ export function referenceScalarFilter(reference: {
     variables: {
       key: reference.key,
       ...(reference.version ? { version: reference.version } : {}),
-      ...(reference.locale ? { metadataLocale: reference.locale } : {}),
+      ...(reference.locale ? { locale: toLocaleEnumValues([reference.locale]) } : {}),
     },
   };
 }
@@ -114,11 +161,18 @@ const PUBLISHED_PREDICATE = `{ _metadata: { status: { eq: "Published" } } }`;
 export function getFilterVarDecls(shape: FilterShape): string {
   switch (shape) {
     case 'by-key':
-      return '$key: String, $version: String, $metadataLocale: String';
+      return '$key: String, $version: String, $metadataLocale: String, $locale: [Locales]';
     case 'by-path':
-      return '$host: String, $path: String, $pathNoSlash: String';
+      return '$host: String, $path: String, $pathNoSlash: String, $locale: [Locales]';
   }
 }
+
+/**
+ * The `locale:` field argument, which resolves language fallback. Always
+ * emitted: a null `$locale` means "any locale", so one query template covers
+ * both the localized and the locale-agnostic lookup.
+ */
+export const LOCALE_CLAUSE = ', locale: $locale';
 
 /**
  * The `where` argument identifying the content a query is about.

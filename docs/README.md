@@ -72,6 +72,7 @@ Standalone pages, one topic each. Read them in any order.
 ### Fetching content
 
 - [Authentication](./guides/authentication.md): fetch restricted content and drafts
+- [Multi-site](./guides/multi-site.md): serve several sites from one CMS with `host`
 - [Request context](./guides/request-context.md): share per-request data with components
 - [Validating external data](./guides/validating-external-data.md): check data from other
   GraphQL clients
@@ -80,9 +81,12 @@ Standalone pages, one topic each. Read them in any order.
 
 - [Deploy to front-end hosting](./guides/deploy-to-frontend-hosting.md): put the site live
   on Optimizely with one command or from CI
+- [Refresh pages on publish](./guides/refresh-pages-on-publish.md): a shared cache that
+  updates within seconds of publishing, on front-end hosting
 - [The framework-agnostic core](./guides/framework-agnostic-core.md): render without
   React, or build a binding
 - [Observability](./guides/observability.md): OpenTelemetry traces and metrics
+- [CMS PaaS](./guides/cms-paas.md): use the SDK with an Optimizely CMS 13 PaaS instance
 - [Agent skills](./guides/agent-skills.md): teach AI coding agents to use the SDK
 
 ## Reference
@@ -94,6 +98,7 @@ Exact signatures and every option.
 - [`optimizely.config.mjs`](./reference/optimizely-config.md)
 - [Property types](./reference/property-types.md)
 - [React components](./reference/react-components.md)
+- [Astro components](./reference/astro-components.md)
 - [`RichText` component](./reference/rich-text-component.md)
 - [CLI commands](./reference/cli.md)
 - [Migrating to 3.0](./reference/migration-v3.md)

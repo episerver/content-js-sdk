@@ -17,11 +17,21 @@ export {
 export {
   GraphClient,
   GraphGetContentOptions,
+  GraphGetItemsOptions,
   GraphGetLinksOptions,
   GraphVariationInput,
   getClient,
   config,
+  createTypedClient,
+  createTypedClientFromRegistry,
+  OrderBy,
+  OrderDirection,
+  ContentMetadataOrderByInput,
+  ItemMetadataOrderByInput,
+  ChangesetMetadataOrderByInput,
 } from './graph/index.js';
+export { getHost } from './util/host.js';
+export type { GetHostOptions } from './util/host.js';
 
 // GraphQL types
 export type {
@@ -40,9 +50,14 @@ export type {
   GraphGetPreviewOptions,
   GraphQueryOptions,
   GraphSlot,
+  GraphPlatform,
   DamMode,
   TaxonomyTerm,
   TaxonomyMode,
+  ContentTypeMap,
+  TypedClient,
+  TypedContentMethods,
+  TypedOrderBy,
 } from './graph/index.js';
 export type { TelemetryOptions } from './telemetry/settings.js';
 

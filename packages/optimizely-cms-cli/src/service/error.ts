@@ -28,6 +28,13 @@ const withDetails = (message: string, details: string[] = []) =>
   [message, ...details.map(detail => `  - ${detail}`)].join('\n');
 
 export const hostingErrors = {
+  BuildFailed: class BuildFailed extends CLIError {
+    constructor(command: string, code: number | null, output: string) {
+      super(
+        `\`${command}\` failed with exit code ${code}. Fix the build, or deploy without building locally with --no-build\n\n${output.trim()}`,
+      );
+    }
+  },
   DeploymentApiError: class DeploymentApiError extends CLIError {
     constructor(action: string, status: number, errors?: string[]) {
       super(withDetails(`Failed to ${action} (HTTP ${status})`, errors));
@@ -82,7 +89,7 @@ export const hostingErrors = {
   InvalidHostingCredentials: class InvalidHostingCredentials extends CLIError {
     constructor() {
       super(
-        'The front-end hosting credentials were rejected. Check `OPTIMIZELY_DXP_CLIENT_KEY` and `OPTIMIZELY_DXP_CLIENT_SECRET` against the API tab of the DXP management portal',
+        'The front-end hosting credentials were rejected. Check `OPTIMIZELY_DXP_CLIENT_KEY` and `OPTIMIZELY_DXP_CLIENT_SECRET` against the API tab of the DXP management portal. If the portal is not on paasportal.episerver.net, set `OPTIMIZELY_DXP_API_URL` to its Deployment API URL',
         { exit: 1 },
       );
     }

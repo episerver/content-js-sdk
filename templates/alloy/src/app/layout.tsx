@@ -55,6 +55,9 @@ export const metadata: Metadata = {
 config({
   apiKey: process.env.OPTIMIZELY_GRAPH_SINGLE_KEY!,
   graphUrl: process.env.OPTIMIZELY_GRAPH_GATEWAY,
+  query: {
+    host: process.env.APPLICATION_HOST,
+  },
   fragment: {
     richTextFormat: 'json',
   },

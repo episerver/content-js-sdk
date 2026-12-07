@@ -18,8 +18,8 @@ page's fields clickable.
 2. The CMS loads your site's preview route in a frame, with the content's key, version and
    locale and a short-lived **preview token** in the query string.
 3. Your preview route uses the token to fetch that exact draft version and renders it.
-4. When the editor saves, the CMS tells the page, and the page refreshes with the new
-   draft.
+4. When the editor saves, the CMS tells the page once the change is ready, and the page
+   refreshes with the new draft.
 
 ## Add the CMS URL to `.env`
 
@@ -60,7 +60,7 @@ async function Page({ searchParams }: Props) {
           ).href
         }
       />
-      <NextPreviewComponent />
+      <NextPreviewComponent cmsUrl={process.env.OPTIMIZELY_CMS_URL} />
       <OptimizelyComponent content={content} />
     </>
   );
@@ -76,7 +76,8 @@ Four pieces work together here:
 - **The communication injector script** comes from your CMS and lets the page and the
   editor talk to each other.
 - **`<NextPreviewComponent />`** listens for saves and refreshes the page without a full
-  reload.
+  reload. It also loads unpublished images, as described in
+  [Images and videos in preview](#images-and-videos-in-preview).
 - **`withAppContext`** starts the page with an empty request context.
   `getPreviewContent()` stores the preview token and locale there, so components further
   down, such as `<RichText>`, can use them without props. See
@@ -89,7 +90,9 @@ so the preview looks exactly like the live site.
 >
 > In a React framework other than Next.js, use `PreviewComponent` from
 > `@optimizely/cms-sdk/react/client` instead of `NextPreviewComponent`, and a plain
-> `<script>` tag instead of Next.js's `Script`.
+> `<script>` tag instead of Next.js's `Script`. In Astro, wrap the content in
+> [`OptimizelyPreview`](../reference/astro-components.md#optimizelypreview), which also
+> loads the script.
 
 ## Point the CMS at your preview route
 
@@ -112,6 +115,24 @@ heading, wait for the autosave, and the preview updates.
 > If the preview frame stays blank, open your browser's developer tools. Some browsers
 > block an `http://` page inside the `https://` CMS. Run the dev server over HTTPS with
 > `next dev --experimental-https` and use the `https://` hostname instead.
+
+## Images and videos in preview
+
+Image and video URLs are rendered without the preview token, so they stay the same from
+one save to the next and the browser doesn't load them again. Published media loads as
+usual.
+
+Unpublished media needs the token. When an image or video fails to load,
+`NextPreviewComponent` loads it again with the token added. It adds the token only to URLs
+on your CMS host, which it takes from `cmsUrl`. Without `cmsUrl`, it uses the host the
+communication injector script loads from.
+
+> [!NOTE]
+>
+> If your preview route renders none of `NextPreviewComponent`, `PreviewComponent` or
+> `createContentSavedListener`, nothing loads unpublished media again. Pass
+> `{ forceMediaToken: true }` to `getPreviewContent()` to put the token in every media URL
+> instead.
 
 ## Let editors click to edit
 
@@ -159,6 +180,30 @@ returns an empty object, so the public site's HTML doesn't change.
 
 ![An article in live preview, with an editable field highlighted](https://files.readme.io/23b3c20-image.png)
 
+## Block markers are added for you
+
+In the editor, the SDK marks each composition node (a section, or a component placed in a
+grid) so editors can select it. When your component returns a single DOM element, the SDK
+puts the marker on that element, so you don't call `pa(content)` on the root:
+
+```tsx
+export default function BlankSection({ content }: Props) {
+  return (
+    <section>
+      <OptimizelyGridSection nodes={content.nodes} />
+    </section>
+  );
+}
+```
+
+The SDK adds a wrapper `div` with the marker instead when the component returns a
+fragment or several root elements, when the root already has a different `data-epi-*`
+value, or when the component is a class or a `'use client'` component. Outside the editor
+nothing changes.
+
+You still need `pa('field')` for property-level editing, as in the previous section. To
+apply the same behaviour to a component yourself, wrap it with `withEditableRoot()`.
+
 ## Recap
 
 - The CMS loads your preview route with a preview token. `getPreviewContent()` uses it to
@@ -166,6 +211,8 @@ returns an empty object, so the public site's HTML doesn't change.
 - The preview route needs the communication injector script, `NextPreviewComponent` and
   `withAppContext`.
 - Turn on preview tokens and the preview URL format in the application's settings.
+- Media URLs carry no preview token. `NextPreviewComponent` adds it to media that fails to
+  load.
 - Spread `pa('property')` onto elements so editors can click them to edit.
 
 You have finished the tutorial. You built a site that renders CMS content, and editors can

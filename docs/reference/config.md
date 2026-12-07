@@ -60,6 +60,25 @@ Builds a client without the global configuration.
 Returns a [`GraphClient`](./graph-client.md). Throws an `OptimizelyGraphError` if `auth`
 is malformed.
 
+### `getHost(source, options?)`
+
+```ts
+getHost(source: Request | Headers, options?: GetHostOptions): string | undefined
+```
+
+Returns the URL base (`scheme://host[:port]`) of the incoming request, for the
+[`host`](#query) option.
+
+- `source` — a Web `Request`, or any object with a `get(name)` method, such as the result
+  of Next.js `headers()`.
+- `options.trustProxy` (optional) — read `Forwarded`, then `X-Forwarded-Host`,
+  `X-Forwarded-Proto` and `X-Forwarded-Port` before `Host`. Defaults to `false`.
+- `options.protocol` (optional) — `'http'` or `'https'`, used when no trusted header gives
+  one. Defaults to the request URL's scheme, or `'https'`.
+
+Returns `undefined` when the request has no host. Default ports are left out. See
+[Serve several sites from one CMS](../guides/multi-site.md).
+
 ### Options
 
 The options are grouped in three levels:
@@ -80,6 +99,7 @@ The options are grouped in three levels:
 | `userAgent` | `string`                             | `'OptimizelySDK/<version> (JS)'`         | The `User-Agent` header sent with every request                                                                                                  |
 | `secrets`   | `{ appKey: string; secret: string }` | None                                     | The app key and secret that the `hmac` auth mode signs with. Authenticates nothing on its own. See [Authentication](../guides/authentication.md) |
 | `auth`      | `GraphAuthMode \| GraphAuthResolver` | None (the single key)                    | The credential each request carries instead of the single key. See [Authentication](../guides/authentication.md)                                 |
+| `platform`  | `'saas' \| 'paas'`                   | `'saas'`                                 | The CMS product behind the endpoint. Set `'paas'` for CMS 13 PaaS. Any other value throws. See [CMS PaaS](../guides/cms-paas.md)                 |
 | `fragment`  | `GraphFragmentOptions`               | See below                                | Settings that shape the generated query                                                                                                          |
 | `query`     | `GraphQueryOptions`                  | See below                                | Defaults for the per-request options                                                                                                             |
 
@@ -227,6 +247,9 @@ const contact = await getClient().getContentByPath('/en/contact/', {
 
 `host` applies to `getContentByPath()`, and to `getPath()` and `getItems()` when you pass
 them a URL path. Lookups by key ignore it.
+
+To read the URL base from the incoming request, use [`getHost()`](#gethostsource-options).
+See [Serve several sites from one CMS](../guides/multi-site.md).
 
 ### Raising the fragment limit
 

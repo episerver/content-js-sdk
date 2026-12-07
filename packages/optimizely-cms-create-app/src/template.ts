@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PACKAGES } from './registry.js';
+import { toTargetName } from './packed-names.js';
 import type { TemplateName } from './types.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -30,7 +31,7 @@ function copyDir(src: string, dest: string): void {
     if (EXCLUDE.has(entry.name)) continue;
 
     const srcPath = path.join(src, entry.name);
-    const destPath = path.join(dest, entry.name);
+    const destPath = path.join(dest, toTargetName(entry.name));
 
     if (entry.isDirectory()) {
       copyDir(srcPath, destPath);
@@ -45,7 +46,10 @@ function normalizeEnvFile(dir: string): void {
   for (const name of candidates) {
     const filePath = path.join(dir, name);
     if (fs.existsSync(filePath)) {
-      fs.renameSync(filePath, path.join(dir, '.env'));
+      fs.copyFileSync(filePath, path.join(dir, '.env'));
+      if (name !== '.env.example') {
+        fs.renameSync(filePath, path.join(dir, '.env.example'));
+      }
       return;
     }
   }

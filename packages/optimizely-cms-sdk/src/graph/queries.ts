@@ -1,6 +1,7 @@
 import {
   type FilterShape,
   type VariationMode,
+  LOCALE_CLAUSE,
   getFilterVarDecls,
   getFilterWhereClause,
   getVariationVarDecls,
@@ -8,7 +9,7 @@ import {
 } from './filters.js';
 import { isFormContentType } from '../model/formContentTypes.js';
 import { getCachedContentTypes } from '../util/queryUtils.js';
-import { PreviewParams } from './options.js';
+import type { PreviewContext } from '../infer.js';
 
 // METADATA QUERY
 
@@ -77,7 +78,7 @@ export function getMetadataQuery(
   const probe = withForms ? formsProbe(shape, publishedOnly) : '';
   return `
 query ${METADATA_OP_NAMES[shape]}(${allVars}) {
-  _Content(${whereClause}${variationClause}) ${METADATA_QUERY_BODY}${probe}
+  _Content(${whereClause}${LOCALE_CLAUSE}${variationClause}) ${METADATA_QUERY_BODY}${probe}
 }
 `;
 }
@@ -159,7 +160,7 @@ export function findUnresolvedForms(
 
 // LINKS AND ITEMS QUERIES
 
-const LINKS_BODY = (linkType: 'PATH' | 'ITEMS') => `{
+const LINKS_BODY = (linkType: 'PATH' | 'ITEMS', orderByClause?: string) => `{
     item {
       _id
       _metadata {
@@ -168,12 +169,13 @@ const LINKS_BODY = (linkType: 'PATH' | 'ITEMS') => `{
         }
       }
       _link(type: ${linkType}) {
-        _Page(locale: $locale) {
+        _Page(locale: $locale${orderByClause ? `, orderBy: ${orderByClause}` : ''}) {
           items {
             _metadata {
               key
               sortOrder
               displayName
+              published
               locale
               types
               url {
@@ -188,23 +190,17 @@ const LINKS_BODY = (linkType: 'PATH' | 'ITEMS') => `{
     }
   }`;
 
-/** Converts a BCP-47 locale (e.g. "en-BE") to the `Locales` enum's identifier syntax (e.g. "en_BE"). */
-export function toLocaleEnumValues(locales?: string[]): string[] | undefined {
-  return locales?.map(locale => locale.replace(/-/g, '_'));
-}
-
 /** The ancestors of one piece of content. */
 export function getLinksQuery(
   opName: string,
   shape: FilterShape,
   publishedOnly = false,
 ): string {
-  const filterVars = getFilterVarDecls(shape);
+  const allVars = getFilterVarDecls(shape);
   const whereClause = getFilterWhereClause(shape, publishedOnly);
-  const allVars = [filterVars, '$locale: [Locales]'].sort().join(', ');
   return `
 query ${opName}(${allVars}) {
-  _Content(${whereClause}, locale: $locale) ${LINKS_BODY('PATH')}
+  _Content(${whereClause}${LOCALE_CLAUSE}) ${LINKS_BODY('PATH')}
 }`;
 }
 
@@ -213,13 +209,13 @@ export function getItemsQuery(
   opName: string,
   shape: FilterShape,
   publishedOnly = false,
+  orderByClause?: string,
 ): string {
-  const filterVars = getFilterVarDecls(shape);
+  const allVars = getFilterVarDecls(shape);
   const whereClause = getFilterWhereClause(shape, publishedOnly);
-  const allVars = [filterVars, '$locale: [Locales]'].sort().join(', ');
   return `
 query ${opName}(${allVars}) {
-  _Content(${whereClause}, locale: $locale) ${LINKS_BODY('ITEMS')}
+  _Content(${whereClause}${LOCALE_CLAUSE}) ${LINKS_BODY('ITEMS', orderByClause)}
 }`;
 }
 
@@ -237,6 +233,7 @@ export type GetLinksResponse = {
               key: string;
               sortOrder?: number;
               displayName?: string;
+              published?: string;
               locale?: string;
               types: string[];
               url?: {
@@ -339,19 +336,16 @@ export function liftSectionNodes(item: any): any {
 }
 
 /** Adds an extra `__context` property next to each `__typename` property */
-export function decorateWithContext(obj: any, params: PreviewParams): any {
+export function decorateWithContext(obj: any, context: PreviewContext): any {
   if (Array.isArray(obj)) {
-    return obj.map(e => decorateWithContext(e, params));
+    return obj.map(e => decorateWithContext(e, context));
   }
   if (typeof obj === 'object' && obj !== null) {
     for (const k in obj) {
-      obj[k] = decorateWithContext(obj[k], params);
+      obj[k] = decorateWithContext(obj[k], context);
     }
     if ('__typename' in obj) {
-      obj.__context = {
-        edit: params.ctx === 'edit',
-        preview_token: params.preview_token,
-      };
+      obj.__context = { ...context };
     }
   }
   return obj;
