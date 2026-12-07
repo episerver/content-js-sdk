@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const packageRoot = join(import.meta.dirname, '..');
+const packageRoot = join(import.meta.dirname, '../..');
 const packageJson = JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf-8'));
 
 const collectTargets = (node: unknown): string[] =>
