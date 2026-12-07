@@ -66,7 +66,12 @@ export interface TableCellElement extends BaseElement {
  * Element node (blocks and inline elements) - Discriminated Union
  * Based on Slate.js JSON structure with type-specific properties
  */
-export type Element = GenericElement | LinkElement | ImageElement | TableElement | TableCellElement;
+export type Element =
+  | GenericElement
+  | LinkElement
+  | ImageElement
+  | TableElement
+  | TableCellElement;
 
 /**
  * Text node with formatting marks
@@ -315,7 +320,10 @@ export function extractTextContent(children: Node[]): string {
  * Creates type-safe element data based on element type and attributes
  * This is a utility function that can be used by framework-specific renderers
  */
-export function createElementData(type: string, attributes: Record<string, unknown> = {}): Element {
+export function createElementData(
+  type: string,
+  attributes: Record<string, unknown> = {},
+): Element {
   const baseProps = { children: [], ...attributes };
 
   switch (type) {
@@ -390,7 +398,10 @@ export interface RenderNode {
 /**
  * Converts Slate JSON to framework-agnostic render tree
  */
-export function buildRenderTree(nodes: Node[], config: RendererConfig = {}): RenderNode[] {
+export function buildRenderTree(
+  nodes: Node[],
+  config: RendererConfig = {},
+): RenderNode[] {
   if (!Array.isArray(nodes)) {
     return [];
   }
@@ -399,7 +410,10 @@ export function buildRenderTree(nodes: Node[], config: RendererConfig = {}): Ren
 
 function buildRenderNode(node: Node, config: RendererConfig): RenderNode {
   if (isText(node)) {
-    const content = config.decodeHtmlEntities && typeof node.text === 'string' ? decodeHTML(node.text) : node.text;
+    const content =
+      config.decodeHtmlEntities && typeof node.text === 'string' ?
+        decodeHTML(node.text)
+      : node.text;
 
     return {
       type: 'text',
@@ -419,7 +433,10 @@ function buildRenderNode(node: Node, config: RendererConfig): RenderNode {
 /**
  * Default element type mapping
  */
-export const defaultElementTypeMap: Record<string, { tag: string; config?: HtmlComponentConfig }> = {
+export const defaultElementTypeMap: Record<
+  string,
+  { tag: string; config?: HtmlComponentConfig }
+> = {
   // Blocks
   paragraph: { tag: 'p' },
   div: { tag: 'div' },
@@ -505,7 +522,10 @@ export const defaultElementTypeMap: Record<string, { tag: string; config?: HtmlC
  * Available types for generic elements that don't need special properties
  * Derived from defaultElementTypeMap, excluding elements with specialized interfaces
  */
-export type GenericElementType = Exclude<keyof typeof defaultElementTypeMap, 'link' | 'image' | 'td' | 'th'>;
+export type GenericElementType = Exclude<
+  keyof typeof defaultElementTypeMap,
+  'link' | 'image' | 'td' | 'th'
+>;
 
 /**
  * Default text mark mapping

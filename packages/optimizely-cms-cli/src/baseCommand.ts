@@ -1,5 +1,7 @@
 import { Command, Flags, Interfaces, Errors } from '@oclif/core';
-export type Flags<T extends typeof Command> = Interfaces.InferredFlags<(typeof BaseCommand)['baseFlags'] & T['flags']>;
+export type Flags<T extends typeof Command> = Interfaces.InferredFlags<
+  (typeof BaseCommand)['baseFlags'] & T['flags']
+>;
 export type Args<T extends typeof Command> = Interfaces.InferredArgs<T['args']>;
 
 /**
@@ -37,7 +39,8 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
   // define flags that can be inherited by any command that extends BaseCommand
   static baseFlags = {
     host: Flags.string({
-      description: 'CMS instance URL including scheme. For example: `https://my-instance.cms.optimizely.com`',
+      description:
+        'CMS instance URL including scheme. For example: `https://my-instance.cms.optimizely.com`',
     }),
   };
 

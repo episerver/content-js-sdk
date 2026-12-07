@@ -155,9 +155,8 @@ export function getBaseTypeFragments(
   const prefix =
     contentTypeName && !isBaseType(contentTypeName) ? `${contentTypeName}__` : '';
   const commonFragments = buildCommonFragments();
-  const taxonomyField = taxonomyEnabled
-    ? [`${prefix}itemMetadata:_itemMetadata { categories }`]
-    : [];
+  const taxonomyField =
+    taxonomyEnabled ? [`${prefix}itemMetadata:_itemMetadata { categories }`] : [];
 
   if (baseType === '_image') {
     return {

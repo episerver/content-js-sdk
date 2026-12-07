@@ -11,7 +11,12 @@ import { exec } from './utils.js';
 
 const spinner = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn() }));
 
-vi.mock('@clack/prompts', () => ({ spinner: () => spinner, note: vi.fn(), outro: vi.fn(), log: { info: vi.fn() } }));
+vi.mock('@clack/prompts', () => ({
+  spinner: () => spinner,
+  note: vi.fn(),
+  outro: vi.fn(),
+  log: { info: vi.fn() },
+}));
 
 vi.mock('./gitignore.js', () => ({ ensureGitIgnored: vi.fn() }));
 
@@ -35,8 +40,10 @@ let projectDir: string;
 
 const projectPath = (relativePath: string) => path.join(projectDir, relativePath);
 const exists = (relativePath: string) => fs.existsSync(projectPath(relativePath));
-const read = (relativePath: string) => fs.readFileSync(projectPath(relativePath), 'utf-8');
-const readScaffold = (name: string) => fs.readFileSync(path.join(SCAFFOLD_DIR, name), 'utf-8');
+const read = (relativePath: string) =>
+  fs.readFileSync(projectPath(relativePath), 'utf-8');
+const readScaffold = (name: string) =>
+  fs.readFileSync(path.join(SCAFFOLD_DIR, name), 'utf-8');
 const readScripts = () => JSON.parse(read('package.json')).scripts ?? {};
 
 function writeProjectFile(relativePath: string, content = ''): void {
@@ -46,7 +53,10 @@ function writeProjectFile(relativePath: string, content = ''): void {
 
 beforeEach(() => {
   projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cms-create-app-augment-'));
-  writeProjectFile('package.json', JSON.stringify({ name: 'app', dependencies: { next: '16.0.0' } }));
+  writeProjectFile(
+    'package.json',
+    JSON.stringify({ name: 'app', dependencies: { next: '16.0.0' } }),
+  );
   vi.spyOn(process, 'cwd').mockReturnValue(projectDir);
 });
 
@@ -61,7 +71,11 @@ describe('augmentProject', () => {
   it('installs the SDK as a dependency and the CLI as a dev dependency', async () => {
     await augmentProject({ ...OPTIONS, packageManager: 'pnpm' });
 
-    expect(vi.mocked(exec).mock.calls.map(([command, cwd]) => [command.split(/\s+/).join(' '), cwd])).toEqual([
+    expect(
+      vi
+        .mocked(exec)
+        .mock.calls.map(([command, cwd]) => [command.split(/\s+/).join(' '), cwd]),
+    ).toEqual([
       ['pnpm add @optimizely/cms-sdk', projectDir],
       ['pnpm add -D @optimizely/cms-cli', projectDir],
     ]);
@@ -123,7 +137,12 @@ describe('augmentProject', () => {
   });
 
   it('preserves existing files', async () => {
-    const existing = ['optimizely.config.mjs', '.env', 'lib/optimizely.ts', 'app/[...slug]/page.tsx'];
+    const existing = [
+      'optimizely.config.mjs',
+      '.env',
+      'lib/optimizely.ts',
+      'app/[...slug]/page.tsx',
+    ];
 
     existing.forEach(it => writeProjectFile(it, 'custom'));
 
@@ -139,7 +158,10 @@ describe('augmentProject', () => {
   });
 
   it('keeps an existing opti-push script', async () => {
-    writeProjectFile('package.json', JSON.stringify({ scripts: { 'opti-push': 'custom push' } }));
+    writeProjectFile(
+      'package.json',
+      JSON.stringify({ scripts: { 'opti-push': 'custom push' } }),
+    );
 
     await augmentProject(OPTIONS);
 
@@ -162,7 +184,9 @@ describe('augmentProject', () => {
 
     await augmentProject(OPTIONS);
 
-    expect(spinner.stop).toHaveBeenCalledWith('Failed to install packages. Run install manually.');
+    expect(spinner.stop).toHaveBeenCalledWith(
+      'Failed to install packages. Run install manually.',
+    );
     expect(exists('optimizely.config.mjs')).toBe(true);
     expect(readScripts()).not.toHaveProperty('opti-push');
     expect(p.outro).toHaveBeenCalled();

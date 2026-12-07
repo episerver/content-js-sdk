@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, test, expectTypeOf } from 'vitest';
-import { GraphClient, createTypedClient, createTypedClientFromRegistry } from '../index.js';
+import {
+  GraphClient,
+  createTypedClient,
+  createTypedClientFromRegistry,
+} from '../index.js';
 import type { TypedOrderBy } from '../index.js';
 import { contentType, initContentTypeRegistry } from '../../model/index.js';
 import { metadataResponse, stubGraph } from './helpers.js';
@@ -77,7 +81,9 @@ describe('createTypedClient', () => {
 
     stubGraph(client, {
       metadata: metadataResponse(['NewsPage']),
-      content: { _Content: { items: [{ _id: '1', _metadata: { types: ['NewsPage'] } }] } },
+      content: {
+        _Content: { items: [{ _id: '1', _metadata: { types: ['NewsPage'] } }] },
+      },
     });
 
     const result = await typed.news.getByPath('/news/post-1');
@@ -141,7 +147,9 @@ describe('TypedOrderBy', () => {
   });
 
   test('accepts _itemMetadata fields', () => {
-    expectTypeOf<{ _itemMetadata: { displayName: 'ASC' } }>().toMatchTypeOf<NewsOrderBy>();
+    expectTypeOf<{
+      _itemMetadata: { displayName: 'ASC' };
+    }>().toMatchTypeOf<NewsOrderBy>();
   });
 
   test('accepts _modified system field', () => {
@@ -149,8 +157,10 @@ describe('TypedOrderBy', () => {
   });
 
   test('accepts mixed richText property and metadata', () => {
-    expectTypeOf<{ body: { html: 'ASC' }, _metadata: { published: 'DESC' } }>()
-      .toMatchTypeOf<NewsOrderBy>();
+    expectTypeOf<{
+      body: { html: 'ASC' };
+      _metadata: { published: 'DESC' };
+    }>().toMatchTypeOf<NewsOrderBy>();
   });
 
   test('accepts link property as nested orderBy', () => {
@@ -171,13 +181,15 @@ describe('TypedOrderBy', () => {
 
   test('orderBy option is accepted by getItems', () => {
     const typed = createTypedClient(client, { news: NewsPage });
-    expectTypeOf<{ orderBy: { body: { html: 'DESC' } } }>()
-      .toMatchTypeOf<NonNullable<Parameters<typeof typed.news.getItems>[1]>>();
+    expectTypeOf<{ orderBy: { body: { html: 'DESC' } } }>().toMatchTypeOf<
+      NonNullable<Parameters<typeof typed.news.getItems>[1]>
+    >();
   });
 
   test('orderBy option is not accepted by getPath', () => {
     const typed = createTypedClient(client, { news: NewsPage });
-    expectTypeOf<NonNullable<Parameters<typeof typed.news.getPath>[1]>>()
-      .not.toHaveProperty('orderBy');
+    expectTypeOf<
+      NonNullable<Parameters<typeof typed.news.getPath>[1]>
+    >().not.toHaveProperty('orderBy');
   });
 });

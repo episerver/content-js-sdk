@@ -36,7 +36,10 @@ import {
   ctString,
   ctWithCollision,
 } from '@/components/with-repeated-properties';
-import { initContentTypeRegistry, initDisplayTemplateRegistry } from '@optimizely/cms-sdk';
+import {
+  initContentTypeRegistry,
+  initDisplayTemplateRegistry,
+} from '@optimizely/cms-sdk';
 import { initReactComponentRegistry } from '@optimizely/cms-sdk/react/server';
 
 initContentTypeRegistry([

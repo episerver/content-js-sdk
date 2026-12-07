@@ -140,7 +140,9 @@ describe('Context Configuration', () => {
       configureAdapter(unconfigured);
 
       expect(() => getContextData('locale')).toThrow('Context adapter not configured');
-      expect(() => setContextData('locale', 'en')).toThrow('Context adapter not configured');
+      expect(() => setContextData('locale', 'en')).toThrow(
+        'Context adapter not configured',
+      );
     });
   });
 

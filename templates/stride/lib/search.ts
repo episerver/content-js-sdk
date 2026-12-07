@@ -42,7 +42,9 @@ const extractSearchableText = (item: RawSearchableItem | null) => {
   };
 };
 
-const flattenNavigation = (items: NavigationItem[]): Array<{ displayName: string; url: string }> =>
+const flattenNavigation = (
+  items: NavigationItem[],
+): Array<{ displayName: string; url: string }> =>
   items
     .filter(item => item.displayName !== 'Overview')
     .flatMap(item => [
@@ -50,7 +52,10 @@ const flattenNavigation = (items: NavigationItem[]): Array<{ displayName: string
       ...(item.items?.length ? flattenNavigation(item.items) : []),
     ]);
 
-const createFallbackContent = (page: { displayName: string; url: string }): SearchableContent => ({
+const createFallbackContent = (page: {
+  displayName: string;
+  url: string;
+}): SearchableContent => ({
   key: '',
   displayName: page.displayName,
   url: page.url,
@@ -151,4 +156,3 @@ export const searchContent = (
 
   return scoredResults.filter(item => item.score > 0).sort((a, b) => b.score - a.score);
 };
-

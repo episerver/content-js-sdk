@@ -61,9 +61,7 @@ export function FormValidationProvider({ children }: { children: ReactNode }) {
     createFormController({ submission: createSubmissionStore() }),
   );
 
-  return (
-    <FormControllerProvider value={controller}>{children}</FormControllerProvider>
-  );
+  return <FormControllerProvider value={controller}>{children}</FormControllerProvider>;
 }
 
 function useControllerValue<T>(

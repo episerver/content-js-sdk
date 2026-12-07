@@ -166,7 +166,10 @@ describe('steps', () => {
     const controller = createFormController({
       submission: createSubmissionStore(),
       stepIds: [['a'], ['b'], ['c'], ['d'], ['e']],
-      stepRules: { getJumpTarget: () => null, isStepVisible: ids => !['b', 'd'].includes(ids[0]) },
+      stepRules: {
+        getJumpTarget: () => null,
+        isStepVisible: ids => !['b', 'd'].includes(ids[0]),
+      },
       effects: effects(),
     });
 
@@ -181,7 +184,10 @@ describe('steps', () => {
   });
 
   test('a form without steps stays on its only step', () => {
-    const controller = createFormController({ submission: createSubmissionStore(), effects: effects() });
+    const controller = createFormController({
+      submission: createSubmissionStore(),
+      effects: effects(),
+    });
 
     controller.nextStep();
 
@@ -261,7 +267,11 @@ describe('submit', () => {
 
     await controller.submit(new FormData());
 
-    expect(submission.getSnapshot()).toMatchObject({ status: 'error', error: undefined, errorMessage: undefined });
+    expect(submission.getSnapshot()).toMatchObject({
+      status: 'error',
+      error: undefined,
+      errorMessage: undefined,
+    });
     expect(controller.getSnapshot().resetToken).toBe(0);
     expect(formEffects.scrollToElementId).not.toHaveBeenCalled();
   });
@@ -270,12 +280,20 @@ describe('submit', () => {
     fetchMock.mockResolvedValue({ ok: true });
     const submitHandler = vi.fn(async () => {});
 
-    await createFormController({ submission: createSubmissionStore(), effects: effects() }).submit(new FormData());
-    await createFormController({ submission: createSubmissionStore(), submitHandler, effects: effects() }).submit(
-      new FormData(),
-    );
+    await createFormController({
+      submission: createSubmissionStore(),
+      effects: effects(),
+    }).submit(new FormData());
+    await createFormController({
+      submission: createSubmissionStore(),
+      submitHandler,
+      effects: effects(),
+    }).submit(new FormData());
 
-    expect(fetchMock).toHaveBeenCalledWith('', { method: 'POST', body: expect.any(FormData) });
+    expect(fetchMock).toHaveBeenCalledWith('', {
+      method: 'POST',
+      body: expect.any(FormData),
+    });
     expect(submitHandler).toHaveBeenCalledWith(expect.any(FormData), { action: '' });
   });
 
@@ -284,7 +302,11 @@ describe('submit', () => {
 
     const formEffects = effects();
     const submission = createSubmissionStore();
-    const controller = createFormController({ submission, scrollToOnSuccess: false, effects: formEffects });
+    const controller = createFormController({
+      submission,
+      scrollToOnSuccess: false,
+      effects: formEffects,
+    });
 
     await controller.submit(new FormData());
 
@@ -294,7 +316,10 @@ describe('submit', () => {
 
   test('a field revealed after it unregistered is skipped, and the reveal still clears', async () => {
     const formEffects = effects();
-    const controller = createFormController({ submission: createSubmissionStore(), effects: formEffects });
+    const controller = createFormController({
+      submission: createSubmissionStore(),
+      effects: formEffects,
+    });
 
     controller.registerField('email', {} as HTMLElement, () => false);
     await controller.submit(new FormData());
@@ -397,7 +422,11 @@ describe('submit', () => {
     let finish = () => {};
     const submitHandler = vi.fn(() => new Promise<void>(resolve => (finish = resolve)));
     const submission = createSubmissionStore();
-    const controller = createFormController({ submission, submitHandler, effects: effects() });
+    const controller = createFormController({
+      submission,
+      submitHandler,
+      effects: effects(),
+    });
 
     const first = controller.submit(new FormData());
     expect(submission.getSnapshot().isSubmitting).toBe(true);
@@ -458,7 +487,10 @@ describe('submit', () => {
     controller.update({ scrollToOnError: 'form-top' });
     await controller.submit(new FormData());
 
-    expect(fetchMock).toHaveBeenCalledWith('https://example.com/submit', expect.anything());
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://example.com/submit',
+      expect.anything(),
+    );
   });
 
   test('scrollToOnSuccess defaults to the alert, and errors scroll where asked', async () => {

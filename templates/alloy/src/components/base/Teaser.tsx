@@ -125,11 +125,7 @@ function Teaser({ content, displaySettings }: TeaserProps) {
     );
   }
 
-  return (
-    <div className='h-[calc(100%-1rem)] mb-4'>
-      {teaserContent}
-    </div>
-  );
+  return <div className='h-[calc(100%-1rem)] mb-4'>{teaserContent}</div>;
 }
 
 export default Teaser;

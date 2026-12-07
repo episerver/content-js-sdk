@@ -25,11 +25,14 @@ describe('validateApplications', () => {
     );
   });
 
-  test.each(['key', 'displayName', 'type'])('rejects an application without %s', field => {
-    expect(() => validate([app, { ...app, [field]: undefined }])).toThrow(
-      `Error in applications: Application at index 1 has an empty or missing "${field}" field`,
-    );
-  });
+  test.each(['key', 'displayName', 'type'])(
+    'rejects an application without %s',
+    field => {
+      expect(() => validate([app, { ...app, [field]: undefined }])).toThrow(
+        `Error in applications: Application at index 1 has an empty or missing "${field}" field`,
+      );
+    },
+  );
 
   test('rejects a whitespace-only required field', () => {
     expect(() => validate([{ ...app, displayName: '  ' }])).toThrow(
@@ -40,6 +43,8 @@ describe('validateApplications', () => {
   test('rejects a host without authority', () => {
     expect(() =>
       validate([{ ...app, hosts: [{ authority: 'example.com' }, { locale: 'en' }] }]),
-    ).toThrow('Error in hosts: Host at index 1 has an empty or missing "authority" field');
+    ).toThrow(
+      'Error in hosts: Host at index 1 has an empty or missing "authority" field',
+    );
   });
 });

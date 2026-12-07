@@ -45,7 +45,10 @@ describe('config push', () => {
 
   const push = (...args: string[]) => ConfigPush.run(args, import.meta.url);
 
-  const writeConfig = (config: Record<string, unknown> = {}, components = [hero, banner]) =>
+  const writeConfig = (
+    config: Record<string, unknown> = {},
+    components = [hero, banner],
+  ) =>
     writeProject(
       tempDir,
       {
@@ -86,7 +89,9 @@ describe('config push', () => {
 
     await expect(push(missing)).rejects.toThrow(ExitError);
 
-    expect(printed(consoleSpies.error)).toContain(`Configuration file not found: ${missing}`);
+    expect(printed(consoleSpies.error)).toContain(
+      `Configuration file not found: ${missing}`,
+    );
   });
 
   test.each([
@@ -109,13 +114,18 @@ describe('config push', () => {
 
     const errors = printed(consoleSpies.error);
     expect(errors).toContain('Invalid content type configuration (1 issue found):');
-    expect(errors).toContain('Content type "Page", property "body" (content): missing type constraints.');
+    expect(errors).toContain(
+      'Content type "Page", property "body" (content): missing type constraints.',
+    );
     expect(errors).toContain('Nothing was pushed to the CMS.');
     expect(createApiClient).not.toHaveBeenCalled();
   });
 
   test('uses plural wording for several constraint issues', async () => {
-    const configPath = await writeConfig({}, [unconstrained('Page'), unconstrained('Article')]);
+    const configPath = await writeConfig({}, [
+      unconstrained('Page'),
+      unconstrained('Article'),
+    ]);
 
     await expect(push(configPath)).rejects.toThrow(ExitError);
 
@@ -125,7 +135,9 @@ describe('config push', () => {
   });
 
   test('requires content when an application has no entryPoint', async () => {
-    const configPath = await writeConfig({ applications: [{ ...site, entryPoint: undefined }] });
+    const configPath = await writeConfig({
+      applications: [{ ...site, entryPoint: undefined }],
+    });
 
     await expect(push(configPath)).rejects.toThrow(ExitError);
 
@@ -138,9 +150,13 @@ describe('config push', () => {
   test('exits on --only keys that match nothing in the config', async () => {
     const configPath = await writeConfig();
 
-    await expect(push(configPath, '--only', 'Hero,Nope,Missing')).rejects.toThrow(ExitError);
+    await expect(push(configPath, '--only', 'Hero,Nope,Missing')).rejects.toThrow(
+      ExitError,
+    );
 
-    expect(printed(consoleSpies.error)).toContain('Unknown keys in --only: Nope, Missing');
+    expect(printed(consoleSpies.error)).toContain(
+      'Unknown keys in --only: Nope, Missing',
+    );
     expect(createApiClient).not.toHaveBeenCalled();
   });
 
@@ -170,12 +186,16 @@ describe('config push', () => {
         { key: 'layout', displayName: 'Layout', sortOrder: 2 },
       ],
     });
-    expect(printed(consoleSpies.log)).toContain('Property Groups found: [Content, Layout]');
+    expect(printed(consoleSpies.log)).toContain(
+      'Property Groups found: [Content, Layout]',
+    );
   });
 
   test('syncs locales and checks applications on a full push', async () => {
     const configPath = await writeConfig({ locale: ['en'], applications: [site] });
-    client.GET.mockResolvedValue(apiResponse({ data: { items: [{ key: 'en', isEnabled: true }] } }));
+    client.GET.mockResolvedValue(
+      apiResponse({ data: { items: [{ key: 'en', isEnabled: true }] } }),
+    );
 
     await push(configPath);
 
@@ -206,8 +226,13 @@ describe('config push', () => {
     await push(configPath, '--output', outputPath, '--dryRun');
 
     const written = JSON.parse(await readFile(outputPath, 'utf-8'));
-    expect(written.contentTypes.map((it: { key: string }) => it.key)).toEqual(['Hero', 'Banner']);
-    expect(printed(consoleSpies.info)).toContain(`Configuration file written to '${outputPath}'`);
+    expect(written.contentTypes.map((it: { key: string }) => it.key)).toEqual([
+      'Hero',
+      'Banner',
+    ]);
+    expect(printed(consoleSpies.info)).toContain(
+      `Configuration file written to '${outputPath}'`,
+    );
   });
 
   test('exits when --output cannot be written', async () => {
@@ -216,7 +241,9 @@ describe('config push', () => {
 
     await expect(push(configPath, '--output', outputPath)).rejects.toThrow(ExitError);
 
-    expect(printed(consoleSpies.error)).toContain(`Failed to write output file: ${outputPath}`);
+    expect(printed(consoleSpies.error)).toContain(
+      `Failed to write output file: ${outputPath}`,
+    );
     expect(client.POST).not.toHaveBeenCalled();
   });
 
@@ -279,7 +306,9 @@ describe('config push', () => {
 
     await expect(push(configPath)).rejects.toThrow(ExitError);
 
-    expect(printed(consoleSpies.error)).toContain('The server did not respond with any content');
+    expect(printed(consoleSpies.error)).toContain(
+      'The server did not respond with any content',
+    );
   });
 
   test('prints outcomes and exits on translated import errors', async () => {

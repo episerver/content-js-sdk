@@ -5,16 +5,53 @@ import type { InferredContentReference } from '../../infer.js';
 const assetBase = 'https://assets.local-cms.com/0a2f4b27/cmp_73d48db0';
 
 const renditions = [
-  { Id: 'thumb', Name: 'Thumbnail', Url: `${assetBase}_thumbnail_100x100.jpg`, Width: 100, Height: 100 },
-  { Id: 'small', Name: 'Small', Url: `${assetBase}_small_256x256.jpg`, Width: 256, Height: 256 },
-  { Id: 'medium', Name: 'Medium', Url: `${assetBase}_medium_512x512.jpg`, Width: 512, Height: 512 },
-  { Id: 'medium2', Name: 'Medium 2', Url: `${assetBase}_medium_512x341.jpg`, Width: 512, Height: 341 },
-  { Id: 'large', Name: 'Large', Url: `${assetBase}_large_1920x1920.jpg`, Width: 1920, Height: 1920 },
+  {
+    Id: 'thumb',
+    Name: 'Thumbnail',
+    Url: `${assetBase}_thumbnail_100x100.jpg`,
+    Width: 100,
+    Height: 100,
+  },
+  {
+    Id: 'small',
+    Name: 'Small',
+    Url: `${assetBase}_small_256x256.jpg`,
+    Width: 256,
+    Height: 256,
+  },
+  {
+    Id: 'medium',
+    Name: 'Medium',
+    Url: `${assetBase}_medium_512x512.jpg`,
+    Width: 512,
+    Height: 512,
+  },
+  {
+    Id: 'medium2',
+    Name: 'Medium 2',
+    Url: `${assetBase}_medium_512x341.jpg`,
+    Width: 512,
+    Height: 341,
+  },
+  {
+    Id: 'large',
+    Name: 'Large',
+    Url: `${assetBase}_large_1920x1920.jpg`,
+    Width: 1920,
+    Height: 1920,
+  },
 ];
 
 const imageAsset = (item: Record<string, unknown> = {}): InferredContentReference => ({
   key: 'asset-0',
-  url: { type: null, default: `${assetBase}.jpg`, hierarchical: null, internal: null, graph: null, base: null },
+  url: {
+    type: null,
+    default: `${assetBase}.jpg`,
+    hierarchical: null,
+    internal: null,
+    graph: null,
+    base: null,
+  },
   item: {
     __typename: 'cmp_PublicImageAsset',
     Url: `${assetBase}.jpg`,
@@ -31,11 +68,18 @@ const imageAsset = (item: Record<string, unknown> = {}): InferredContentReferenc
   } as InferredContentReference['item'],
 });
 
-const assetOfType = (__typename: string) => ({ ...imageAsset(), item: { __typename } }) as InferredContentReference;
+const assetOfType = (__typename: string) =>
+  ({ ...imageAsset(), item: { __typename } }) as InferredContentReference;
 
 const page = { __typename: 'TestPage' };
-const previewPage = { __typename: 'TestPage', __context: { edit: true, preview_token: 'token-123' } };
-const tokenPage = { ...previewPage, __context: { ...previewPage.__context, media_token: 'token-123' } };
+const previewPage = {
+  __typename: 'TestPage',
+  __context: { edit: true, preview_token: 'token-123' },
+};
+const tokenPage = {
+  ...previewPage,
+  __context: { ...previewPage.__context, media_token: 'token-123' },
+};
 
 describe('getSrcset', () => {
   test('lists each rendition width once, keeping the first rendition of a width', () => {

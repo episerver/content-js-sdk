@@ -106,9 +106,27 @@ describe('resolveTaxonomy: true', () => {
         isAvailable: null,
         isSelectable: null,
         path: [
-          { key: 'term-region', displayName: 'Region', description: null, taxonomy: null, usage: null },
-          { key: 'term-europe', displayName: 'Europe', description: null, taxonomy: null, usage: null },
-          { key: 'term-nordic', displayName: 'Nordic', description: 'Nordic countries', taxonomy: 'Region', usage: null },
+          {
+            key: 'term-region',
+            displayName: 'Region',
+            description: null,
+            taxonomy: null,
+            usage: null,
+          },
+          {
+            key: 'term-europe',
+            displayName: 'Europe',
+            description: null,
+            taxonomy: null,
+            usage: null,
+          },
+          {
+            key: 'term-nordic',
+            displayName: 'Nordic',
+            description: 'Nordic countries',
+            taxonomy: 'Region',
+            usage: null,
+          },
         ],
       },
     ]);
@@ -148,7 +166,15 @@ describe('resolveTaxonomy: true', () => {
         sortOrder: null,
         isAvailable: null,
         isSelectable: null,
-        path: [{ key: 'term-deleted', displayName: null, description: null, taxonomy: null, usage: null }],
+        path: [
+          {
+            key: 'term-deleted',
+            displayName: null,
+            description: null,
+            taxonomy: null,
+            usage: null,
+          },
+        ],
       },
     ]);
   });
@@ -184,7 +210,13 @@ describe('resolveTaxonomy: true', () => {
     const result: any = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
 
     expect(result._metadata.resolvedCategories[0].path).toEqual([
-      { key: 'term-root', displayName: 'Root Category', description: null, taxonomy: null, usage: null },
+      {
+        key: 'term-root',
+        displayName: 'Root Category',
+        description: null,
+        taxonomy: null,
+        usage: null,
+      },
     ]);
   });
 });
@@ -215,7 +247,10 @@ describe('category keys', () => {
 
     expect(result._metadata.categories).toEqual(['term-a']);
     expect(taxonomyCalls()[0][1]).toEqual({ keys: ['term-a'], locale: 'en' });
-    expect(result._metadata.resolvedCategories[0]).toMatchObject({ key: 'term-a', displayName: 'A' });
+    expect(result._metadata.resolvedCategories[0]).toMatchObject({
+      key: 'term-a',
+      displayName: 'A',
+    });
   });
 });
 
@@ -225,17 +260,32 @@ describe('ancestor resolution', () => {
       categories: ['term-c'],
       taxonomyTerms: [
         { key: 'term-c', displayName: 'C', parent: 'taxonomy/term-b' },
-        { key: 'term-b', displayName: 'B', taxonomy: 'Region', parent: 'taxonomy/term-a' },
+        {
+          key: 'term-b',
+          displayName: 'B',
+          taxonomy: 'Region',
+          parent: 'taxonomy/term-a',
+        },
         { key: 'term-a', displayName: 'A', parent: null },
       ],
     });
 
     const result: any = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
 
-    expect(taxonomyCalls().map(call => call[1].keys)).toEqual([['term-c'], ['term-b'], ['term-a']]);
+    expect(taxonomyCalls().map(call => call[1].keys)).toEqual([
+      ['term-c'],
+      ['term-b'],
+      ['term-a'],
+    ]);
     expect(result._metadata.resolvedCategories[0].path).toEqual([
       { key: 'term-a', displayName: 'A', description: null, taxonomy: null, usage: null },
-      { key: 'term-b', displayName: 'B', description: null, taxonomy: 'Region', usage: null },
+      {
+        key: 'term-b',
+        displayName: 'B',
+        description: null,
+        taxonomy: 'Region',
+        usage: null,
+      },
       { key: 'term-c', displayName: 'C', description: null, taxonomy: null, usage: null },
     ]);
   });
@@ -252,7 +302,10 @@ describe('ancestor resolution', () => {
     const result: any = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
 
     expect(taxonomyCalls()).toHaveLength(2);
-    expect(pathKeys(result._metadata.resolvedCategories[0])).toEqual(['term-b', 'term-a']);
+    expect(pathKeys(result._metadata.resolvedCategories[0])).toEqual([
+      'term-b',
+      'term-a',
+    ]);
   });
 
   test('stops at a cycle in object parents', async () => {
@@ -262,14 +315,21 @@ describe('ancestor resolution', () => {
         {
           key: 'term-a',
           displayName: 'A',
-          parent: { key: 'term-b', displayName: 'B', parent: { key: 'term-a', displayName: 'A' } },
+          parent: {
+            key: 'term-b',
+            displayName: 'B',
+            parent: { key: 'term-a', displayName: 'A' },
+          },
         },
       ],
     });
 
     const result: any = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
 
-    expect(pathKeys(result._metadata.resolvedCategories[0])).toEqual(['term-b', 'term-a']);
+    expect(pathKeys(result._metadata.resolvedCategories[0])).toEqual([
+      'term-b',
+      'term-a',
+    ]);
   });
 
   test('caps the ancestor walk at 20 levels', async () => {
@@ -300,7 +360,10 @@ describe('ancestor resolution', () => {
 
     expect(taxonomyCalls().map(call => call[1].keys.length)).toEqual([100, 50]);
     expect(result._metadata.resolvedCategories).toHaveLength(150);
-    expect(result._metadata.resolvedCategories[149]).toMatchObject({ key: 'term-149', displayName: 'T149' });
+    expect(result._metadata.resolvedCategories[149]).toMatchObject({
+      key: 'term-149',
+      displayName: 'T149',
+    });
   });
 });
 
@@ -334,7 +397,9 @@ describe('resolveTaxonomy with taxonomy disabled', () => {
     client = new GraphClient('test-key', { fragment: { taxonomy: 'off' } });
     mockRequest = stubGraph(client, {
       metadata: metadataResponse(['ct1'], { taxonomyType: null }),
-      content: { _Content: { item: { __typename: 'ct1', _metadata: { types: ['ct1'] } } } },
+      content: {
+        _Content: { item: { __typename: 'ct1', _metadata: { types: ['ct1'] } } },
+      },
     });
 
     const result: any = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
@@ -373,7 +438,9 @@ describe('taxonomy term caching', () => {
 
     const result: any = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
 
-    expect(taxonomyCalls().map(call => call[1])).toEqual([{ keys: ['term-b'], locale: 'en' }]);
+    expect(taxonomyCalls().map(call => call[1])).toEqual([
+      { keys: ['term-b'], locale: 'en' },
+    ]);
     expect(result._metadata.resolvedCategories).toHaveLength(2);
     expect(result._metadata.resolvedCategories[0].key).toBe('term-a');
     expect(result._metadata.resolvedCategories[1].key).toBe('term-b');

@@ -16,19 +16,12 @@ function getErrorMessageType({
 
 const ignoreDataLossWarningsMessage =
   "Use the 'ignoreDataLossWarnings' option to apply the changes anyway.";
-const useForceFlagMessage =
-  "Use the '--force' flag to apply the changes anyway.";
+const useForceFlagMessage = "Use the '--force' flag to apply the changes anyway.";
 
-function getErrorMessage(
-  errorType: IncomingErrorType,
-  message: string,
-): string {
+function getErrorMessage(errorType: IncomingErrorType, message: string): string {
   switch (errorType) {
     case IncomingErrorType.DataLossWarning:
-      return message?.replace(
-        ignoreDataLossWarningsMessage,
-        useForceFlagMessage,
-      );
+      return message?.replace(ignoreDataLossWarningsMessage, useForceFlagMessage);
     default:
       return message ?? '';
   }

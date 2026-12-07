@@ -2,7 +2,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { copyTemplate, getScaffoldDir } from './template.js';
 
 const SDK = '@optimizely/cms-sdk';
@@ -10,7 +19,12 @@ const CLI = '@optimizely/cms-cli';
 
 // copyTemplate only reads from templates/<name>, so the fixture is written there
 const FIXTURE_NAME = '__test-fixture__';
-const FIXTURE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'templates', FIXTURE_NAME);
+const FIXTURE_DIR = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  'templates',
+  FIXTURE_NAME,
+);
 const FIXTURE_PACKAGE = {
   name: 'fixture',
   dependencies: { [SDK]: '^1.0.0', next: '16.0.0' },
@@ -47,8 +61,10 @@ function writeFixtureFile(relativePath: string, content = ''): void {
   fs.writeFileSync(filePath, content);
 }
 
-const targetExists = (relativePath: string) => fs.existsSync(path.join(targetDir, relativePath));
-const readTarget = (relativePath: string) => fs.readFileSync(path.join(targetDir, relativePath), 'utf-8');
+const targetExists = (relativePath: string) =>
+  fs.existsSync(path.join(targetDir, relativePath));
+const readTarget = (relativePath: string) =>
+  fs.readFileSync(path.join(targetDir, relativePath), 'utf-8');
 const removeFixture = () => fs.rmSync(FIXTURE_DIR, { recursive: true, force: true });
 
 beforeEach(() => {
@@ -135,15 +151,32 @@ describe('copyTemplate', () => {
   it('throws for an unknown template', async () => {
     stubRegistry({});
 
-    await expect(copyTemplate('does-not-exist', targetDir, 'my-app')).rejects.toThrow('Template "does-not-exist" not found');
+    await expect(copyTemplate('does-not-exist', targetDir, 'my-app')).rejects.toThrow(
+      'Template "does-not-exist" not found',
+    );
   });
 
   it('skips excluded entries at every level', async () => {
-    const excluded = ['node_modules', '.next', '.tanstack', 'certificates', 'next-env.d.ts', '.npmrc', 'src/node_modules'];
+    const excluded = [
+      'node_modules',
+      '.next',
+      '.tanstack',
+      'certificates',
+      'next-env.d.ts',
+      '.npmrc',
+      'src/node_modules',
+    ];
 
-    ['node_modules/pkg/index.js', '.next/cache', '.tanstack/tmp', 'certificates/key.pem', 'next-env.d.ts', '.npmrc', 'src/node_modules/pkg/index.js', 'src/index.ts'].forEach(it =>
-      writeFixtureFile(it),
-    );
+    [
+      'node_modules/pkg/index.js',
+      '.next/cache',
+      '.tanstack/tmp',
+      'certificates/key.pem',
+      'next-env.d.ts',
+      '.npmrc',
+      'src/node_modules/pkg/index.js',
+      'src/index.ts',
+    ].forEach(it => writeFixtureFile(it));
     stubRegistry({});
 
     await copyFixture();
@@ -199,16 +232,19 @@ describe('copyTemplate', () => {
   it.each([
     [['.env.in', '.env.example', 'env.example', '.env.template'], '.env.in'],
     [['env.example', '.env.template'], 'env.example'],
-  ])('creates .env and .env.example from the first env candidate of %j', async (candidates, winner) => {
-    candidates.forEach(it => writeFixtureFile(it, `FROM=${it}\n`));
-    stubRegistry({});
+  ])(
+    'creates .env and .env.example from the first env candidate of %j',
+    async (candidates, winner) => {
+      candidates.forEach(it => writeFixtureFile(it, `FROM=${it}\n`));
+      stubRegistry({});
 
-    await copyFixture();
+      await copyFixture();
 
-    expect(readTarget('.env')).toBe(`FROM=${winner}\n`);
-    expect(readTarget('.env.example')).toBe(`FROM=${winner}\n`);
-    expect(targetExists(winner)).toBe(false);
-  });
+      expect(readTarget('.env')).toBe(`FROM=${winner}\n`);
+      expect(readTarget('.env.example')).toBe(`FROM=${winner}\n`);
+      expect(targetExists(winner)).toBe(false);
+    },
+  );
 
   it('keeps .env.example in place when it is the winning candidate', async () => {
     writeFixtureFile('.env.example', 'FROM=.env.example\n');
@@ -228,8 +264,12 @@ describe('copyTemplate', () => {
 
     await copyFixture();
 
-    expect(fetchMock).toHaveBeenCalledWith(`https://registry.npmjs.org/${SDK}/latest`, { signal: expect.any(AbortSignal) });
-    expect(fetchMock).toHaveBeenCalledWith(`https://registry.npmjs.org/${CLI}/latest`, { signal: expect.any(AbortSignal) });
+    expect(fetchMock).toHaveBeenCalledWith(`https://registry.npmjs.org/${SDK}/latest`, {
+      signal: expect.any(AbortSignal),
+    });
+    expect(fetchMock).toHaveBeenCalledWith(`https://registry.npmjs.org/${CLI}/latest`, {
+      signal: expect.any(AbortSignal),
+    });
   });
 });
 

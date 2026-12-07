@@ -17,7 +17,9 @@ describe('createJsonSubmitHandler', () => {
     const data = new FormData();
     data.append('email', 'someone@example.com');
 
-    await createJsonSubmitHandler('/api/submit', 'form-1')(data, { action: 'https://hook' });
+    await createJsonSubmitHandler('/api/submit', 'form-1')(data, {
+      action: 'https://hook',
+    });
 
     expect(fetchMock).toHaveBeenCalledWith('/api/submit', {
       method: 'POST',
@@ -40,7 +42,11 @@ describe('createJsonSubmitHandler', () => {
 
     await createJsonSubmitHandler('/api/submit')(data, { action: '' });
 
-    expect(sentBody()).toEqual({ targetUrl: '', payload: { choice: ['a', 'b', 'c'] }, formKey: '' });
+    expect(sentBody()).toEqual({
+      targetUrl: '',
+      payload: { choice: ['a', 'b', 'c'] },
+      formKey: '',
+    });
   });
 
   test('a failed response throws with the status', async () => {

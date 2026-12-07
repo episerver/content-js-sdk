@@ -3,7 +3,13 @@ import ora from 'ora';
 import Login from '../commands/login.js';
 import { getToken } from '../service/cmsRestClient.js';
 import { credentialErrors } from '../service/error.js';
-import { ExitError, mockExit, printed, silenceConsole, spinnerMessages } from './helpers.js';
+import {
+  ExitError,
+  mockExit,
+  printed,
+  silenceConsole,
+  spinnerMessages,
+} from './helpers.js';
 
 vi.mock('../service/cmsRestClient.js');
 vi.mock('ora', async () => ({
@@ -41,7 +47,11 @@ describe('login', () => {
 
     await login('--host', 'https://cms.example.com');
 
-    expect(getToken).toHaveBeenCalledWith('client-id', 'client-secret', 'https://cms.example.com');
+    expect(getToken).toHaveBeenCalledWith(
+      'client-id',
+      'client-secret',
+      'https://cms.example.com',
+    );
     expect(spinnerMessages(ora, 'succeed')).toEqual(['Your credentials are correct']);
     expect(consoleSpies.log).not.toHaveBeenCalled();
   });
@@ -78,6 +88,8 @@ describe('login', () => {
 
     await expect(login('--verbose')).rejects.toThrow('Token endpoint unreachable');
 
-    expect(printed(consoleSpies.error)).toContain('Error details: Token endpoint unreachable');
+    expect(printed(consoleSpies.error)).toContain(
+      'Error details: Token endpoint unreachable',
+    );
   });
 });

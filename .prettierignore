@@ -31,3 +31,7 @@ dist
 
 # Markdown files
 *.md
+
+# Generated files
+*.gen.ts
+packages/optimizely-cms-cli/src/service/apiSchema/openapi-schema-types.ts

@@ -86,7 +86,10 @@ describe('splitAttributes', () => {
   });
 
   test('border is an attribute on a table and a style elsewhere', () => {
-    expect(splitAttributes({ border: '1' }, 'table')).toEqual({ attributes: { border: '1' }, style: {} });
+    expect(splitAttributes({ border: '1' }, 'table')).toEqual({
+      attributes: { border: '1' },
+      style: {},
+    });
     expect(splitAttributes({ border: '1px solid' }, 'p')).toEqual({
       attributes: {},
       style: { border: '1px solid' },
@@ -94,7 +97,11 @@ describe('splitAttributes', () => {
   });
 
   test('malformed declarations in a style string are skipped', () => {
-    expect(splitAttributes({ style: 'color red; : 0; margin:; ;padding: 1px; background-color: #fff' }).style).toEqual({
+    expect(
+      splitAttributes({
+        style: 'color red; : 0; margin:; ;padding: 1px; background-color: #fff',
+      }).style,
+    ).toEqual({
       padding: '1px',
       backgroundColor: '#fff',
     });
@@ -114,7 +121,9 @@ describe('splitAttributes', () => {
   });
 
   test('a style string is parsed, and later CSS keys override it', () => {
-    expect(splitAttributes({ style: 'color: red; margin: 0', color: 'blue' }).style).toEqual({
+    expect(
+      splitAttributes({ style: 'color: red; margin: 0', color: 'blue' }).style,
+    ).toEqual({
       color: 'blue',
       margin: '0',
     });
@@ -139,16 +148,15 @@ describe('getRichTextElement', () => {
   });
 
   test('void elements are reported as self-closing', () => {
-    expect(['image', 'br', 'wbr', 'input'].map(type => element(type).selfClosing)).toEqual([
-      true,
-      true,
-      true,
-      true,
-    ]);
+    expect(
+      ['image', 'br', 'wbr', 'input'].map(type => element(type).selfClosing),
+    ).toEqual([true, true, true, true]);
   });
 
   test('an image keeps its source and dimension attributes', () => {
-    expect(element('image', { src: '/a.png', alt: 'A', width: '100' }).attributes).toMatchObject({
+    expect(
+      element('image', { src: '/a.png', alt: 'A', width: '100' }).attributes,
+    ).toMatchObject({
       src: '/a.png',
       alt: 'A',
       width: '100',
@@ -177,7 +185,9 @@ describe('getRichTextElement', () => {
     test('an image source gets the preview token when the preview opted in', () => {
       adapter.set('mediaToken', 'token');
 
-      expect(element('image', { src: '/a.png' }).attributes.src).toBe('/a.png?preview_token=token');
+      expect(element('image', { src: '/a.png' }).attributes.src).toBe(
+        '/a.png?preview_token=token',
+      );
     });
 
     test('an image without a source gets none', () => {
@@ -194,7 +204,9 @@ describe('getMarkTag', () => {
 
 describe('toStyleString', () => {
   test('styles are written as kebab-cased declarations', () => {
-    expect(toStyleString({ fontSize: '14px', color: 'red' })).toBe('font-size: 14px; color: red');
+    expect(toStyleString({ fontSize: '14px', color: 'red' })).toBe(
+      'font-size: 14px; color: red',
+    );
   });
 
   test('an empty style gives no string', () => {

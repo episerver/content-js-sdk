@@ -262,7 +262,8 @@ const BOOLEAN_ATTRIBUTES = new Set([
 ]);
 
 /** Whether an attribute is a boolean one, by its HTML name in any casing. */
-export const isBooleanAttribute = (name: string): boolean => BOOLEAN_ATTRIBUTES.has(name.toLowerCase());
+export const isBooleanAttribute = (name: string): boolean =>
+  BOOLEAN_ATTRIBUTES.has(name.toLowerCase());
 
 /** A boolean attribute is true when present, whatever its value — except the literal "false". */
 export const isAttributeSet = (value: unknown): boolean =>
@@ -285,7 +286,8 @@ const isHtmlAttributeContext = (key: string, elementType?: string): boolean =>
 // Also resolves old CMS shorthand keys missing the "text-" prefix ("decoration").
 const resolveCssProperty = (key: string): string | undefined => {
   const lowerKey = key.toLowerCase();
-  if (DUAL_PURPOSE_PROPERTIES.has(lowerKey) || CSS_PROPERTIES.has(lowerKey)) return lowerKey;
+  if (DUAL_PURPOSE_PROPERTIES.has(lowerKey) || CSS_PROPERTIES.has(lowerKey))
+    return lowerKey;
   if (CSS_PROPERTIES.has(`text-${lowerKey}`)) return `text-${lowerKey}`;
   return undefined;
 };
@@ -321,10 +323,14 @@ export function splitAttributes(
 ): SplitAttributes {
   return Object.entries(attributes).reduce<SplitAttributes>(
     (acc, [key, value]) => {
-      const cssKey = isHtmlAttributeContext(key, elementType) ? undefined : resolveCssProperty(key);
+      const cssKey =
+        isHtmlAttributeContext(key, elementType) ? undefined : resolveCssProperty(key);
 
       if (cssKey)
-        return { ...acc, style: { ...acc.style, [kebabToCamelCase(cssKey)]: String(value) } };
+        return {
+          ...acc,
+          style: { ...acc.style, [kebabToCamelCase(cssKey)]: String(value) },
+        };
       if (key === 'style' && typeof value === 'string')
         return { ...acc, style: { ...acc.style, ...parseStyleString(value) } };
       return { ...acc, attributes: { ...acc.attributes, [key]: value } };

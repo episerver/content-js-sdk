@@ -6,7 +6,8 @@ import { detectFramework, detectPackageManager, isExistingProject } from './dete
 
 let projectDir: string;
 
-const writeFile = (name: string, content = '') => fs.writeFileSync(path.join(projectDir, name), content);
+const writeFile = (name: string, content = '') =>
+  fs.writeFileSync(path.join(projectDir, name), content);
 const writePackage = (pkg: object) => writeFile('package.json', JSON.stringify(pkg));
 
 beforeEach(() => {
@@ -46,7 +47,8 @@ describe('detectFramework', () => {
     expect(detectFramework(projectDir)).toBeNull();
   });
 
-  it('returns null without a package.json', () => expect(detectFramework(projectDir)).toBeNull());
+  it('returns null without a package.json', () =>
+    expect(detectFramework(projectDir)).toBeNull());
 
   it('returns null for a malformed package.json', () => {
     writeFile('package.json', '{ not json');
@@ -73,7 +75,8 @@ describe('detectPackageManager', () => {
     expect(detectPackageManager(projectDir)).toBe('pnpm');
   });
 
-  it('defaults to npm without a lock file', () => expect(detectPackageManager(projectDir)).toBe('npm'));
+  it('defaults to npm without a lock file', () =>
+    expect(detectPackageManager(projectDir)).toBe('npm'));
 });
 
 describe('isExistingProject', () => {
@@ -83,5 +86,6 @@ describe('isExistingProject', () => {
     expect(isExistingProject(projectDir)).toBe(true);
   });
 
-  it('is false for an empty directory', () => expect(isExistingProject(projectDir)).toBe(false));
+  it('is false for an empty directory', () =>
+    expect(isExistingProject(projectDir)).toBe(false));
 });

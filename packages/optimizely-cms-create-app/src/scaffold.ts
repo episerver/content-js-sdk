@@ -57,7 +57,9 @@ export async function createProject(options: CreateOptions): Promise<void> {
       '# Configure your CMS credentials in .env',
       getRunCommand(packageManager, 'dev'),
       ...(canDeploy && !needsLockFile ? deployInstructions(packageManager) : []),
-      ...(addsWorkflow ? ['# Add the OPTIMIZELY_DXP_* values as GitHub repository secrets'] : []),
+      ...(addsWorkflow ?
+        ['# Add the OPTIMIZELY_DXP_* values as GitHub repository secrets']
+      : []),
     ].join('\n'),
     'Next steps',
   );
@@ -101,9 +103,13 @@ export async function createFreshProject(options: FreshCreateOptions): Promise<s
 
   p.log.info(`Creating ${fw.label} project...`);
   try {
-    exec(`${fw.createCommand} ${options.projectName}`, process.cwd(), { interactive: true });
+    exec(`${fw.createCommand} ${options.projectName}`, process.cwd(), {
+      interactive: true,
+    });
   } catch {
-    p.log.error(`Failed to create ${fw.label} project. Make sure ${fw.createCommand.split(' ')[1]} is available.`);
+    p.log.error(
+      `Failed to create ${fw.label} project. Make sure ${fw.createCommand.split(' ')[1]} is available.`,
+    );
     process.exit(1);
   }
 

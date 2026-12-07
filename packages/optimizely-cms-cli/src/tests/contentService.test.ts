@@ -67,7 +67,9 @@ describe('processContentWithApplications', () => {
   });
 
   test('treats a 403 lookup as existing content under the deterministic key', async () => {
-    client.GET.mockResolvedValue(apiResponse({ status: 403, error: { title: 'Forbidden' } }));
+    client.GET.mockResolvedValue(
+      apiResponse({ status: 403, error: { title: 'Forbidden' } }),
+    );
     const app = site();
 
     await processContentWithApplications([home], [app]);
@@ -78,7 +80,9 @@ describe('processContentWithApplications', () => {
 
   test('creates missing content under the root container after validating its type', async () => {
     respondByPath(client.GET, { '/contenttypes/{key}': apiResponse({ data: {} }) });
-    client.POST.mockResolvedValue(apiResponse({ status: 201, data: { key: 'created456' } }));
+    client.POST.mockResolvedValue(
+      apiResponse({ status: 201, data: { key: 'created456' } }),
+    );
     const app = site();
 
     await processContentWithApplications([{ ...home, locale: 'sv' }], [app]);
@@ -111,7 +115,9 @@ describe('processContentWithApplications', () => {
 
   test('uses the deterministic key when creation reports a 409 conflict', async () => {
     respondByPath(client.GET, { '/contenttypes/{key}': apiResponse({ data: {} }) });
-    client.POST.mockResolvedValue(apiResponse({ status: 409, error: { title: 'Conflict' } }));
+    client.POST.mockResolvedValue(
+      apiResponse({ status: 409, error: { title: 'Conflict' } }),
+    );
     const app = site();
 
     await processContentWithApplications([home], [app]);
@@ -131,7 +137,10 @@ describe('processContentWithApplications', () => {
   test('fails with the CMS error when creation is rejected', async () => {
     respondByPath(client.GET, { '/contenttypes/{key}': apiResponse({ data: {} }) });
     client.POST.mockResolvedValue(
-      apiResponse({ status: 400, error: { title: 'Bad Request', detail: 'Invalid name' } }),
+      apiResponse({
+        status: 400,
+        error: { title: 'Bad Request', detail: 'Invalid name' },
+      }),
     );
 
     await expect(processContentWithApplications([home], [])).rejects.toThrow(

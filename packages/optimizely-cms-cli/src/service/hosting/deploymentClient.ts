@@ -94,11 +94,17 @@ export function toLiveSiteUrl(slotUrl: string): string | undefined {
   return liveUrl.toString();
 }
 
-const parseApiResponse = <T>(action: string, status: number, text: string): ApiResponse<T> => {
+const parseApiResponse = <T>(
+  action: string,
+  status: number,
+  text: string,
+): ApiResponse<T> => {
   try {
     return JSON.parse(text) as ApiResponse<T>;
   } catch {
-    throw new hostingErrors.DeploymentApiError(action, status, ['The response was not valid JSON']);
+    throw new hostingErrors.DeploymentApiError(action, status, [
+      'The response was not valid JSON',
+    ]);
   }
 };
 
@@ -253,4 +259,3 @@ export function createDeploymentClient(
 
 /** Deployment API client created by `createDeploymentClient` */
 export type DeploymentClient = ReturnType<typeof createDeploymentClient>;
-

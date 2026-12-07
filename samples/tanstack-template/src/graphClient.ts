@@ -4,56 +4,44 @@ import {
   initDisplayTemplateRegistry,
   config,
   getClient,
-} from "@optimizely/cms-sdk";
-import { initReactComponentRegistry } from "@optimizely/cms-sdk/react/server";
+} from '@optimizely/cms-sdk';
+import { initReactComponentRegistry } from '@optimizely/cms-sdk/react/server';
 import AboutExperience, {
   AboutExperienceContentType,
-} from "./components/AboutExperience";
-import AboutUs, { AboutUsContentType } from "./components/AboutUs";
-import Article, { ArticleContentType } from "./components/Article";
-import Banner, { BannerContentType } from "./components/Banner";
-import BlankExperience from "./components/BlankExperience";
-import BlankSection from "./components/BlankSection";
-import BlogCard, { BlogCardContentType } from "./components/BlogCard";
-import BlogExperience, {
-  BlogExperienceContentType,
-} from "./components/BlogExperience";
-import CallToAction, {
-  CallToActionContentType,
-} from "./components/CallToAction";
-import FAQ, { FAQContentType } from "./components/FAQ";
-import { HeroContentType } from "./components/Hero";
-import Landing, { LandingPageContentType } from "./components/Landing";
+} from './components/AboutExperience';
+import AboutUs, { AboutUsContentType } from './components/AboutUs';
+import Article, { ArticleContentType } from './components/Article';
+import Banner, { BannerContentType } from './components/Banner';
+import BlankExperience from './components/BlankExperience';
+import BlankSection from './components/BlankSection';
+import BlogCard, { BlogCardContentType } from './components/BlogCard';
+import BlogExperience, { BlogExperienceContentType } from './components/BlogExperience';
+import CallToAction, { CallToActionContentType } from './components/CallToAction';
+import FAQ, { FAQContentType } from './components/FAQ';
+import { HeroContentType } from './components/Hero';
+import Landing, { LandingPageContentType } from './components/Landing';
 import LandingExperience, {
   LandingExperienceContentType,
-} from "./components/LandingExperience";
+} from './components/LandingExperience';
 import LandingSection, {
   LandingSectionContentType,
   LandingSectionDisplayTemplate,
-} from "./components/LandingSection";
-import Location, { LocationContentType } from "./components/Location";
-import MonthlySpecial, {
-  MonthlySpecialContentType,
-} from "./components/MonthlySpecial";
-import OfficeLocations, {
-  OfficeContentType,
-} from "./components/OfficeLocations";
-import SmallFeature, {
-  SmallFeatureContentType,
-} from "./components/SmallFeature";
+} from './components/LandingSection';
+import Location, { LocationContentType } from './components/Location';
+import MonthlySpecial, { MonthlySpecialContentType } from './components/MonthlySpecial';
+import OfficeLocations, { OfficeContentType } from './components/OfficeLocations';
+import SmallFeature, { SmallFeatureContentType } from './components/SmallFeature';
 import SmallFeatureGrid, {
   SmallFeatureGridContentType,
-} from "./components/SmallFeatureGrid";
+} from './components/SmallFeatureGrid';
 import Tile, {
   TileContentType,
   SquareTile,
   TileRowDisplayTemplate,
   TileColumnDisplayTemplate,
   SquareDisplayTemplate,
-} from "./components/Tile";
-import VideoFeature, {
-  VideoFeatureContentType,
-} from "./components/VideoFeature";
+} from './components/Tile';
+import VideoFeature, { VideoFeatureContentType } from './components/VideoFeature';
 
 initContentTypeRegistry([
   BlankExperienceContentType,
@@ -116,7 +104,7 @@ initDisplayTemplateRegistry([
 ]);
 
 config({
-  apiKey: process.env.OPTIMIZELY_GRAPH_SINGLE_KEY || "your api key here",
+  apiKey: process.env.OPTIMIZELY_GRAPH_SINGLE_KEY || 'your api key here',
   graphUrl: process.env.OPTIMIZELY_GRAPH_GATEWAY,
 });
 

@@ -50,7 +50,13 @@ describe('mapContentToManifest', () => {
       displayName: 'Banner 2',
     };
 
-    const contentTypes = [HeroComponentType, BannerComponentType, duplicate1, duplicateBanner, duplicate2];
+    const contentTypes = [
+      HeroComponentType,
+      BannerComponentType,
+      duplicate1,
+      duplicateBanner,
+      duplicate2,
+    ];
 
     const result = mapContentToManifest(contentTypes);
 
@@ -62,9 +68,13 @@ describe('mapContentToManifest', () => {
     expect(result[1].displayName).toBe('Banner Component'); // First occurrence
 
     // Should warn about both duplicate keys
-    expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('Duplicate content type keys found:'));
     expect(consoleWarnSpy).toHaveBeenCalledWith(
-      expect.stringMatching(/HeroComponent.*BannerComponent|BannerComponent.*HeroComponent/),
+      expect.stringContaining('Duplicate content type keys found:'),
+    );
+    expect(consoleWarnSpy).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /HeroComponent.*BannerComponent|BannerComponent.*HeroComponent/,
+      ),
     );
   });
 
@@ -160,6 +170,8 @@ describe('mapContentToManifest', () => {
   test('rejects an invalid content type key', () => {
     const invalid = { ...HeroComponentType, key: '1Hero' } as AnyContentType;
 
-    expect(() => mapContentToManifest([invalid])).toThrow('Invalid content type key: "1Hero"');
+    expect(() => mapContentToManifest([invalid])).toThrow(
+      'Invalid content type key: "1Hero"',
+    );
   });
 });

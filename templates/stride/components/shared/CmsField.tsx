@@ -65,7 +65,9 @@ export function CmsField<T>({
 
   const fieldPath = getFieldPath(field);
 
-  return cloneElement(children as ReactElement<Record<string, unknown>>, { 'data-epi-edit': fieldPath });
+  return cloneElement(children as ReactElement<Record<string, unknown>>, {
+    'data-epi-edit': fieldPath,
+  });
 }
 
 type CmsFieldsProps<T> = {

@@ -7,7 +7,7 @@ type Props = {
 
 export default function BlankExperience({ content }: Props) {
   return (
-    <main className="blank-experience">
+    <main className='blank-experience'>
       <OptimizelyComposition nodes={content.composition.nodes ?? []} />
     </main>
   );

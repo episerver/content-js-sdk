@@ -62,7 +62,9 @@ export function createSubmissionStore(): SubmissionStore {
     // Status and error move together, so a retry cannot leave the previous
     // attempt's message on screen next to a 'submitting' or 'success' state.
     setStatus: (status, error) =>
-      store.setState(() => submissionState(status, status === 'error' ? error : undefined)),
+      store.setState(() =>
+        submissionState(status, status === 'error' ? error : undefined),
+      ),
   };
 }
 
@@ -95,7 +97,9 @@ export type FormEffects = {
 const domEffects: FormEffects = {
   scrollToElementId(elementId) {
     if (typeof document === 'undefined') return;
-    document.getElementById(elementId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document
+      .getElementById(elementId)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   },
   revealField(element) {
     element.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -301,7 +305,11 @@ export function createFormController(options: FormControllerOptions): FormContro
 
     prevStep() {
       const previous = stepHistory.pop() ?? 0;
-      store.setState(state => ({ ...state, attemptedSubmit: false, currentStepIndex: previous }));
+      store.setState(state => ({
+        ...state,
+        attemptedSubmit: false,
+        currentStepIndex: previous,
+      }));
     },
 
     revealPendingField() {
@@ -386,10 +394,12 @@ export function createFormController(options: FormControllerOptions): FormContro
 
     const currentIds = stepIds[current] ?? [];
     const jumpTarget = currentIds.length ? stepRules?.getJumpTarget(currentIds) : null;
-    const jumpIndex = jumpTarget ? stepIds.findIndex(ids => ids.includes(jumpTarget)) : -1;
+    const jumpIndex =
+      jumpTarget ? stepIds.findIndex(ids => ids.includes(jumpTarget)) : -1;
     if (jumpIndex >= 0) return jumpIndex;
 
-    const isVisible = (index: number) => stepRules?.isStepVisible(stepIds[index] ?? []) ?? true;
+    const isVisible = (index: number) =>
+      stepRules?.isStepVisible(stepIds[index] ?? []) ?? true;
     const candidates = Array.from(
       { length: Math.max(0, last - current - 1) },
       (_, offset) => current + 1 + offset,

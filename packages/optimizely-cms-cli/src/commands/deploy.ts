@@ -196,7 +196,11 @@ export default class Deploy extends Command {
           onUpdate: report(spinner, label),
           onRetry: error => {
             spinner.clear();
-            this.log(chalk.dim(`  Could not read the status, retrying: ${(error as Error).message}`));
+            this.log(
+              chalk.dim(
+                `  Could not read the status, retrying: ${(error as Error).message}`,
+              ),
+            );
           },
         }),
       );
@@ -267,4 +271,3 @@ export default class Deploy extends Command {
     }
   }
 }
-

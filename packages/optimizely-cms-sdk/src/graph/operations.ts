@@ -432,10 +432,7 @@ function toPathEntry(m: TermMetadata): PathEntry {
   };
 }
 
-function buildPath(
-  meta: TermMetadata,
-  allMeta: Map<string, TermMetadata>,
-): PathEntry[] {
+function buildPath(meta: TermMetadata, allMeta: Map<string, TermMetadata>): PathEntry[] {
   const path: PathEntry[] = [];
   const visited = new Set<string>();
 
@@ -448,7 +445,17 @@ function buildPath(
       if (visited.has(parent.key)) break;
       visited.add(parent.key);
       const parentMeta = allMeta.get(parent.key);
-      path.unshift(parentMeta ? toPathEntry(parentMeta) : { key: parent.key, displayName: parent.displayName, description: null, taxonomy: null, usage: null });
+      path.unshift(
+        parentMeta ?
+          toPathEntry(parentMeta)
+        : {
+            key: parent.key,
+            displayName: parent.displayName,
+            description: null,
+            taxonomy: null,
+            usage: null,
+          },
+      );
       parent = parent.parent;
     } else {
       const parentKey = extractTermKey(parent);
@@ -507,7 +514,10 @@ function metadataToTaxonomyTerm(
 const taxonomyTermCache = new Map<string, Map<string, TaxonomyTerm>>();
 const taxonomyMetadataByKey = new Map<string, Map<string, TermMetadata>>();
 
-function taxonomyCacheKey(context: GraphClientContext, locale: string | undefined): string {
+function taxonomyCacheKey(
+  context: GraphClientContext,
+  locale: string | undefined,
+): string {
   return `${context.graphUrl}::${context.apiKey}::${locale ?? ''}`;
 }
 
@@ -622,12 +632,16 @@ async function resolveTaxonomyTerms(
         localCache.set(uri, term);
       }
     } catch (err) {
-      logWarning('Taxonomy hierarchy resolution failed; resolvedCategories will be undefined');
+      logWarning(
+        'Taxonomy hierarchy resolution failed; resolvedCategories will be undefined',
+      );
       return undefined;
     }
   }
 
-  return termKeys.map(key => localCache!.get(key) ?? metadataToTaxonomyTerm(extractTermKey(key), undefined));
+  return termKeys.map(
+    key => localCache!.get(key) ?? metadataToTaxonomyTerm(extractTermKey(key), undefined),
+  );
 }
 
 /**
@@ -773,7 +787,13 @@ async function getContentMetaData(
     );
   }
 
-  return { contentTypeName, damEnabled, taxonomyEnabled, formsEnabled: needsForms, sectionTypes };
+  return {
+    contentTypeName,
+    damEnabled,
+    taxonomyEnabled,
+    formsEnabled: needsForms,
+    sectionTypes,
+  };
 }
 
 // CONTENT FETCHING
@@ -856,13 +876,14 @@ export async function getContentByPath<T = any>(
             context,
             dropUnsetProperties(hoistCategories(context.platform.normalize(item))),
             {
-            damEnabled,
-            taxonomyEnabled,
-            sectionTypes,
-            cache: queryOptions.cache,
-            slot: queryOptions.slot,
-            publishedOnly: queryOptions.publishedOnly,
-          }),
+              damEnabled,
+              taxonomyEnabled,
+              sectionTypes,
+              cache: queryOptions.cache,
+              slot: queryOptions.slot,
+              publishedOnly: queryOptions.publishedOnly,
+            },
+          ),
         ) ?? [],
       );
 
@@ -1172,7 +1193,12 @@ export async function getItems(
   const variables = { ...filter.variables, locale: toLocaleEnumValues(locales) };
   const publishedOnly = queryOptions.publishedOnly && !filter.variables.version;
   const orderByClause = orderBy && serializeOrderBy(orderBy);
-  const query = getItemsQuery('GetItems', filter.filterShape, publishedOnly, orderByClause);
+  const query = getItemsQuery(
+    'GetItems',
+    filter.filterShape,
+    publishedOnly,
+    orderByClause,
+  );
 
   const data = (await context.request(
     query,

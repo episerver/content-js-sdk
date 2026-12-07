@@ -89,8 +89,12 @@ describe('areHostsEqual', () => {
   });
 
   it('returns false when hosts differ in preferredUrlScheme', () => {
-    const hosts1 = [{ authority: 'localhost:3000', type: 'primary', preferredUrlScheme: 'https' }];
-    const hosts2 = [{ authority: 'localhost:3000', type: 'primary', preferredUrlScheme: 'http' }];
+    const hosts1 = [
+      { authority: 'localhost:3000', type: 'primary', preferredUrlScheme: 'https' },
+    ];
+    const hosts2 = [
+      { authority: 'localhost:3000', type: 'primary', preferredUrlScheme: 'http' },
+    ];
     expect(areHostsEqual(hosts1, hosts2)).toBe(false);
   });
 
@@ -368,7 +372,10 @@ describe('application API operations', () => {
     entryPoint: 'cms://content/abc',
     hosts: [{ authority: 'example.com' }],
   };
-  const notFound = apiResponse({ status: 404, error: { status: 404, title: 'Not Found' } });
+  const notFound = apiResponse({
+    status: 404,
+    error: { status: 404, title: 'Not Found' },
+  });
 
   let client: MockApiClient;
   let consoleSpies: ReturnType<typeof silenceConsole>;
@@ -433,7 +440,10 @@ describe('application API operations', () => {
         apiResponse({
           error: {
             title: 'Validation failed',
-            errors: [{ field: 'hosts', detail: 'Host is taken' }, { detail: 'Other problem' }],
+            errors: [
+              { field: 'hosts', detail: 'Host is taken' },
+              { detail: 'Other problem' },
+            ],
           },
         }),
       );
@@ -446,7 +456,10 @@ describe('application API operations', () => {
     test('includes the detail when creation fails without errors[]', async () => {
       client.GET.mockResolvedValue(notFound);
       client.POST.mockResolvedValue(
-        apiResponse({ status: 409, error: { title: 'Conflict', detail: 'Already exists' } }),
+        apiResponse({
+          status: 409,
+          error: { title: 'Conflict', detail: 'Already exists' },
+        }),
       );
 
       await expect(checkApplication(app)).rejects.toThrow(
@@ -455,7 +468,9 @@ describe('application API operations', () => {
     });
 
     test('fails on a lookup error other than 404', async () => {
-      client.GET.mockResolvedValue(apiResponse({ status: 403, error: { title: 'Forbidden' } }));
+      client.GET.mockResolvedValue(
+        apiResponse({ status: 403, error: { title: 'Forbidden' } }),
+      );
 
       await expect(checkApplication(app)).rejects.toThrow(
         'Failed to get application: Forbidden',
@@ -499,17 +514,23 @@ describe('application API operations', () => {
           headers: { 'Content-Type': 'application/merge-patch+json' },
         }),
       );
-      expect(spinnerMessages(ora, 'succeed')).toContain('Application "Site" updated (site)');
+      expect(spinnerMessages(ora, 'succeed')).toContain(
+        'Application "Site" updated (site)',
+      );
     });
 
     test('fails when patching an existing application is rejected', async () => {
       client.GET.mockResolvedValue(apiResponse({ data: { ...app, displayName: 'Old' } }));
-      client.PATCH.mockResolvedValue(apiResponse({ error: { title: 'Bad patch', detail: 'nope' } }));
+      client.PATCH.mockResolvedValue(
+        apiResponse({ error: { title: 'Bad patch', detail: 'nope' } }),
+      );
 
       await expect(checkApplications([{ ...app }], undefined)).rejects.toThrow(
         'Failed to update application: Bad patch. Details: nope',
       );
-      expect(spinnerMessages(ora, 'fail')).toContain('Failed to ensure application "Site"');
+      expect(spinnerMessages(ora, 'fail')).toContain(
+        'Failed to ensure application "Site"',
+      );
     });
 
     test('creates missing website applications with the default preview URL format', async () => {
@@ -530,7 +551,9 @@ describe('application API operations', () => {
           }),
         }),
       );
-      expect(spinnerMessages(ora, 'succeed')).toContain('Application "Site" created (site)');
+      expect(spinnerMessages(ora, 'succeed')).toContain(
+        'Application "Site" created (site)',
+      );
     });
 
     test('creates missing in-process applications without preview URL formats', async () => {
@@ -590,7 +613,9 @@ describe('application API operations', () => {
       await expect(checkApplications([{ ...app }], content)).rejects.toThrow(
         'ContentType "Missing" not found.',
       );
-      expect(spinnerMessages(ora, 'fail')).toContain('Failed to process content configuration');
+      expect(spinnerMessages(ora, 'fail')).toContain(
+        'Failed to process content configuration',
+      );
       expect(client.POST).not.toHaveBeenCalled();
     });
   });

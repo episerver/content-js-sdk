@@ -50,28 +50,39 @@ const METADATA_OPERATION = /query GetContentMetadata/;
 const operationName = (query: string) => query.match(/query (\w+)/)?.[1] ?? '';
 
 const answer = (responder: Responder, variables: Variables, query: string) =>
-  typeof responder === 'function' ? (responder as ResponderFn)(variables, query) : responder;
+  typeof responder === 'function' ?
+    (responder as ResponderFn)(variables, query)
+  : responder;
 
 /** A metadata response for content of the given types, with DAM, taxonomy and forms absent. */
-export const metadataResponse = (types: string[], extra: Record<string, unknown> = {}) => ({
+export const metadataResponse = (
+  types: string[],
+  extra: Record<string, unknown> = {},
+) => ({
   _Content: { item: { _metadata: { types } } },
   damAssetType: null,
   ...extra,
 });
 
 /** Replaces `client.request` with canned answers routed by operation name. */
-export function stubGraph(client: GraphClient, { metadata, operations = {}, content = {} }: GraphStub) {
-  return vi.spyOn(client, 'request').mockImplementation(async (query: string, variables: Variables) => {
-    const name = operationName(query);
+export function stubGraph(
+  client: GraphClient,
+  { metadata, operations = {}, content = {} }: GraphStub,
+) {
+  return vi
+    .spyOn(client, 'request')
+    .mockImplementation(async (query: string, variables: Variables) => {
+      const name = operationName(query);
 
-    if (METADATA_OPERATION.test(query)) return answer(metadata, variables, query);
-    if (name in operations) return answer(operations[name], variables, query);
-    return answer(content, variables, query);
-  });
+      if (METADATA_OPERATION.test(query)) return answer(metadata, variables, query);
+      if (name in operations) return answer(operations[name], variables, query);
+      return answer(content, variables, query);
+    });
 }
 
 /** Every query text sent through the spy, in order. */
-export const sentQueries = (spy: GraphRequestSpy): string[] => spy.mock.calls.map(call => String(call[0]));
+export const sentQueries = (spy: GraphRequestSpy): string[] =>
+  spy.mock.calls.map(call => String(call[0]));
 
 /** The last request that isn't the metadata one. */
 export const contentQuery = (spy: GraphRequestSpy): string =>
@@ -86,5 +97,13 @@ export const metadataQuery = (spy: GraphRequestSpy): string =>
 // FRAGMENTS
 
 /** The fragments generated for a registered content type. */
-export const fragmentsFor = (key: string, context: Parameters<typeof createQueryContext>[0] = {}): string[] =>
-  createFragment(key, new Set(), '', createQueryContext({ maxThreshold: 100, ...context })).fragments;
+export const fragmentsFor = (
+  key: string,
+  context: Parameters<typeof createQueryContext>[0] = {},
+): string[] =>
+  createFragment(
+    key,
+    new Set(),
+    '',
+    createQueryContext({ maxThreshold: 100, ...context }),
+  ).fragments;

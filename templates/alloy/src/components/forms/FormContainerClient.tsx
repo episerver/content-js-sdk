@@ -6,5 +6,10 @@ import { ComponentProps } from 'react';
 type Props = Omit<ComponentProps<typeof FormWrapper>, 'submitHandler'>;
 
 export default function FormContainerClient(props: Props) {
-  return <FormWrapper submitHandler={createJsonSubmitHandler('/api/forms/submit')} {...props} />;
+  return (
+    <FormWrapper
+      submitHandler={createJsonSubmitHandler('/api/forms/submit')}
+      {...props}
+    />
+  );
 }

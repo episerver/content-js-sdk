@@ -35,7 +35,11 @@ export default function Banner({ content }: Props) {
           {content.subtitle}
         </p>
         {content.submit && (
-          <a {...pa('submit')} href={content.submit.url.default ?? ''} className='banner-btn'>
+          <a
+            {...pa('submit')}
+            href={content.submit.url.default ?? ''}
+            className='banner-btn'
+          >
             Submit
           </a>
         )}

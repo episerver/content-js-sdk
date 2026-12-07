@@ -1,5 +1,15 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi, type MockInstance } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+  type MockInstance,
+} from 'vitest';
 import {
   type Attributes,
   type Context,
@@ -155,7 +165,9 @@ describe('without a registered OpenTelemetry provider', () => {
   test('createSpan rethrows what the function throws', async () => {
     const failure = new Error('boom');
 
-    await expect(createSpan('test.noop', () => Promise.reject(failure))).rejects.toBe(failure);
+    await expect(createSpan('test.noop', () => Promise.reject(failure))).rejects.toBe(
+      failure,
+    );
   });
 
   test('logWarning falls back to console.warn', () => {
@@ -204,7 +216,9 @@ describe('with a registered provider', () => {
   test('createSpan records a failure as an exception and an ERROR status, then rethrows', async () => {
     const failure = new Error('boom');
 
-    await expect(createSpan('test.failure', async () => Promise.reject(failure))).rejects.toBe(failure);
+    await expect(
+      createSpan('test.failure', async () => Promise.reject(failure)),
+    ).rejects.toBe(failure);
 
     expect(spanNamed('test.failure')).toMatchObject({
       exceptions: [failure],
@@ -214,10 +228,15 @@ describe('with a registered provider', () => {
   });
 
   test('logWarning adds a warning event to the active span instead of logging', async () => {
-    await createSpan('test.warning', async () => logWarning('careful', { 'fragment.count': 150 }));
+    await createSpan('test.warning', async () =>
+      logWarning('careful', { 'fragment.count': 150 }),
+    );
 
     expect(spanNamed('test.warning')?.events).toEqual([
-      { name: 'warning', attributes: { 'fragment.count': 150, 'warning.message': 'careful' } },
+      {
+        name: 'warning',
+        attributes: { 'fragment.count': 150, 'warning.message': 'careful' },
+      },
     ]);
     expect(warnSpy).not.toHaveBeenCalled();
   });
@@ -225,7 +244,9 @@ describe('with a registered provider', () => {
   test('logError adds an error event with the exception details to the active span', async () => {
     const failure = new TypeError('bad input');
 
-    await createSpan('test.error', async () => logError('failed', failure, { attempt: 2 }));
+    await createSpan('test.error', async () =>
+      logError('failed', failure, { attempt: 2 }),
+    );
 
     expect(spanNamed('test.error')?.events).toEqual([
       {
@@ -243,7 +264,13 @@ describe('with a registered provider', () => {
   });
 
   test('withComponentRenderSpan names the span after the framework and tags the component', async () => {
-    const result = await withComponentRenderSpan('vue', 'Hero', true, false, async () => 'rendered');
+    const result = await withComponentRenderSpan(
+      'vue',
+      'Hero',
+      true,
+      false,
+      async () => 'rendered',
+    );
 
     expect(result).toBe('rendered');
     expect(spanNamed('optimizely.vue.render_component')?.attributes).toEqual({

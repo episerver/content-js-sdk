@@ -60,7 +60,9 @@ describe('ComponentRegistry with a component map', () => {
 
 describe('ComponentRegistry with a resolver function', () => {
   test('passes the content type and options through untouched', () => {
-    const resolver = vi.fn((contentType: string) => (contentType === 'Hero' ? 'Hero' : undefined));
+    const resolver = vi.fn((contentType: string) =>
+      contentType === 'Hero' ? 'Hero' : undefined,
+    );
     const registry = new ComponentRegistry<string>(resolver);
 
     expect(registry.getComponent('Hero', { tag: 'wide' })).toBe('Hero');
@@ -83,7 +85,9 @@ describe('global registries', () => {
   });
 
   test('resolveComponent tries the application registry before the forms one', () => {
-    initComponentRegistry({ resolver: { Hero: 'Hero', OptiFormsSubmitElement: 'CustomSubmit' } });
+    initComponentRegistry({
+      resolver: { Hero: 'Hero', OptiFormsSubmitElement: 'CustomSubmit' },
+    });
     initForms({ submit: 'Submit', textbox: 'Textbox' });
 
     expect(resolveComponent('Hero')).toBe('Hero');

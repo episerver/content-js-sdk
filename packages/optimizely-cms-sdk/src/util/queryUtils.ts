@@ -577,9 +577,7 @@ const handleContentReferenceProperty: PropertyHandler = (
   // Resolves `item` for references to media, leaving other references at key and url.
   const mediaTypes = resolvePropertyTypes(property, ctx).filter(isMediaType);
   const media =
-    mediaTypes.length ?
-      buildTypeSpreads(mediaTypes, rootName, visited, ctx)
-    : undefined;
+    mediaTypes.length ? buildTypeSpreads(mediaTypes, rootName, visited, ctx) : undefined;
 
   const itemSpreads = [
     ...(damEnabled ? DAM_ITEM_SPREADS : []),

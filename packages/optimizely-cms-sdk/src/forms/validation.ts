@@ -47,15 +47,21 @@ const isBaseValidator = (validator: Validator): validator is BaseValidator =>
   'model' in validator;
 
 export const extractErrorMessage = (validator: Validator): string =>
-  isSimplifiedValidator(validator) ? validator.errorMessage : validator.model?.message ?? '';
+  isSimplifiedValidator(validator) ?
+    validator.errorMessage
+  : (validator.model?.message ?? '');
 
 export const extractValidatorType = (validator: Validator): ValidatorType => {
   const type = validator.type.toLowerCase();
-  if (type === 'requirevalidator' || type === 'requiredvalidator') return 'requirevalidator';
+  if (type === 'requirevalidator' || type === 'requiredvalidator')
+    return 'requirevalidator';
   return type as ValidatorType;
 };
 
-export const validateField = (value: string, validators?: Validator[]): FormFieldError[] => {
+export const validateField = (
+  value: string,
+  validators?: Validator[],
+): FormFieldError[] => {
   if (!validators || validators.length === 0) return [];
 
   return validators.map(validator => {
@@ -84,27 +90,31 @@ export const validateField = (value: string, validators?: Validator[]): FormFiel
         break;
 
       case 'urlvalidator':
-        isValid = value.length === 0 || (() => {
-          try {
-            new URL(value);
-            return true;
-          } catch {
-            return false;
-          }
-        })();
+        isValid =
+          value.length === 0 ||
+          (() => {
+            try {
+              new URL(value);
+              return true;
+            } catch {
+              return false;
+            }
+          })();
         break;
 
       case 'regularexpressionvalidator':
-        isValid = value.length === 0 || (() => {
-          if (!isBaseValidator(validator)) return true;
-          const pattern = validator.jsPattern ?? validator.pattern;
-          if (!pattern) return true;
-          try {
-            return new RegExp(pattern).test(value);
-          } catch {
-            return false;
-          }
-        })();
+        isValid =
+          value.length === 0 ||
+          (() => {
+            if (!isBaseValidator(validator)) return true;
+            const pattern = validator.jsPattern ?? validator.pattern;
+            if (!pattern) return true;
+            try {
+              return new RegExp(pattern).test(value);
+            } catch {
+              return false;
+            }
+          })();
         break;
 
       default:
@@ -116,16 +126,23 @@ export const validateField = (value: string, validators?: Validator[]): FormFiel
 };
 
 export const getErrorMessages = (errors: FormFieldError[]): string[] =>
-  errors.filter(error => !error.isValid).map(error => extractErrorMessage(error.validator));
+  errors
+    .filter(error => !error.isValid)
+    .map(error => extractErrorMessage(error.validator));
 
 export const isFieldRequired = (validators?: Validator[]): boolean =>
   (validators ?? []).some(v => extractValidatorType(v) === 'requirevalidator');
 
-export const getHtmlValidationAttributes = (validators?: Validator[]): Record<string, string | boolean> => {
+export const getHtmlValidationAttributes = (
+  validators?: Validator[],
+): Record<string, string | boolean> => {
   if (!validators) return {};
 
   const attrs: Record<string, string | boolean> = {};
-  const typeMap: Record<ValidatorType, (v: Validator) => Record<string, string | boolean> | null> = {
+  const typeMap: Record<
+    ValidatorType,
+    (v: Validator) => Record<string, string | boolean> | null
+  > = {
     requirevalidator: () => ({ required: true }),
     emailvalidator: () => ({ type: 'email' }),
     integervalidator: () => ({}),

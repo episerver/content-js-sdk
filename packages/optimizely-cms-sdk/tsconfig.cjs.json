@@ -7,5 +7,10 @@
     "esModuleInterop": true,
     "outDir": "./dist/cjs"
   },
-  "exclude": ["src/**/__test__/**", "src/**/*.test.ts", "src/**/*.test.tsx", "src/**/*.test-d.ts"]
+  "exclude": [
+    "src/**/__test__/**",
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx",
+    "src/**/*.test-d.ts"
+  ]
 }

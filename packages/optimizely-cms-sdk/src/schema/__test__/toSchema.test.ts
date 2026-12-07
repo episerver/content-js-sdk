@@ -11,7 +11,14 @@ describe('toSchema', () => {
       fallbackForLocale: 'en',
       version: '1',
       displayName: 'Test',
-      url: { type: null, default: null, hierarchical: null, internal: null, graph: null, base: null },
+      url: {
+        type: null,
+        default: null,
+        hierarchical: null,
+        internal: null,
+        graph: null,
+        base: null,
+      },
       types: ['TestType'],
       published: '2024-01-01',
       status: 'published',
@@ -80,7 +87,9 @@ describe('toSchema', () => {
         properties: { publishDate: { type: 'dateTime' } },
       });
       const schema = toSchema(ct);
-      expect(schema.safeParse({ ...validBase, publishDate: '2024-01-01T00:00:00Z' }).success).toBe(true);
+      expect(
+        schema.safeParse({ ...validBase, publishDate: '2024-01-01T00:00:00Z' }).success,
+      ).toBe(true);
     });
 
     it('should allow null for any property', () => {
@@ -91,7 +100,9 @@ describe('toSchema', () => {
         properties: { title: { type: 'string' }, count: { type: 'integer' } },
       });
       const schema = toSchema(ct);
-      expect(schema.safeParse({ ...validBase, title: null, count: null }).success).toBe(true);
+      expect(schema.safeParse({ ...validBase, title: null, count: null }).success).toBe(
+        true,
+      );
     });
   });
 
@@ -124,7 +135,14 @@ describe('toSchema', () => {
       const schema = toSchema(ct);
       const result = schema.safeParse({
         ...validBase,
-        link: { type: 'default', default: '/page', hierarchical: null, internal: null, graph: null, base: null },
+        link: {
+          type: 'default',
+          default: '/page',
+          hierarchical: null,
+          internal: null,
+          graph: null,
+          base: null,
+        },
       });
       expect(result.success).toBe(true);
     });
@@ -143,7 +161,14 @@ describe('toSchema', () => {
           text: 'Click me',
           title: 'CTA',
           target: '_blank',
-          url: { type: null, default: '/page', hierarchical: null, internal: null, graph: null, base: null },
+          url: {
+            type: null,
+            default: '/page',
+            hierarchical: null,
+            internal: null,
+            graph: null,
+            base: null,
+          },
         },
       });
       expect(result.success).toBe(true);
@@ -160,7 +185,14 @@ describe('toSchema', () => {
       const result = schema.safeParse({
         ...validBase,
         image: {
-          url: { type: null, default: '/img.png', hierarchical: null, internal: null, graph: null, base: null },
+          url: {
+            type: null,
+            default: '/img.png',
+            hierarchical: null,
+            internal: null,
+            graph: null,
+            base: null,
+          },
           item: null,
           key: 'img-key',
         },
@@ -195,7 +227,9 @@ describe('toSchema', () => {
         },
       });
       const schema = toSchema(ct);
-      expect(schema.safeParse({ ...validBase, tags: ['a', 'b', 'c'] }).success).toBe(true);
+      expect(schema.safeParse({ ...validBase, tags: ['a', 'b', 'c'] }).success).toBe(
+        true,
+      );
     });
 
     it('should enforce minItems and maxItems', () => {
@@ -210,7 +244,9 @@ describe('toSchema', () => {
       const schema = toSchema(ct);
       expect(schema.safeParse({ ...validBase, items: ['a'] }).success).toBe(false);
       expect(schema.safeParse({ ...validBase, items: ['a', 'b'] }).success).toBe(true);
-      expect(schema.safeParse({ ...validBase, items: ['a', 'b', 'c', 'd', 'e', 'f'] }).success).toBe(false);
+      expect(
+        schema.safeParse({ ...validBase, items: ['a', 'b', 'c', 'd', 'e', 'f'] }).success,
+      ).toBe(false);
     });
   });
 
@@ -227,7 +263,9 @@ describe('toSchema', () => {
       const schema = toSchema(ct);
       expect(schema.safeParse({ ...validBase, name: 'ab' }).success).toBe(false);
       expect(schema.safeParse({ ...validBase, name: 'abc' }).success).toBe(true);
-      expect(schema.safeParse({ ...validBase, name: 'a'.repeat(11) }).success).toBe(false);
+      expect(schema.safeParse({ ...validBase, name: 'a'.repeat(11) }).success).toBe(
+        false,
+      );
     });
 
     it('should enforce string pattern', () => {
@@ -455,7 +493,9 @@ describe('toSchema', () => {
         properties: { data: { type: 'json' } },
       });
       const schema = toSchema(ct);
-      expect(schema.safeParse({ ...validBase, data: { any: 'thing' } }).success).toBe(true);
+      expect(schema.safeParse({ ...validBase, data: { any: 'thing' } }).success).toBe(
+        true,
+      );
       expect(schema.safeParse({ ...validBase, data: 42 }).success).toBe(true);
     });
 
@@ -492,7 +532,9 @@ describe('toSchema', () => {
         properties: { count: { type: 'integer' } },
       });
       const schema = toSchema(ct);
-      expect(() => schema.parse({ ...validBase, count: 'not a number' })).toThrow(SchemaValidationError);
+      expect(() => schema.parse({ ...validBase, count: 'not a number' })).toThrow(
+        SchemaValidationError,
+      );
     });
 
     test('the thrown error lists every failure and formats them into its message', () => {
@@ -523,20 +565,34 @@ describe('toSchema', () => {
   });
 
   /** The errors `safeParse` reports, or an empty list on success. */
-  const errorsOf = (ct: Parameters<typeof toSchema>[0], data: unknown, strict = false) => {
+  const errorsOf = (
+    ct: Parameters<typeof toSchema>[0],
+    data: unknown,
+    strict = false,
+  ) => {
     const result = toSchema(ct, { strict }).safeParse(data);
     return result.success ? [] : result.errors;
   };
 
   const withProperties = (key: string, properties: Record<string, unknown>) =>
-    contentType({ key, baseType: '_component', displayName: key, properties: properties as never });
+    contentType({
+      key,
+      baseType: '_component',
+      displayName: key,
+      properties: properties as never,
+    });
 
   describe('error reporting', () => {
     test('base fields are required, and a non-object stops at one error', () => {
       const ct = withProperties('BaseTest', {});
 
       expect(errorsOf(ct, null)).toEqual([
-        { path: [], message: 'Expected object, received null', expected: 'object', received: 'null' },
+        {
+          path: [],
+          message: 'Expected object, received null',
+          expected: 'object',
+          received: 'null',
+        },
       ]);
       expect(errorsOf(ct, { _metadata: null }).map(error => error.path)).toEqual([
         ['_id'],
@@ -553,34 +609,75 @@ describe('toSchema', () => {
         when: { type: 'dateTime' },
       });
 
-      expect(errorsOf(ct, { ...validBase, flag: 'yes', count: 1.5, ratio: '0.5', when: 0 })).toEqual([
-        { path: ['flag'], message: 'Expected boolean, received string', expected: 'boolean', received: 'string' },
-        { path: ['count'], message: 'Expected integer, received float', expected: 'integer', received: 'float' },
-        { path: ['ratio'], message: 'Expected number, received string', expected: 'number', received: 'string' },
-        { path: ['when'], message: 'Expected dateTime string, received number', expected: 'string', received: 'number' },
+      expect(
+        errorsOf(ct, { ...validBase, flag: 'yes', count: 1.5, ratio: '0.5', when: 0 }),
+      ).toEqual([
+        {
+          path: ['flag'],
+          message: 'Expected boolean, received string',
+          expected: 'boolean',
+          received: 'string',
+        },
+        {
+          path: ['count'],
+          message: 'Expected integer, received float',
+          expected: 'integer',
+          received: 'float',
+        },
+        {
+          path: ['ratio'],
+          message: 'Expected number, received string',
+          expected: 'number',
+          received: 'string',
+        },
+        {
+          path: ['when'],
+          message: 'Expected dateTime string, received number',
+          expected: 'string',
+          received: 'number',
+        },
       ]);
     });
 
     test('float enum, minimum and maximum are enforced', () => {
       const ct = withProperties('FloatConstraints', {
-        weight: { type: 'float', enum: [{ value: 1.5, displayName: 'Light' }, { value: 3, displayName: 'Heavy' }] },
+        weight: {
+          type: 'float',
+          enum: [
+            { value: 1.5, displayName: 'Light' },
+            { value: 3, displayName: 'Heavy' },
+          ],
+        },
         ratio: { type: 'float', minimum: 0, maximum: 1 },
       });
 
       expect(errorsOf(ct, { ...validBase, weight: 1.5, ratio: 0.5 })).toEqual([]);
-      expect(errorsOf(ct, { ...validBase, weight: 2.5, ratio: -0.1 }).map(error => error.message)).toEqual([
-        'Value 2.5 is not in enum [1.5, 3]',
-        'Value must be >= 0',
-      ]);
-      expect(errorsOf(ct, { ...validBase, ratio: 1.1 }).map(error => error.message)).toEqual(['Value must be <= 1']);
+      expect(
+        errorsOf(ct, { ...validBase, weight: 2.5, ratio: -0.1 }).map(
+          error => error.message,
+        ),
+      ).toEqual(['Value 2.5 is not in enum [1.5, 3]', 'Value must be >= 0']);
+      expect(
+        errorsOf(ct, { ...validBase, ratio: 1.1 }).map(error => error.message),
+      ).toEqual(['Value must be <= 1']);
     });
 
     test('richText fields of the wrong type are reported at their own path', () => {
       const ct = withProperties('RichTextErrors', { body: { type: 'richText' } });
 
       expect(errorsOf(ct, { ...validBase, body: { html: 5, json: 'text' } })).toEqual([
-        { path: ['body', 'html'], message: 'Expected string or null, received number', expected: 'string', received: 'number' },
-        { path: ['body', 'json'], message: 'Expected object or null, received string', expected: 'object', received: 'string' },
+        {
+          path: ['body', 'html'],
+          message: 'Expected string or null, received number',
+          expected: 'string',
+          received: 'number',
+        },
+        {
+          path: ['body', 'json'],
+          message: 'Expected object or null, received string',
+          expected: 'object',
+          received: 'string',
+        },
       ]);
       expect(errorsOf(ct, { ...validBase, body: '<p>hi</p>' })[0].message).toBe(
         'Expected richText object, received string',
@@ -596,9 +693,13 @@ describe('toSchema', () => {
       });
 
       expect(
-        errorsOf(ct, { ...validBase, address: '/page', cta: 1, image: 'img.png', area: true }).map(
-          error => error.message,
-        ),
+        errorsOf(ct, {
+          ...validBase,
+          address: '/page',
+          cta: 1,
+          image: 'img.png',
+          area: true,
+        }).map(error => error.message),
       ).toEqual([
         'Expected url object, received string',
         'Expected link object, received number',
@@ -614,9 +715,11 @@ describe('toSchema', () => {
       });
 
       expect(
-        errorsOf(ct, { ...validBase, image: { key: 5 }, area: { __typename: 1, __viewname: {} } }).map(
-          error => error.path,
-        ),
+        errorsOf(ct, {
+          ...validBase,
+          image: { key: 5 },
+          area: { __typename: 1, __viewname: {} },
+        }).map(error => error.path),
       ).toEqual([
         ['image', 'key'],
         ['area', '__typename'],
@@ -625,33 +728,52 @@ describe('toSchema', () => {
     });
 
     test('array items are validated at their index', () => {
-      const ct = withProperties('ArrayItemErrors', { tags: { type: 'array', items: { type: 'string' } } });
+      const ct = withProperties('ArrayItemErrors', {
+        tags: { type: 'array', items: { type: 'string' } },
+      });
 
       expect(errorsOf(ct, { ...validBase, tags: ['a', 5] })).toEqual([
-        { path: ['tags', '1'], message: 'Expected string, received number', expected: 'string', received: 'number' },
+        {
+          path: ['tags', '1'],
+          message: 'Expected string, received number',
+          expected: 'string',
+          received: 'number',
+        },
       ]);
-      expect(errorsOf(ct, { ...validBase, tags: 'a' })[0].message).toBe('Expected array, received string');
+      expect(errorsOf(ct, { ...validBase, tags: 'a' })[0].message).toBe(
+        'Expected array, received string',
+      );
     });
 
     test('component values must be objects, and their properties are validated at a nested path', () => {
       const Button = withProperties('ErrorButton', { label: { type: 'string' } });
-      const ct = withProperties('ComponentErrors', { cta: { type: 'component', contentType: Button } });
+      const ct = withProperties('ComponentErrors', {
+        cta: { type: 'component', contentType: Button },
+      });
 
       expect(errorsOf(ct, { ...validBase, cta: 'Click' })[0].message).toBe(
         'Expected component object, received string',
       );
-      expect(errorsOf(ct, { ...validBase, cta: { label: 5 } }).map(error => error.path)).toEqual([['cta', 'label']]);
+      expect(
+        errorsOf(ct, { ...validBase, cta: { label: 5 } }).map(error => error.path),
+      ).toEqual([['cta', 'label']]);
     });
 
     test('a component referring to an unregistered type is not validated', () => {
       initContentTypeRegistry([]);
-      const ct = withProperties('UnregisteredComponent', { cta: { type: 'component', contentType: 'Missing' } });
+      const ct = withProperties('UnregisteredComponent', {
+        cta: { type: 'component', contentType: 'Missing' },
+      });
 
       expect(errorsOf(ct, { ...validBase, cta: 'anything' })).toEqual([]);
     });
 
     test('experience composition nodes are validated recursively', () => {
-      const ct = contentType({ key: 'ExpErrors', baseType: '_experience', displayName: 'Exp' });
+      const ct = contentType({
+        key: 'ExpErrors',
+        baseType: '_experience',
+        displayName: 'Exp',
+      });
 
       const errors = errorsOf(ct, {
         ...validBase,
@@ -659,7 +781,10 @@ describe('toSchema', () => {
           __typename: 'CompositionStructureNode',
           key: 'root',
           nodeType: 'row',
-          nodes: ['not a node', { __typename: 'CompositionStructureNode', nodeType: 'column' }],
+          nodes: [
+            'not a node',
+            { __typename: 'CompositionStructureNode', nodeType: 'column' },
+          ],
         },
       });
 
@@ -670,26 +795,46 @@ describe('toSchema', () => {
           expected: 'object',
           received: 'string',
         },
-        { path: ['composition', 'nodes', '1', 'key'], message: 'Expected string', expected: 'string', received: 'undefined' },
+        {
+          path: ['composition', 'nodes', '1', 'key'],
+          message: 'Expected string',
+          expected: 'string',
+          received: 'undefined',
+        },
       ]);
     });
 
     test('a section needs a key and validates its nodes; strict mode accepts both fields', () => {
-      const ct = contentType({ key: 'SectionErrors', baseType: '_section', displayName: 'Section' });
-      const node = { __typename: 'CompositionStructureNode', key: 'row', nodeType: 'row' };
+      const ct = contentType({
+        key: 'SectionErrors',
+        baseType: '_section',
+        displayName: 'Section',
+      });
+      const node = {
+        __typename: 'CompositionStructureNode',
+        key: 'row',
+        nodeType: 'row',
+      };
 
-      expect(errorsOf(ct, { ...validBase, key: 'section', nodes: [node] }, true)).toEqual([]);
-      expect(errorsOf(ct, { ...validBase, nodes: [{ ...node, nodeType: 3 }] }).map(error => error.path)).toEqual([
-        ['key'],
-        ['nodes', '0', 'nodeType'],
-      ]);
+      expect(errorsOf(ct, { ...validBase, key: 'section', nodes: [node] }, true)).toEqual(
+        [],
+      );
+      expect(
+        errorsOf(ct, { ...validBase, nodes: [{ ...node, nodeType: 3 }] }).map(
+          error => error.path,
+        ),
+      ).toEqual([['key'], ['nodes', '0', 'nodeType']]);
     });
 
     test('strict mode names each unexpected property but allows the SDK-added ones', () => {
       const ct = withProperties('StrictErrors', { title: { type: 'string' } });
 
       expect(
-        errorsOf(ct, { ...validBase, title: 'Hi', __context: {}, __composition: {}, extra: 1 }, true),
+        errorsOf(
+          ct,
+          { ...validBase, title: 'Hi', __context: {}, __composition: {}, extra: 1 },
+          true,
+        ),
       ).toEqual([{ path: ['extra'], message: 'Unexpected property in strict mode' }]);
     });
   });

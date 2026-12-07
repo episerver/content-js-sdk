@@ -51,7 +51,11 @@ describe('getItems/getPath locale handling', () => {
 
     await getItems(context, { key: 'abc', version: '42', locale: 'de' });
 
-    expect(sent[0].variables).toMatchObject({ key: 'abc', version: '42', locale: ['de'] });
+    expect(sent[0].variables).toMatchObject({
+      key: 'abc',
+      version: '42',
+      locale: ['de'],
+    });
     expect(sent[0].variables.metadataLocale).toBeUndefined();
   });
 

@@ -23,8 +23,12 @@ export default function FormSelection({ content }: FormSelectionProps) {
   const options = getSelectionOptions(content);
   const isMulti = content.AllowMultiSelect === true;
 
-  const defaultValue = isMulti
-    ? options.filter(o => o.selected).map(o => o.value).join(',')
+  const defaultValue =
+    isMulti ?
+      options
+        .filter(o => o.selected)
+        .map(o => o.value)
+        .join(',')
     : (options.find(o => o.selected)?.value ?? '');
 
   const {
@@ -98,7 +102,10 @@ export default function FormSelection({ content }: FormSelectionProps) {
             id={content.SubmissionFieldName ?? content.Label ?? ''}
             name={content.SubmissionFieldName ?? content.Label ?? ''}
             value={value}
-            onChange={e => { setValue(e.target.value); onBlur(); }}
+            onChange={e => {
+              setValue(e.target.value);
+              onBlur();
+            }}
             onBlur={onBlur}
             title={content.Tooltip ?? ''}
             aria-invalid={showErrors}
@@ -106,9 +113,7 @@ export default function FormSelection({ content }: FormSelectionProps) {
             className={controlClass(showErrors)}
             {...pa('Options')}
           >
-            <option value=''>
-              {content.Placeholder || '-- Select --'}
-            </option>
+            <option value=''>{content.Placeholder || '-- Select --'}</option>
             {options.map(option => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -180,9 +185,7 @@ function MultiSelectDropdown({
     onBlur();
   };
 
-  const selectedLabels = options
-    .filter(o => selected.has(o.value))
-    .map(o => o.label);
+  const selectedLabels = options.filter(o => selected.has(o.value)).map(o => o.label);
 
   return (
     <div ref={containerRef} className='relative'>
@@ -196,7 +199,9 @@ function MultiSelectDropdown({
           aria-expanded={open}
           className={`${controlClass(showErrors)} flex items-center justify-between text-left`}
         >
-          <span className={selectedLabels.length ? 'text-foreground' : 'text-foreground2'}>
+          <span
+            className={selectedLabels.length ? 'text-foreground' : 'text-foreground2'}
+          >
             {selectedLabels.length ? selectedLabels.join(', ') : placeholder}
           </span>
           <svg
@@ -231,7 +236,11 @@ function MultiSelectDropdown({
               >
                 <span>{option.label}</span>
                 {isSelected && (
-                  <svg className='h-4 w-4 shrink-0 text-key1' viewBox='0 0 20 20' fill='currentColor'>
+                  <svg
+                    className='h-4 w-4 shrink-0 text-key1'
+                    viewBox='0 0 20 20'
+                    fill='currentColor'
+                  >
                     <path
                       fillRule='evenodd'
                       d='M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z'

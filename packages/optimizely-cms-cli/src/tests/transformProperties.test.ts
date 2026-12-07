@@ -171,7 +171,9 @@ describe('Testing transformProperties', () => {
       'TestPage',
     );
 
-    expect(result).toEqual({ banner: { type: 'component', contentType: 'BannerComponent' } });
+    expect(result).toEqual({
+      banner: { type: 'component', contentType: 'BannerComponent' },
+    });
   });
 
   test('marks link arrays as LinkCollection', () => {
@@ -187,12 +189,20 @@ describe('Testing transformProperties', () => {
 
   test('replaces the contentType object of component array items with its key', () => {
     const result = transformProperties(
-      { banners: { type: 'array', items: { type: 'component', contentType: BannerComponentType } } },
+      {
+        banners: {
+          type: 'array',
+          items: { type: 'component', contentType: BannerComponentType },
+        },
+      },
       'TestPage',
     );
 
     expect(result).toEqual({
-      banners: { type: 'array', items: { type: 'component', contentType: 'BannerComponent' } },
+      banners: {
+        type: 'array',
+        items: { type: 'component', contentType: 'BannerComponent' },
+      },
     });
   });
 
@@ -208,7 +218,10 @@ describe('Testing transformProperties', () => {
     );
 
     expect(result).toEqual({
-      heroes: { type: 'array', items: { type: 'contentReference', contentType: 'HeroComponent' } },
+      heroes: {
+        type: 'array',
+        items: { type: 'contentReference', contentType: 'HeroComponent' },
+      },
     });
   });
 
@@ -218,7 +231,9 @@ describe('Testing transformProperties', () => {
       'TestPage',
     );
 
-    expect(result).toEqual({ hero: { type: 'contentReference', contentType: 'HeroComponent' } });
+    expect(result).toEqual({
+      hero: { type: 'contentReference', contentType: 'HeroComponent' },
+    });
   });
 
   test('resolves _self in allowedTypes and restrictedTypes to the parent key', () => {
@@ -235,7 +250,10 @@ describe('Testing transformProperties', () => {
 
     expect(result).toEqual({
       children: { type: 'content', allowedTypes: ['FolderPage'] },
-      nested: { type: 'array', items: { type: 'contentReference', restrictedTypes: ['FolderPage'] } },
+      nested: {
+        type: 'array',
+        items: { type: 'contentReference', restrictedTypes: ['FolderPage'] },
+      },
     });
   });
 });

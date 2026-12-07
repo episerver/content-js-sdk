@@ -108,4 +108,3 @@ const sccsToMap = (sccs: SCC[]): CircularDependencyMap =>
       map,
     );
   }, new Map<string, Set<string>>());
-

@@ -21,7 +21,8 @@ const validator = (type: string, extra: Partial<BaseValidator> = {}): BaseValida
 });
 
 /** Whether `value` passes a single validator. */
-const passes = (value: string, check: Validator) => validateField(value, [check])[0].isValid;
+const passes = (value: string, check: Validator) =>
+  validateField(value, [check])[0].isValid;
 
 describe('validateField', () => {
   test('returns no results without validators', () => {
@@ -39,18 +40,25 @@ describe('validateField', () => {
     ]);
   });
 
-  test.each(['RequireValidator', 'RequiredValidator'])('%s rejects empty and whitespace-only values', type => {
-    expect(passes('', validator(type))).toBe(false);
-    expect(passes('   ', validator(type))).toBe(false);
-    expect(passes('x', validator(type))).toBe(true);
-  });
+  test.each(['RequireValidator', 'RequiredValidator'])(
+    '%s rejects empty and whitespace-only values',
+    type => {
+      expect(passes('', validator(type))).toBe(false);
+      expect(passes('   ', validator(type))).toBe(false);
+      expect(passes('x', validator(type))).toBe(true);
+    },
+  );
 
   test.each([
     ['EmailValidator', ['a@b.co', ''], ['a@b', 'a b@c.d', 'plain']],
     ['IntegerValidator', ['42', '-7', ''], ['4.2', 'abc', '1e3']],
     ['PositiveIntegerValidator', ['0', '42', ''], ['-1', '4.2']],
     ['DecimalValidator', ['4.2', '-0.5', '7', ''], ['4.', '.5', 'abc']],
-    ['UrlValidator', ['https://example.com/path', 'mailto:a@b.co', ''], ['example.com', 'not a url']],
+    [
+      'UrlValidator',
+      ['https://example.com/path', 'mailto:a@b.co', ''],
+      ['example.com', 'not a url'],
+    ],
   ])('%s', (type, valid, invalid) => {
     valid.forEach(value => expect(passes(value, validator(type)), value).toBe(true));
     invalid.forEach(value => expect(passes(value, validator(type)), value).toBe(false));
@@ -90,7 +98,9 @@ describe('validateField', () => {
 describe('extractErrorMessage', () => {
   test('reads errorMessage from a simplified validator and model.message otherwise', () => {
     expect(extractErrorMessage({ type: 'x', errorMessage: 'simple' })).toBe('simple');
-    expect(extractErrorMessage(validator('x', { model: { message: 'full' } }))).toBe('full');
+    expect(extractErrorMessage(validator('x', { model: { message: 'full' } }))).toBe(
+      'full',
+    );
   });
 
   test('is empty when the model is missing', () => {
@@ -120,7 +130,9 @@ describe('getErrorMessages', () => {
 
 describe('isFieldRequired', () => {
   test('is true when any validator is a required validator, under either name', () => {
-    expect(isFieldRequired([validator('EmailValidator'), validator('RequiredValidator')])).toBe(true);
+    expect(
+      isFieldRequired([validator('EmailValidator'), validator('RequiredValidator')]),
+    ).toBe(true);
     expect(isFieldRequired([validator('RequireValidator')])).toBe(true);
   });
 
@@ -147,7 +159,9 @@ describe('getHtmlValidationAttributes', () => {
 
   test('uses pattern when jsPattern is absent', () => {
     expect(
-      getHtmlValidationAttributes([validator('RegularExpressionValidator', { pattern: '^b' })]),
+      getHtmlValidationAttributes([
+        validator('RegularExpressionValidator', { pattern: '^b' }),
+      ]),
     ).toEqual({ pattern: '^b' });
   });
 

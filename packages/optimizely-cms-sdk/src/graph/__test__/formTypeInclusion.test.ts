@@ -24,10 +24,7 @@ const Element = contentType({
   properties: { heading: { type: 'string' } },
 });
 
-const buildFor = (
-  properties: Record<string, unknown>,
-  formsEnabled: boolean,
-): string => {
+const buildFor = (properties: Record<string, unknown>, formsEnabled: boolean): string => {
   const Page = contentType({
     key: 'HostPage',
     displayName: 'Host Page',

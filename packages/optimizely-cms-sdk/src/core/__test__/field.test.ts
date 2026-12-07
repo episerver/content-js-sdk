@@ -12,7 +12,12 @@ const content = {
   __composition: { key: 'node-key' },
 };
 
-const visibleUntouched = { value: '', isTouched: false, attemptedSubmit: false, isVisible: true };
+const visibleUntouched = {
+  value: '',
+  isTouched: false,
+  attemptedSubmit: false,
+  isVisible: true,
+};
 
 describe('defineFormField', () => {
   test('reads name, validators, initial value and ids from the content', () => {
@@ -25,7 +30,9 @@ describe('defineFormField', () => {
   });
 
   test('falls back to Label, and to empty values without content', () => {
-    expect(defineFormField({ content: { Label: 'Email address' } }).name).toBe('Email address');
+    expect(defineFormField({ content: { Label: 'Email address' } }).name).toBe(
+      'Email address',
+    );
     expect(defineFormField({})).toEqual({
       name: '',
       validators: [],
@@ -42,7 +49,11 @@ describe('defineFormField', () => {
       defaultValue: 'x',
     });
 
-    expect(definition).toMatchObject({ name: 'override', validators: [], initialValue: 'x' });
+    expect(definition).toMatchObject({
+      name: 'override',
+      validators: [],
+      initialValue: 'x',
+    });
   });
 });
 
@@ -60,11 +71,12 @@ describe('computeFieldState', () => {
   });
 
   test('touching or submitting shows them', () => {
-    expect(computeFieldState(definition, { ...visibleUntouched, isTouched: true })).toMatchObject(
-      { showErrors: true, errorId: 'email-error' },
-    );
     expect(
-      computeFieldState(definition, { ...visibleUntouched, attemptedSubmit: true }).showErrors,
+      computeFieldState(definition, { ...visibleUntouched, isTouched: true }),
+    ).toMatchObject({ showErrors: true, errorId: 'email-error' });
+    expect(
+      computeFieldState(definition, { ...visibleUntouched, attemptedSubmit: true })
+        .showErrors,
     ).toBe(true);
   });
 

@@ -17,9 +17,11 @@ describe('buildButtonProps', () => {
   });
 
   test('a missing tooltip becomes an empty title', () => {
-    expect(buildButtonProps('submit', { isSubmitting: false, tooltip: null }).title).toBe('');
-    expect(buildButtonProps('submit', { isSubmitting: false, tooltip: 'Send' }).title).toBe(
-      'Send',
+    expect(buildButtonProps('submit', { isSubmitting: false, tooltip: null }).title).toBe(
+      '',
     );
+    expect(
+      buildButtonProps('submit', { isSubmitting: false, tooltip: 'Send' }).title,
+    ).toBe('Send');
   });
 });

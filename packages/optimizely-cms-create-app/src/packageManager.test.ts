@@ -11,7 +11,9 @@ describe('getInstallCommand', () => {
     ['npm', 'npm install'],
     ['pnpm', 'pnpm install'],
     ['yarn', 'yarn'],
-  ] as const)('%s → %s', (packageManager, expected) => expect(getInstallCommand(packageManager)).toBe(expected));
+  ] as const)('%s → %s', (packageManager, expected) =>
+    expect(getInstallCommand(packageManager)).toBe(expected),
+  );
 });
 
 describe('getAddCommand', () => {
@@ -32,5 +34,7 @@ describe('getRunCommand', () => {
     ['npm', 'npm run dev'],
     ['pnpm', 'pnpm dev'],
     ['yarn', 'yarn dev'],
-  ] as const)('%s → %s', (packageManager, expected) => expect(getRunCommand(packageManager, 'dev')).toBe(expected));
+  ] as const)('%s → %s', (packageManager, expected) =>
+    expect(getRunCommand(packageManager, 'dev')).toBe(expected),
+  );
 });

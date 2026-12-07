@@ -138,7 +138,9 @@ describe('normalizePropertyGroups', () => {
   });
 
   it('should throw error if propertyGroups is not an array', () => {
-    expect(() => normalizePropertyGroups({} as any)).toThrow('propertyGroups must be an array');
+    expect(() => normalizePropertyGroups({} as any)).toThrow(
+      'propertyGroups must be an array',
+    );
   });
 
   it('should handle empty array', () => {

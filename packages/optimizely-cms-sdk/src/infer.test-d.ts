@@ -1,5 +1,9 @@
 import { test, expectTypeOf } from 'vitest';
-import type { ContentProps, InferredAssetMetadata, InferredImageMetadata } from './infer.js';
+import type {
+  ContentProps,
+  InferredAssetMetadata,
+  InferredImageMetadata,
+} from './infer.js';
 import type { TaxonomyTerm } from './graph/index.js';
 import { contentType, contract } from './model/index.js';
 
@@ -208,8 +212,12 @@ test('ContentProps keeps every property when extending contracts without propert
 
   // A contract without properties must not erase the other contracts' properties,
   // nor the content type's own, nor add an index signature
-  expectTypeOf<ContentProps<typeof withEmptyProps>['foo']>().toEqualTypeOf<string | null>();
-  expectTypeOf<ContentProps<typeof withEmptyProps>['test']>().toEqualTypeOf<string | null>();
+  expectTypeOf<ContentProps<typeof withEmptyProps>['foo']>().toEqualTypeOf<
+    string | null
+  >();
+  expectTypeOf<ContentProps<typeof withEmptyProps>['test']>().toEqualTypeOf<
+    string | null
+  >();
   expectTypeOf<ContentProps<typeof withNoProps>['foo']>().toEqualTypeOf<string | null>();
   expectTypeOf<ContentProps<typeof withNoProps>['test']>().toEqualTypeOf<string | null>();
 });
@@ -223,5 +231,13 @@ test('TaxonomyTerm has the expected shape', () => {
   expectTypeOf<TaxonomyTerm['displayName']>().toEqualTypeOf<string | null>();
   expectTypeOf<TaxonomyTerm['sortOrder']>().toEqualTypeOf<number | null>();
   expectTypeOf<TaxonomyTerm['isAvailable']>().toEqualTypeOf<boolean | null>();
-  expectTypeOf<TaxonomyTerm['path']>().toEqualTypeOf<Array<{ key: string; displayName: string | null; description: string | null; taxonomy: string | null; usage: string | null }>>();
+  expectTypeOf<TaxonomyTerm['path']>().toEqualTypeOf<
+    Array<{
+      key: string;
+      displayName: string | null;
+      description: string | null;
+      taxonomy: string | null;
+      usage: string | null;
+    }>
+  >();
 });

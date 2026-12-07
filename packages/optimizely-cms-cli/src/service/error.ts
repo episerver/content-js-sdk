@@ -83,7 +83,9 @@ export const hostingErrors = {
   },
   InvalidProject: class InvalidProject extends CLIError {
     constructor(problems: string[]) {
-      super(withDetails('The project cannot be deployed to front-end hosting:', problems));
+      super(
+        withDetails('The project cannot be deployed to front-end hosting:', problems),
+      );
     }
   },
   InvalidHostingCredentials: class InvalidHostingCredentials extends CLIError {
@@ -97,7 +99,7 @@ export const hostingErrors = {
   MissingHostingCredentials: class MissingHostingCredentials extends CLIError {
     constructor(missing: string[]) {
       super(
-        `Front-end hosting credentials not provided. Define ${missing.map((name) => `\`${name}\``).join(', ')} with the values from the API tab of the DXP management portal. These are not the CMS credentials (\`OPTIMIZELY_CMS_CLIENT_ID\` / \`OPTIMIZELY_CMS_CLIENT_SECRET\`)`,
+        `Front-end hosting credentials not provided. Define ${missing.map(name => `\`${name}\``).join(', ')} with the values from the API tab of the DXP management portal. These are not the CMS credentials (\`OPTIMIZELY_CMS_CLIENT_ID\` / \`OPTIMIZELY_CMS_CLIENT_SECRET\`)`,
       );
     }
   },
@@ -108,7 +110,9 @@ export const hostingErrors = {
   },
   PackageExists: class PackageExists extends CLIError {
     constructor(name: string) {
-      super(`A package named ${name} was already uploaded. Deploy again with a different --version`);
+      super(
+        `A package named ${name} was already uploaded. Deploy again with a different --version`,
+      );
     }
   },
 };

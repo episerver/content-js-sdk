@@ -63,19 +63,27 @@ describe('content delete', () => {
     expect(client.DELETE).toHaveBeenCalledWith('/contenttypes/{key}', {
       params: { path: { key: 'Article' } },
     });
-    expect(spinnerMessages(ora, 'succeed')).toEqual(['Content type "Article" deleted successfully']);
+    expect(spinnerMessages(ora, 'succeed')).toEqual([
+      'Content type "Article" deleted successfully',
+    ]);
   });
 
   test.each([
     ['404', { status: 404, title: 'Not Found' }, 'Content type "Article" not found'],
     ['409', { status: 409, title: 'Conflict' }, 'Cannot delete: Content type is in use'],
-    ['other', { status: 400, title: 'Bad Request', detail: 'Locked' }, 'Error 400: Bad Request'],
+    [
+      'other',
+      { status: 400, title: 'Bad Request', detail: 'Locked' },
+      'Error 400: Bad Request',
+    ],
   ])('explains a %s failure and exits', async (_, error, message) => {
     client.DELETE.mockResolvedValue(apiResponse({ status: error.status, error }));
 
     await expect(remove('Article')).rejects.toThrow(ExitError);
 
-    expect(spinnerMessages(ora, 'fail')[0]).toBe('Failed to delete content type "Article"');
+    expect(spinnerMessages(ora, 'fail')[0]).toBe(
+      'Failed to delete content type "Article"',
+    );
     expect(printed(consoleSpies.error)).toContain(message);
   });
 

@@ -8,7 +8,10 @@
  * @module
  */
 
-import { ComponentRegistry, ComponentResolverOrObject } from '../../render/componentRegistry.js';
+import {
+  ComponentRegistry,
+  ComponentResolverOrObject,
+} from '../../render/componentRegistry.js';
 import { addToContentTypeRegistry } from '../../model/contentTypeRegistry.js';
 import { FormContentTypes } from '../../model/formContentTypes.js';
 import { mapFormHandlersToContentTypes, type FormHandlers } from '../forms/setup.js';

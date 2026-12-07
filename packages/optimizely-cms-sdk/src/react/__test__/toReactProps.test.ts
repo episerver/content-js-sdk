@@ -10,8 +10,16 @@ type Case = {
 
 describe('toReactProps', () => {
   test.each<Case>([
-    { name: 'class becomes className', attributes: { class: 'lead' }, expected: { className: 'lead' } },
-    { name: 'for becomes htmlFor', attributes: { for: 'email' }, expected: { htmlFor: 'email' } },
+    {
+      name: 'class becomes className',
+      attributes: { class: 'lead' },
+      expected: { className: 'lead' },
+    },
+    {
+      name: 'for becomes htmlFor',
+      attributes: { for: 'email' },
+      expected: { htmlFor: 'email' },
+    },
     {
       name: 'class and className are concatenated',
       attributes: { class: 'lead', className: 'wide' },
@@ -29,8 +37,16 @@ describe('toReactProps', () => {
     },
     {
       name: 'data-*, aria-* and unknown attributes are kept as-is',
-      attributes: { 'data-multi-word': 'test', 'aria-label': 'Label', 'custom-attr': 'value' },
-      expected: { 'data-multi-word': 'test', 'aria-label': 'Label', 'custom-attr': 'value' },
+      attributes: {
+        'data-multi-word': 'test',
+        'aria-label': 'Label',
+        'custom-attr': 'value',
+      },
+      expected: {
+        'data-multi-word': 'test',
+        'aria-label': 'Label',
+        'custom-attr': 'value',
+      },
     },
     {
       name: 'non-boolean attributes stay strings',
@@ -43,8 +59,16 @@ describe('toReactProps', () => {
       attributes: { disabled: 'disabled', readonly: 'true', ismap: '', itemscope: '' },
       expected: { disabled: true, readOnly: true, isMap: true, itemScope: true },
     },
-    { name: 'real booleans pass through', attributes: { multiple: false }, expected: { multiple: false } },
-    { name: 'checked becomes defaultChecked', attributes: { checked: '' }, expected: { defaultChecked: true } },
+    {
+      name: 'real booleans pass through',
+      attributes: { multiple: false },
+      expected: { multiple: false },
+    },
+    {
+      name: 'checked becomes defaultChecked',
+      attributes: { checked: '' },
+      expected: { defaultChecked: true },
+    },
     {
       name: 'selected is dropped, as React rejects it on an option',
       attributes: { selected: '', value: 'uk' },
@@ -56,15 +80,29 @@ describe('toReactProps', () => {
       attributes: { hidden: 'until-found' },
       expected: { hidden: 'until-found' },
     },
-    { name: 'a bare hidden is a flag', attributes: { hidden: '' }, expected: { hidden: true } },
-    { name: 'border is an attribute on a table', attributes: { border: '1' }, elementType: 'table', expected: { border: '1' } },
+    {
+      name: 'a bare hidden is a flag',
+      attributes: { hidden: '' },
+      expected: { hidden: true },
+    },
+    {
+      name: 'border is an attribute on a table',
+      attributes: { border: '1' },
+      elementType: 'table',
+      expected: { border: '1' },
+    },
     {
       name: 'border is a style elsewhere',
       attributes: { border: '1px solid black' },
       elementType: 'div',
       expected: { style: { border: '1px solid black' } },
     },
-    { name: 'height is an attribute on a canvas', attributes: { height: '200' }, elementType: 'canvas', expected: { height: '200' } },
+    {
+      name: 'height is an attribute on a canvas',
+      attributes: { height: '200' },
+      elementType: 'canvas',
+      expected: { height: '200' },
+    },
     {
       name: 'height is a style elsewhere',
       attributes: { height: '50px' },
@@ -73,7 +111,11 @@ describe('toReactProps', () => {
     },
     {
       name: 'a style object is merged with CSS-derived styles, which win',
-      attributes: { style: { color: 'red', margin: '0' }, color: 'blue', 'font-size': '14px' },
+      attributes: {
+        style: { color: 'red', margin: '0' },
+        color: 'blue',
+        'font-size': '14px',
+      },
       expected: { style: { color: 'blue', margin: '0', fontSize: '14px' } },
     },
   ])('$name', ({ attributes, elementType, expected }) => {

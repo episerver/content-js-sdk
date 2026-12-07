@@ -29,10 +29,7 @@ describe('findMetaData', () => {
       await writeFile(join(tempDir, 'comp', 'legacy', 'Old.ts'), 'not valid ts !!! (((');
 
       const cwd = pathToFileURL(`${tempDir}/`).href;
-      const { contentTypes } = await findMetaData(
-        ['comp/**/*.ts', '!comp/legacy'],
-        cwd,
-      );
+      const { contentTypes } = await findMetaData(['comp/**/*.ts', '!comp/legacy'], cwd);
 
       expect(contentTypes.map(c => c.key)).toEqual(['Hero']);
     } finally {
@@ -63,7 +60,10 @@ describe('findMetaData', () => {
       );
 
       // first match in `components` order must come first in the result
-      expect(contentTypes.map(c => c.displayName)).toEqual(['Custom Hero', 'Package Hero']);
+      expect(contentTypes.map(c => c.displayName)).toEqual([
+        'Custom Hero',
+        'Package Hero',
+      ]);
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }
@@ -151,11 +151,15 @@ describe('findComponentFiles', () => {
     const tempDir = await mkdtemp(join(tmpdir(), 'cli-files-'));
 
     try {
-      await writeProject(tempDir, {}, {
-        'comp/Hero.ts': '',
-        'comp/nested/Card.ts': '',
-        'comp/legacy/Old.ts': '',
-      });
+      await writeProject(
+        tempDir,
+        {},
+        {
+          'comp/Hero.ts': '',
+          'comp/nested/Card.ts': '',
+          'comp/legacy/Old.ts': '',
+        },
+      );
 
       const files = await findComponentFiles(
         ['comp/**/*.ts', '!comp/legacy'],

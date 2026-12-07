@@ -5,14 +5,19 @@ import { readEnvCredentials } from '../service/config.js';
 import { getToken } from '../service/cmsRestClient.js';
 
 export default class Login extends Command {
-  static override description = 'Verify your Optimizely CMS credentials configured in environment variables';
-  static override examples = ['<%= config.bin %> <%= command.id %>', '<%= config.bin %> <%= command.id %> --verbose'];
+  static override description =
+    'Verify your Optimizely CMS credentials configured in environment variables';
+  static override examples = [
+    '<%= config.bin %> <%= command.id %>',
+    '<%= config.bin %> <%= command.id %> --verbose',
+  ];
   static override flags = {
     verbose: Flags.boolean({
       description: 'Show detailed output during authentication',
     }),
     host: Flags.string({
-      description: 'CMS instance URL including scheme. For example: `https://my-instance.cms.optimizely.com`',
+      description:
+        'CMS instance URL including scheme. For example: `https://my-instance.cms.optimizely.com`',
     }),
   };
 
@@ -25,7 +30,11 @@ export default class Login extends Command {
     const spinner = ora('Checking your credentials...').start();
 
     try {
-      const token = await getToken(credentials.clientId, credentials.clientSecret, flags.host);
+      const token = await getToken(
+        credentials.clientId,
+        credentials.clientSecret,
+        flags.host,
+      );
 
       if (token) {
         spinner.succeed(chalk.green('Your credentials are correct'));

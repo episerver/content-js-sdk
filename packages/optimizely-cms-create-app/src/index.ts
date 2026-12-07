@@ -7,7 +7,12 @@ import { augmentProject } from './augment.js';
 import { detectPackageManager } from './detect.js';
 import { TEMPLATE_NAMES } from './registry.js';
 import { isValidProjectName } from './utils.js';
-import { CI_PROVIDERS, type ParsedArgs, type TemplateName, type PackageManager } from './types.js';
+import {
+  CI_PROVIDERS,
+  type ParsedArgs,
+  type TemplateName,
+  type PackageManager,
+} from './types.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -58,7 +63,9 @@ function parseArgs(argv: string[]): ParsedArgs {
       default:
         if (!arg.startsWith('-') && !args.projectName) {
           if (!isValidProjectName(arg)) {
-            console.error(`Invalid project name "${arg}". Only lowercase letters, numbers and hyphens are allowed.`);
+            console.error(
+              `Invalid project name "${arg}". Only lowercase letters, numbers and hyphens are allowed.`,
+            );
             process.exit(1);
           }
           args.projectName = arg;
@@ -114,7 +121,9 @@ async function main(): Promise<void> {
   } else if (options.mode === 'fresh') {
     const targetDir = await createFreshProject(options);
     if (!fs.existsSync(targetDir)) {
-      console.error(`Project directory "${targetDir}" was not created. Please try again.`);
+      console.error(
+        `Project directory "${targetDir}" was not created. Please try again.`,
+      );
       process.exit(1);
     }
     process.chdir(targetDir);
@@ -131,7 +140,7 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((error) => {
+main().catch(error => {
   console.error(error);
   process.exit(1);
 });

@@ -1,4 +1,13 @@
-import { describe, it, test, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
+import {
+  describe,
+  it,
+  test,
+  expect,
+  vi,
+  beforeEach,
+  afterEach,
+  type MockInstance,
+} from 'vitest';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -38,7 +47,11 @@ const cmsManifest = () => ({
 const listFiles = async (dir: string): Promise<string[]> =>
   (await readdir(dir, { recursive: true, withFileTypes: true }))
     .filter(it => it.isFile())
-    .map(it => join(it.parentPath, it.name).slice(dir.length + 1).replaceAll('\\', '/'))
+    .map(it =>
+      join(it.parentPath, it.name)
+        .slice(dir.length + 1)
+        .replaceAll('\\', '/'),
+    )
     .sort();
 
 describe('config pull flags', () => {
@@ -78,7 +91,9 @@ describe('config pull', () => {
     vi.mocked(confirm).mockResolvedValue(false);
     silenceConsole();
     commandLog = vi.spyOn(ConfigPull.prototype, 'log').mockImplementation(() => {});
-    commandWarn = vi.spyOn(ConfigPull.prototype, 'warn').mockImplementation(input => input);
+    commandWarn = vi
+      .spyOn(ConfigPull.prototype, 'warn')
+      .mockImplementation(input => input);
   });
 
   afterEach(async () => {
@@ -153,7 +168,8 @@ describe('config pull', () => {
           error: { status: 500, title: 'Server Error', detail: 'Database down' },
         }),
       );
-      const message = 'Failed to fetch manifest from CMS (status 500): Server Error - Database down';
+      const message =
+        'Failed to fetch manifest from CMS (status 500): Server Error - Database down';
 
       await expect(pull()).rejects.toThrow(message);
 
@@ -162,7 +178,9 @@ describe('config pull', () => {
     });
 
     test('falls back to the response status when the error has no body', async () => {
-      client.GET.mockResolvedValue(apiResponse({ status: 503, statusText: 'Service Unavailable' }));
+      client.GET.mockResolvedValue(
+        apiResponse({ status: 503, statusText: 'Service Unavailable' }),
+      );
 
       await expect(pull()).rejects.toThrow(
         'Failed to fetch manifest from CMS (status 503): Service Unavailable',
@@ -174,7 +192,9 @@ describe('config pull', () => {
 
       await expect(pull()).resolves.toBeUndefined();
 
-      expect(spinnerMessages(ora, 'fail')).toEqual(['The server did not respond with any content']);
+      expect(spinnerMessages(ora, 'fail')).toEqual([
+        'The server did not respond with any content',
+      ]);
       expect(process.exitCode).toBe(1);
       expect(commandLog).not.toHaveBeenCalled();
     });
@@ -207,13 +227,19 @@ describe('config pull', () => {
       ]);
       expect(input).not.toHaveBeenCalled();
       expect(select).not.toHaveBeenCalled();
-      expect(spinnerMessages(ora, 'succeed')).toContain(` Generated 3 file(s) in ${tempDir}`);
+      expect(spinnerMessages(ora, 'succeed')).toContain(
+        ` Generated 3 file(s) in ${tempDir}`,
+      );
     });
 
     test('writes one file per type with --individual', async () => {
       await pull('--output', tempDir, '--individual');
 
-      expect(await listFiles(tempDir)).toEqual(['ArticlePageCT.ts', 'HeroCT.ts', 'HeroWideDT.ts']);
+      expect(await listFiles(tempDir)).toEqual([
+        'ArticlePageCT.ts',
+        'HeroCT.ts',
+        'HeroWideDT.ts',
+      ]);
     });
 
     test('writes manifest.ts into the output directory with --single-file', async () => {
@@ -240,7 +266,11 @@ describe('config pull', () => {
 
       await pull();
 
-      expect(await listFiles(tempDir)).toEqual(['ArticlePageCT.ts', 'HeroCT.ts', 'HeroWideDT.ts']);
+      expect(await listFiles(tempDir)).toEqual([
+        'ArticlePageCT.ts',
+        'HeroCT.ts',
+        'HeroWideDT.ts',
+      ]);
     });
 
     test('writes registry.ts at the output root when requested', async () => {
@@ -256,7 +286,9 @@ describe('config pull', () => {
     test('warns about read-only types and requests them with --include-read-only', async () => {
       await pull('--output', tempDir, '--group', '--include-read-only');
 
-      expect(printed(commandLog)).toContain('Pulling all content types including read-only ones');
+      expect(printed(commandLog)).toContain(
+        'Pulling all content types including read-only ones',
+      );
       expect(requestedQuery()).toMatchObject({ includeReadOnly: true });
     });
 
@@ -265,7 +297,9 @@ describe('config pull', () => {
 
       await pull('--output', tempDir, '--group');
 
-      expect(spinnerMessages(ora, 'fail')).toEqual(['Invalid manifest: contentTypes array not found']);
+      expect(spinnerMessages(ora, 'fail')).toEqual([
+        'Invalid manifest: contentTypes array not found',
+      ]);
       expect(process.exitCode).toBe(1);
       expect(await listFiles(tempDir)).toEqual([]);
     });

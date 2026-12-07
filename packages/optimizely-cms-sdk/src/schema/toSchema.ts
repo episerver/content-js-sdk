@@ -491,20 +491,42 @@ function validateProperty(
   }
 }
 
-function validateExperienceNode(value: unknown, path: string[], errors: ValidationError[]) {
+function validateExperienceNode(
+  value: unknown,
+  path: string[],
+  errors: ValidationError[],
+) {
   if (typeof value !== 'object' || value === null) {
-    addError(errors, path, `Expected composition node, received ${typeOf(value)}`, 'object', typeOf(value));
+    addError(
+      errors,
+      path,
+      `Expected composition node, received ${typeOf(value)}`,
+      'object',
+      typeOf(value),
+    );
     return;
   }
   const obj = value as Record<string, unknown>;
   if (typeof obj.__typename !== 'string') {
-    addError(errors, [...path, '__typename'], `Expected string`, 'string', typeOf(obj.__typename));
+    addError(
+      errors,
+      [...path, '__typename'],
+      `Expected string`,
+      'string',
+      typeOf(obj.__typename),
+    );
   }
   if (typeof obj.key !== 'string') {
     addError(errors, [...path, 'key'], `Expected string`, 'string', typeOf(obj.key));
   }
   if (typeof obj.nodeType !== 'string') {
-    addError(errors, [...path, 'nodeType'], `Expected string`, 'string', typeOf(obj.nodeType));
+    addError(
+      errors,
+      [...path, 'nodeType'],
+      `Expected string`,
+      'string',
+      typeOf(obj.nodeType),
+    );
   }
   if (Array.isArray(obj.nodes)) {
     for (let i = 0; i < obj.nodes.length; i++) {
@@ -515,18 +537,42 @@ function validateExperienceNode(value: unknown, path: string[], errors: Validati
 
 function validateBase(data: unknown, errors: ValidationError[]) {
   if (typeof data !== 'object' || data === null) {
-    addError(errors, [], `Expected object, received ${typeOf(data)}`, 'object', typeOf(data));
+    addError(
+      errors,
+      [],
+      `Expected object, received ${typeOf(data)}`,
+      'object',
+      typeOf(data),
+    );
     return false;
   }
   const obj = data as Record<string, unknown>;
   if (typeof obj._id !== 'string') {
-    addError(errors, ['_id'], `Expected string, received ${typeOf(obj._id)}`, 'string', typeOf(obj._id));
+    addError(
+      errors,
+      ['_id'],
+      `Expected string, received ${typeOf(obj._id)}`,
+      'string',
+      typeOf(obj._id),
+    );
   }
   if (typeof obj.__typename !== 'string') {
-    addError(errors, ['__typename'], `Expected string, received ${typeOf(obj.__typename)}`, 'string', typeOf(obj.__typename));
+    addError(
+      errors,
+      ['__typename'],
+      `Expected string, received ${typeOf(obj.__typename)}`,
+      'string',
+      typeOf(obj.__typename),
+    );
   }
   if (typeof obj._metadata !== 'object' || obj._metadata === null) {
-    addError(errors, ['_metadata'], `Expected object, received ${typeOf(obj._metadata)}`, 'object', typeOf(obj._metadata));
+    addError(
+      errors,
+      ['_metadata'],
+      `Expected object, received ${typeOf(obj._metadata)}`,
+      'object',
+      typeOf(obj._metadata),
+    );
   }
   return true;
 }
@@ -588,7 +634,13 @@ export function toSchema<T extends AnyContentType>(
     const visited = new Set<string>();
     visited.add(ct.key);
 
-    const knownKeys = new Set(['_id', '_metadata', '__typename', '__context', '__composition']);
+    const knownKeys = new Set([
+      '_id',
+      '_metadata',
+      '__typename',
+      '__context',
+      '__composition',
+    ]);
 
     if (ct.properties) {
       for (const [key, prop] of Object.entries(ct.properties)) {

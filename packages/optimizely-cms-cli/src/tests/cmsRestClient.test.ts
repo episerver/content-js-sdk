@@ -1,5 +1,9 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
-import { createApiClient, createRestApiClient, getToken } from '../service/cmsRestClient.js';
+import {
+  createApiClient,
+  createRestApiClient,
+  getToken,
+} from '../service/cmsRestClient.js';
 import { credentialErrors } from '../service/error.js';
 
 const jsonResponse = (body: unknown, status = 200) =>
@@ -79,7 +83,9 @@ describe('cmsRestClient', () => {
     });
 
     test('rethrows other network errors unchanged', async () => {
-      const networkError = new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } });
+      const networkError = new TypeError('fetch failed', {
+        cause: { code: 'ECONNREFUSED' },
+      });
       fetchMock.mockRejectedValue(networkError);
 
       await expect(getToken('id', 'secret')).rejects.toBe(networkError);
@@ -88,7 +94,11 @@ describe('cmsRestClient', () => {
 
   describe('URL resolution', () => {
     const resolveUrls = async (host?: string) => {
-      const client = await createRestApiClient({ clientId: 'id', clientSecret: 'secret', host });
+      const client = await createRestApiClient({
+        clientId: 'id',
+        clientSecret: 'secret',
+        host,
+      });
       fetchMock.mockResolvedValue(jsonResponse({ items: [] }));
       await client.GET('/contenttypes');
       return requestedUrls();
@@ -96,7 +106,11 @@ describe('cmsRestClient', () => {
 
     test.each([
       ['default gateway', undefined, 'https://api.cms.optimizely.com'],
-      ['test gateway', 'https://api.cmstest.optimizely.com', 'https://api.cmstest.optimizely.com'],
+      [
+        'test gateway',
+        'https://api.cmstest.optimizely.com',
+        'https://api.cmstest.optimizely.com',
+      ],
       [
         'tenant gateway',
         'https://api-acme.cms.optimizely.com',

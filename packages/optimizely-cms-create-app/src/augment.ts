@@ -45,18 +45,14 @@ export async function augmentProject(options: ScaffoldOptions): Promise<void> {
     path.join(cwd, 'optimizely.config.mjs'),
   );
 
-  copyIfNotExists(
-    path.join(scaffoldDir, 'env.template'),
-    path.join(cwd, '.env'),
-  );
+  copyIfNotExists(path.join(scaffoldDir, 'env.template'), path.join(cwd, '.env'));
 
   if (ensureGitIgnored(cwd, '.env')) p.log.info('Added .env to .gitignore.');
 
-  const libDir = fs.existsSync(path.join(cwd, 'src', 'lib'))
-    ? path.join(cwd, 'src', 'lib')
-    : fs.existsSync(path.join(cwd, 'src'))
-      ? path.join(cwd, 'src', 'lib')
-      : path.join(cwd, 'lib');
+  const libDir =
+    fs.existsSync(path.join(cwd, 'src', 'lib')) ? path.join(cwd, 'src', 'lib')
+    : fs.existsSync(path.join(cwd, 'src')) ? path.join(cwd, 'src', 'lib')
+    : path.join(cwd, 'lib');
 
   fs.mkdirSync(libDir, { recursive: true });
   copyIfNotExists(
@@ -65,18 +61,16 @@ export async function augmentProject(options: ScaffoldOptions): Promise<void> {
   );
 
   if (options.framework === 'nextjs') {
-    const appDir = fs.existsSync(path.join(cwd, 'src', 'app'))
-      ? path.join(cwd, 'src', 'app')
+    const appDir =
+      fs.existsSync(path.join(cwd, 'src', 'app')) ?
+        path.join(cwd, 'src', 'app')
       : path.join(cwd, 'app');
 
     const catchAllDir = path.join(appDir, '[...slug]');
     const catchAllPage = path.join(catchAllDir, 'page.tsx');
     if (!fs.existsSync(catchAllPage)) {
       fs.mkdirSync(catchAllDir, { recursive: true });
-      copyIfNotExists(
-        path.join(scaffoldDir, 'catch-all-page.tsx'),
-        catchAllPage,
-      );
+      copyIfNotExists(path.join(scaffoldDir, 'catch-all-page.tsx'), catchAllPage);
     }
   }
 
@@ -103,7 +97,11 @@ function copyIfNotExists(src: string, dest: string): void {
   fs.copyFileSync(src, dest);
 }
 
-function addScriptToPackageJson(dir: string, scriptName: string, scriptCommand: string): void {
+function addScriptToPackageJson(
+  dir: string,
+  scriptName: string,
+  scriptCommand: string,
+): void {
   const pkgPath = path.join(dir, 'package.json');
   if (!fs.existsSync(pkgPath)) return;
 

@@ -39,9 +39,12 @@ function answer(...answers: Answer[]): void {
   vi.mocked(p.confirm).mockImplementation(next as typeof p.confirm);
 }
 
-const writeCwdFile = (name: string, content = '') => fs.writeFileSync(path.join(cwd, name), content);
-const writeNextProject = () => writeCwdFile('package.json', JSON.stringify({ dependencies: { next: '16.0.0' } }));
-const modeChoices = () => vi.mocked(p.select).mock.calls[0][0].options.map(it => it.value);
+const writeCwdFile = (name: string, content = '') =>
+  fs.writeFileSync(path.join(cwd, name), content);
+const writeNextProject = () =>
+  writeCwdFile('package.json', JSON.stringify({ dependencies: { next: '16.0.0' } }));
+const modeChoices = () =>
+  vi.mocked(p.select).mock.calls[0][0].options.map(it => it.value);
 const textValidator = () => vi.mocked(p.text).mock.calls[0][0].validate!;
 
 beforeEach(() => {
@@ -61,7 +64,12 @@ describe('runPrompts mode selection', () => {
   it('goes straight to create mode when a template is given', async () => {
     answer();
 
-    const options = await runPrompts({ ...BASE_ARGS, projectName: 'my-app', template: 'nextjs-starter', packageManager: 'pnpm' });
+    const options = await runPrompts({
+      ...BASE_ARGS,
+      projectName: 'my-app',
+      template: 'nextjs-starter',
+      packageManager: 'pnpm',
+    });
 
     expect(p.select).not.toHaveBeenCalled();
     expect(options).toEqual({
@@ -144,7 +152,12 @@ describe('runPrompts create mode', () => {
   });
 
   describe('deploy workflow prompt', () => {
-    const args = { ...BASE_ARGS, projectName: 'my-app', template: 'nextjs-starter', packageManager: 'npm' } as const;
+    const args = {
+      ...BASE_ARGS,
+      projectName: 'my-app',
+      template: 'nextjs-starter',
+      packageManager: 'npm',
+    } as const;
 
     beforeEach(() => {
       process.stdin.isTTY = true;
@@ -234,7 +247,9 @@ describe('runPrompts scaffold mode', () => {
     writeCwdFile('pnpm-lock.yaml');
     answer('scaffold', true, true);
 
-    expect(await runPrompts({ ...BASE_ARGS, packageManager: 'yarn' })).toMatchObject({ packageManager: 'yarn' });
+    expect(await runPrompts({ ...BASE_ARGS, packageManager: 'yarn' })).toMatchObject({
+      packageManager: 'yarn',
+    });
   });
 
   it.each([
@@ -251,7 +266,9 @@ describe('runPrompts scaffold mode', () => {
     answer('scaffold');
 
     expect(await runPrompts(BASE_ARGS)).toBeNull();
-    expect(p.log.error).toHaveBeenCalledWith(expect.stringContaining('Could not detect a supported framework'));
+    expect(p.log.error).toHaveBeenCalledWith(
+      expect.stringContaining('Could not detect a supported framework'),
+    );
     expect(p.confirm).not.toHaveBeenCalled();
   });
 });

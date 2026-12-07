@@ -23,9 +23,18 @@ import {
   StringProperty,
   UrlProperty,
 } from './model/properties.js';
-import { AnyContentType, ExperienceContentType, MediaContentType, SectionContentType } from './model/contentTypes.js';
+import {
+  AnyContentType,
+  ExperienceContentType,
+  MediaContentType,
+  SectionContentType,
+} from './model/contentTypes.js';
 import { Node } from './components/richText/renderer.js';
-import { PublicImageAsset, PublicRawFileAsset, PublicVideoAsset } from './model/assets.js';
+import {
+  PublicImageAsset,
+  PublicRawFileAsset,
+  PublicVideoAsset,
+} from './model/assets.js';
 import { DisplayTemplate } from './model/displayTemplates.js';
 import type { TaxonomyTerm } from './graph/options.js';
 
@@ -86,7 +95,10 @@ type InferredRichText = {
 };
 
 /** Asset types that can be returned in ContentReference */
-export type ContentReferenceItem = PublicImageAsset | PublicVideoAsset | PublicRawFileAsset;
+export type ContentReferenceItem =
+  | PublicImageAsset
+  | PublicVideoAsset
+  | PublicRawFileAsset;
 
 /** CMS media returned in `item`, with its own properties left untyped. */
 export type InferredReferencedMedia = InferredBase & {
@@ -166,7 +178,9 @@ type InferProps<T extends AnyContentType> =
     }
   ) ?
     {
-      [Key in EnabledKeys<T['properties']>]: InferFromProperty<T['properties'][Key]> | null;
+      [Key in EnabledKeys<T['properties']>]: InferFromProperty<
+        T['properties'][Key]
+      > | null;
     }
   : {};
 
@@ -234,7 +248,12 @@ type InferImageMetadata<T extends AnyContentType> =
 
 /** Infers the TypeScript type for a content type */
 type InferFromContentType<T extends AnyContentType> = Prettify<
-  InferredBase & InferProps<T> & InferExperience<T> & InferSection<T> & InferAssetMetadata<T> & InferImageMetadata<T>
+  InferredBase &
+    InferProps<T> &
+    InferExperience<T> &
+    InferSection<T> &
+    InferAssetMetadata<T> &
+    InferImageMetadata<T>
 >;
 
 /** Infers the TypeScript type for a display setting */
@@ -266,4 +285,9 @@ export type ContentProps<T> =
   : T extends AnyProperty ? InferFromProperty<T>
   : unknown;
 
-export type { JsonValue, JsonObject, JsonArray, JsonPrimitive } from './model/properties.js';
+export type {
+  JsonValue,
+  JsonObject,
+  JsonArray,
+  JsonPrimitive,
+} from './model/properties.js';

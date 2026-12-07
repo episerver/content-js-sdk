@@ -32,7 +32,11 @@ export function evaluateCondition(
   condition: DependencyCondition,
   values: Map<string, unknown>,
 ): boolean {
-  if (!condition.DependsOnField || !condition.ComparisonValue || !condition.ComparisonOperator)
+  if (
+    !condition.DependsOnField ||
+    !condition.ComparisonValue ||
+    !condition.ComparisonOperator
+  )
     return false;
 
   const fieldValue = values.get(condition.DependsOnField);
@@ -64,7 +68,10 @@ export function evaluateCondition(
 }
 
 /** A rule with no conditions is always satisfied. */
-export function isRuleSatisfied(rule: DependencyRule, values: Map<string, unknown>): boolean {
+export function isRuleSatisfied(
+  rule: DependencyRule,
+  values: Map<string, unknown>,
+): boolean {
   const conditions = rule.Conditions;
   // Rules arrive untyped from the CMS, so anything but a non-empty array counts as none
   if (!Array.isArray(conditions) || conditions.length === 0) return true;
@@ -102,7 +109,9 @@ const resolveVisibility = (
     rule => rule.SatisfiedAction === 'Show' || rule.SatisfiedAction === 'ShowStep',
   );
 
-  return !hideRules.some(satisfied) && (showRules.length === 0 || showRules.some(satisfied));
+  return (
+    !hideRules.some(satisfied) && (showRules.length === 0 || showRules.some(satisfied))
+  );
 };
 
 /** Decides whether an element is visible under the current values. Untargeted elements are. */
@@ -110,14 +119,22 @@ export const isElementVisible = (
   rules: DependencyRule[],
   values: Map<string, unknown>,
   elementId: ElementId,
-): boolean => resolveVisibility(findRulesFor(rules, elementId, rule => rule.TargetElement), values);
+): boolean =>
+  resolveVisibility(
+    findRulesFor(rules, elementId, rule => rule.TargetElement),
+    values,
+  );
 
 /** Decides whether a step is visible under the current values. Untargeted steps are. */
 export const isStepVisible = (
   rules: DependencyRule[],
   values: Map<string, unknown>,
   stepId: ElementId,
-): boolean => resolveVisibility(findRulesFor(rules, stepId, rule => rule.TargetStep), values);
+): boolean =>
+  resolveVisibility(
+    findRulesFor(rules, stepId, rule => rule.TargetStep),
+    values,
+  );
 
 /** The key of the step a satisfied rule jumps to after `stepId`, or `null` to carry on in order. */
 export const getJumpTarget = (

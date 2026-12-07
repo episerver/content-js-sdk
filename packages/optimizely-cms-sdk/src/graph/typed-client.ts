@@ -30,8 +30,15 @@ export type ContentTypeMap = Record<string, AnyContentType>;
 // Property types missing here (string, boolean, dateTime…) have no orderBy input in Graph.
 type PropertyOrderByInput<P extends AnyProperty> =
   P extends RichTextProperty ? { html?: OrderDirection }
-  : P extends LinkProperty ? { text?: OrderDirection; title?: OrderDirection; target?: OrderDirection; url?: Record<string, OrderDirection> }
-  : P extends ContentProperty | ContentReferenceProperty | UrlProperty ? Record<string, OrderDirection>
+  : P extends LinkProperty ?
+    {
+      text?: OrderDirection;
+      title?: OrderDirection;
+      target?: OrderDirection;
+      url?: Record<string, OrderDirection>;
+    }
+  : P extends ContentProperty | ContentReferenceProperty | UrlProperty ?
+    Record<string, OrderDirection>
   : P extends IntegerProperty | FloatProperty ? OrderDirection
   : never;
 
@@ -39,7 +46,8 @@ type PropertiesOf<CT> =
   CT extends { properties: infer P extends Record<string, AnyProperty> } ? P : {};
 
 type PropertyOrderBy<P extends Record<string, AnyProperty>> = {
-  [K in keyof P as PropertyOrderByInput<P[K]> extends never ? never : K]?: PropertyOrderByInput<P[K]>;
+  [K in keyof P as PropertyOrderByInput<P[K]> extends never ? never
+  : K]?: PropertyOrderByInput<P[K]>;
 };
 
 /**
@@ -52,16 +60,16 @@ type PropertyOrderBy<P extends Record<string, AnyProperty>> = {
 export type TypedOrderBy<CT extends AnyContentType> = PropertyOrderBy<PropertiesOf<CT>> &
   Pick<OrderBy, '_metadata' | '_itemMetadata' | '_changesetMetadata' | '_modified'>;
 
-type TypedGetItemsOptions<CT extends AnyContentType> = Omit<GraphGetItemsOptions, 'orderBy'> & {
+type TypedGetItemsOptions<CT extends AnyContentType> = Omit<
+  GraphGetItemsOptions,
+  'orderBy'
+> & {
   orderBy?: TypedOrderBy<CT>;
 };
 
 /** Methods available on each content-type namespace of a typed client. */
 export type TypedContentMethods<CT extends AnyContentType> = {
-  getByPath(
-    path: string,
-    options?: GraphGetContentOptions,
-  ): Promise<ContentProps<CT>[]>;
+  getByPath(path: string, options?: GraphGetContentOptions): Promise<ContentProps<CT>[]>;
 
   get(
     reference: string | GraphReference,
@@ -93,7 +101,8 @@ export type TypedClient<TMap extends ContentTypeMap> = {
 const filterByType = <T extends { _metadata?: { types?: string[] } }>(
   items: T[] | null,
   contentTypeKey: string,
-): T[] | null => items?.filter(it => it._metadata?.types?.includes(contentTypeKey)) ?? null;
+): T[] | null =>
+  items?.filter(it => it._metadata?.types?.includes(contentTypeKey)) ?? null;
 
 function buildNamespace<CT extends AnyContentType>(
   client: GraphClient,

@@ -1,10 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render } from '@testing-library/react';
-import {
-  initForms,
-  initReactComponentRegistry,
-  OptimizelyComponent,
-} from '../server.js';
+import { initForms, initReactComponentRegistry, OptimizelyComponent } from '../server.js';
 import {
   init as initContentTypeRegistry,
   getAllContentTypes,

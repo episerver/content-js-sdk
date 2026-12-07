@@ -38,7 +38,8 @@ export const respondByPath = (
   method: MockInstance,
   responses: Record<string, ReturnType<typeof apiResponse>>,
   fallback = apiResponse({ status: 404, error: { status: 404, title: 'Not Found' } }),
-): MockInstance => method.mockImplementation(async (path: string) => responses[path] ?? fallback);
+): MockInstance =>
+  method.mockImplementation(async (path: string) => responses[path] ?? fallback);
 
 /** Thrown by the mocked `process.exit` so the command flow stops where the real one would */
 export class ExitError extends Error {
@@ -102,7 +103,10 @@ export const componentSource = (definitions: Record<string, unknown>[]) =>
     .map((it, index) => `export const definition${index} = ${JSON.stringify(it)};`)
     .join('\n');
 
-export const contentTypeDefinition = (key: string, overrides: Record<string, unknown> = {}) => ({
+export const contentTypeDefinition = (
+  key: string,
+  overrides: Record<string, unknown> = {},
+) => ({
   __type: 'contentType',
   key,
   displayName: key,

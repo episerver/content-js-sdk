@@ -33,7 +33,9 @@ describe('PreviewComponent', () => {
       const [, setN] = useState(0);
       bump = () => setN(x => x + 1);
       // Unstable identity, exactly like NextPreviewComponent's inline arrow
-      return <PreviewComponent refreshTimeout={300} onNavigate={(u, s) => onNavigate(u, s)} />;
+      return (
+        <PreviewComponent refreshTimeout={300} onNavigate={(u, s) => onNavigate(u, s)} />
+      );
     }
 
     render(<Parent />);
@@ -119,6 +121,9 @@ describe('PreviewComponent', () => {
     save();
     act(() => void container.querySelector('img')!.dispatchEvent(new Event('error')));
 
-    expect(container.querySelector('img')).toHaveAttribute('src', `${image}?preview_token=t`);
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      `${image}?preview_token=t`,
+    );
   });
 });

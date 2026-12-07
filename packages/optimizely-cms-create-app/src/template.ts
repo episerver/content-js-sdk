@@ -57,7 +57,9 @@ function normalizeEnvFile(dir: string): void {
 
 async function fetchLatestVersion(name: string): Promise<string | undefined> {
   try {
-    const response = await fetch(`${REGISTRY_URL}/${name}/latest`, { signal: AbortSignal.timeout(REGISTRY_TIMEOUT_MS) });
+    const response = await fetch(`${REGISTRY_URL}/${name}/latest`, {
+      signal: AbortSignal.timeout(REGISTRY_TIMEOUT_MS),
+    });
     if (!response.ok) return undefined;
     const { version } = (await response.json()) as { version?: string };
     return version;
@@ -70,7 +72,9 @@ async function fetchLatestVersions(): Promise<Record<string, string>> {
   const names = Object.values(PACKAGES).map(it => it.name);
   const versions = await Promise.all(names.map(fetchLatestVersion));
 
-  return Object.fromEntries(names.flatMap((name, index) => (versions[index] ? [[name, versions[index]]] : [])));
+  return Object.fromEntries(
+    names.flatMap((name, index) => (versions[index] ? [[name, versions[index]]] : [])),
+  );
 }
 
 // Packages missing from `versions` keep the range bundled at build time
@@ -78,10 +82,22 @@ function withLatestVersions(
   deps: Record<string, string> | undefined,
   versions: Record<string, string>,
 ): Record<string, string> | undefined {
-  return deps && Object.fromEntries(Object.entries(deps).map(([name, range]) => [name, versions[name] ? `^${versions[name]}` : range]));
+  return (
+    deps &&
+    Object.fromEntries(
+      Object.entries(deps).map(([name, range]) => [
+        name,
+        versions[name] ? `^${versions[name]}` : range,
+      ]),
+    )
+  );
 }
 
-export async function copyTemplate(templateName: TemplateName, targetDir: string, projectName: string): Promise<void> {
+export async function copyTemplate(
+  templateName: TemplateName,
+  targetDir: string,
+  projectName: string,
+): Promise<void> {
   const templateDir = getTemplateDir(templateName);
 
   if (!fs.existsSync(templateDir)) {

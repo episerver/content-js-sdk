@@ -39,10 +39,7 @@ export type ScalarFilter = {
   variables: Record<string, string | string[] | undefined>;
 };
 
-export type VariationMode =
-  | 'none'
-  | 'all'
-  | { count: number; includeOriginal?: boolean };
+export type VariationMode = 'none' | 'all' | { count: number; includeOriginal?: boolean };
 
 const HAS_SCHEME = /^[a-z][a-z\d+.-]*:\/\//i;
 

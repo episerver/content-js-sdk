@@ -30,7 +30,9 @@ describe('formatCounts', () => {
   });
 
   test('counts missing sections as zero', () => {
-    expect(formatCounts({})).toBe('0 content types, 0 property groups, 0 display templates');
+    expect(formatCounts({})).toBe(
+      '0 content types, 0 property groups, 0 display templates',
+    );
   });
 });
 
@@ -56,19 +58,22 @@ describe('translateErrorMessage', () => {
         message:
           "Changing Hero loses data. Use the 'ignoreDataLossWarnings' option to apply the changes anyway.",
       }),
-    ).toBe("Changing Hero loses data. Use the '--force' flag to apply the changes anyway.");
+    ).toBe(
+      "Changing Hero loses data. Use the '--force' flag to apply the changes anyway.",
+    );
   });
 
   test('keeps the message of data-loss warnings from other sections', () => {
-    const message = "Use the 'ignoreDataLossWarnings' option to apply the changes anyway.";
+    const message =
+      "Use the 'ignoreDataLossWarnings' option to apply the changes anyway.";
 
     expect(translateErrorMessage({ section: 'propertyGroups', message })).toBe(message);
   });
 
   test('keeps unrelated content type messages unchanged', () => {
-    expect(translateErrorMessage({ section: 'contentTypes', message: 'Invalid key' })).toBe(
-      'Invalid key',
-    );
+    expect(
+      translateErrorMessage({ section: 'contentTypes', message: 'Invalid key' }),
+    ).toBe('Invalid key');
   });
 
   test('returns an empty string for a missing message', () => {

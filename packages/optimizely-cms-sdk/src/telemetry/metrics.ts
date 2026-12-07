@@ -116,11 +116,11 @@ meter
   .createObservableCounter('optimizely.component.lookups', {
     description: 'Total component resolution attempts',
   })
-  .addCallback((observer) => {
+  .addCallback(observer => {
     pendingResolveDurations
       .splice(0)
-      .forEach((it) => componentResolveHistogram.record(it.value, it.attributes));
-    lookupTotals.forEach((it) => observer.observe(it.value, it.attributes));
+      .forEach(it => componentResolveHistogram.record(it.value, it.attributes));
+    lookupTotals.forEach(it => observer.observe(it.value, it.attributes));
   });
 
 // No-op while `componentMetrics` is off, like componentResolveDuration

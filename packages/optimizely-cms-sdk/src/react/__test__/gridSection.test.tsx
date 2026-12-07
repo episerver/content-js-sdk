@@ -32,7 +32,10 @@ const structureNode = (
   ...extra,
 });
 
-const componentNode = (key: string, extra: Record<string, unknown> = {}): ExperienceNode =>
+const componentNode = (
+  key: string,
+  extra: Record<string, unknown> = {},
+): ExperienceNode =>
   ({
     __typename: 'CompositionComponentNode',
     key,
@@ -49,7 +52,13 @@ const componentNode = (key: string, extra: Record<string, unknown> = {}): Experi
 const editableComponentNode = (key: string) =>
   componentNode(key, { __context: editContext });
 
-function CardView({ content, displaySettings }: { content: { title: string }; displaySettings?: object }) {
+function CardView({
+  content,
+  displaySettings,
+}: {
+  content: { title: string };
+  displaySettings?: object;
+}) {
   return (
     <p data-testid='card' data-settings={JSON.stringify(displaySettings ?? null)}>
       {content.title}
@@ -73,7 +82,9 @@ describe('OptimizelyGridSection with an unrecognised structure node', () => {
   test('renders its nested nodes without handing React.Fragment invalid props', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    const { getByTestId } = await renderServer(<OptimizelyGridSection nodes={nodes} row={Row} />);
+    const { getByTestId } = await renderServer(
+      <OptimizelyGridSection nodes={nodes} row={Row} />,
+    );
 
     expect(getByTestId('row')).toBeInTheDocument();
     expect(consoleError.mock.calls.flat().join(' ')).not.toContain('React.Fragment');
@@ -90,7 +101,12 @@ describe('OptimizelyGridSection containers', () => {
   }
 
   test('pass a single child element to row and column containers', async () => {
-    const nodes = [structureNode('row', 'row-1', [structureNode('column', 'col-1'), structureNode('column', 'col-2')])];
+    const nodes = [
+      structureNode('row', 'row-1', [
+        structureNode('column', 'col-1'),
+        structureNode('column', 'col-2'),
+      ]),
+    ];
 
     const { getByTestId } = await renderServer(
       <OptimizelyGridSection nodes={nodes} row={SingleChildRow} column={Column} />,
@@ -101,7 +117,11 @@ describe('OptimizelyGridSection containers', () => {
 
   test('forward index and parsed display settings to structure containers', async () => {
     const received: Pick<StructureContainerProps, 'index' | 'displaySettings'>[] = [];
-    const RecordingRow = ({ index, displaySettings, children }: StructureContainerProps) => {
+    const RecordingRow = ({
+      index,
+      displaySettings,
+      children,
+    }: StructureContainerProps) => {
       received.push({ index, displaySettings });
       return <div>{children}</div>;
     };
@@ -112,7 +132,10 @@ describe('OptimizelyGridSection containers', () => {
 
     await renderServer(
       <OptimizelyGridSection
-        nodes={[structureNode('row', 'row-1'), structureNode('row', 'row-2', [], { displaySettings: settings })]}
+        nodes={[
+          structureNode('row', 'row-1'),
+          structureNode('row', 'row-2', [], { displaySettings: settings }),
+        ]}
         row={RecordingRow}
       />,
     );
@@ -124,7 +147,11 @@ describe('OptimizelyGridSection containers', () => {
   });
 
   test('fall back to a flex row and column holding the components', async () => {
-    const nodes = [structureNode('row', 'row-1', [structureNode('column', 'col-1', [componentNode('card-1')])])];
+    const nodes = [
+      structureNode('row', 'row-1', [
+        structureNode('column', 'col-1', [componentNode('card-1')]),
+      ]),
+    ];
 
     const { getByTestId } = await renderServer(<OptimizelyGridSection nodes={nodes} />);
     const column = getByTestId('card').parentElement!;
@@ -137,15 +164,24 @@ describe('OptimizelyGridSection containers', () => {
 
   test('mark the fallback row and column for the editor in edit mode', async () => {
     const nodes = [
-      structureNode('row', 'row-1', [structureNode('column', 'col-1', [], { __context: editContext })], {
-        __context: editContext,
-      }),
+      structureNode(
+        'row',
+        'row-1',
+        [structureNode('column', 'col-1', [], { __context: editContext })],
+        {
+          __context: editContext,
+        },
+      ),
     ];
 
     const { container } = await renderServer(<OptimizelyGridSection nodes={nodes} />);
 
-    expect(container.querySelector('[data-epi-block-id="row-1"]')).toHaveStyle({ display: 'flex' });
-    expect(container.querySelector('[data-epi-block-id="col-1"]')).toHaveStyle({ flex: '1' });
+    expect(container.querySelector('[data-epi-block-id="row-1"]')).toHaveStyle({
+      display: 'flex',
+    });
+    expect(container.querySelector('[data-epi-block-id="col-1"]')).toHaveStyle({
+      flex: '1',
+    });
   });
 
   test('render nothing for no nodes', async () => {
@@ -157,14 +193,20 @@ describe('OptimizelyGridSection containers', () => {
 
 describe('OptimizelyGridSection components', () => {
   test('put the preview attributes on the component own element in edit mode', async () => {
-    const { getByTestId } = await renderServer(<OptimizelyGridSection nodes={[editableComponentNode('card-1')]} />);
+    const { getByTestId } = await renderServer(
+      <OptimizelyGridSection nodes={[editableComponentNode('card-1')]} />,
+    );
 
     expect(getByTestId('card')).toHaveAttribute('data-epi-block-id', 'card-1');
   });
 
   test('leave preview attributes to a ComponentWrapper when one is given', async () => {
     const Wrapper = ({ node, displaySettings, children }: ComponentContainerProps) => (
-      <section data-testid='wrapper' data-node={node.key} data-settings={JSON.stringify(displaySettings)}>
+      <section
+        data-testid='wrapper'
+        data-node={node.key}
+        data-settings={JSON.stringify(displaySettings)}
+      >
         {children}
       </section>
     );

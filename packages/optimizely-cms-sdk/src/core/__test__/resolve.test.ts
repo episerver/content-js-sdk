@@ -64,7 +64,7 @@ describe('resolveTag', () => {
     expect(resolveTag(content)).toBe('optionTag');
   });
 
-  test('composition is consulted before the content\'s own key', () => {
+  test("composition is consulted before the content's own key", () => {
     const content: OptimizelyContent = {
       __typename: 'Hero',
       composition: { displayTemplateKey: 'fromComposition' } as never,
@@ -85,7 +85,9 @@ describe('resolveTag', () => {
   });
 
   test('a key with no template registered resolves to no tag', () => {
-    expect(resolveTag({ __typename: 'Hero', displayTemplateKey: 'nothing' })).toBeUndefined();
+    expect(
+      resolveTag({ __typename: 'Hero', displayTemplateKey: 'nothing' }),
+    ).toBeUndefined();
   });
 });
 
@@ -148,7 +150,9 @@ describe('resolveContentComponent', () => {
   test('the tag reaches the resolver, so a tagged variant can be returned', () => {
     initComponentRegistry({
       resolver: (contentType, options) =>
-        contentType === 'Hero' && options?.tag === 'featured' ? 'FeaturedHero' : 'PlainHero',
+        contentType === 'Hero' && options?.tag === 'featured' ?
+          'FeaturedHero'
+        : 'PlainHero',
     });
 
     const resolved = resolveContentComponent<string>(

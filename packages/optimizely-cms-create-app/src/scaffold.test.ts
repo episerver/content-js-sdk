@@ -110,7 +110,9 @@ describe('createProject', () => {
 
     await createProject(CREATE_OPTIONS);
 
-    expect(spinner.stop).toHaveBeenCalledWith('Failed to install dependencies. Run install manually.');
+    expect(spinner.stop).toHaveBeenCalledWith(
+      'Failed to install dependencies. Run install manually.',
+    );
     expect(p.outro).toHaveBeenCalledWith('Your project is ready!');
   });
 
@@ -137,7 +139,11 @@ describe('createProject', () => {
 
     await createProject({ ...CREATE_OPTIONS, ci: 'github' });
 
-    expect(fs.existsSync(path.join(targetDir, '.github', 'workflows', 'deploy-optimizely.yml'))).toBe(true);
+    expect(
+      fs.existsSync(
+        path.join(targetDir, '.github', 'workflows', 'deploy-optimizely.yml'),
+      ),
+    ).toBe(true);
     expect(nextSteps()).toContain('npm run deploy -- --env Test1');
   });
 
@@ -154,7 +160,9 @@ describe('createProject', () => {
     await createProject({ ...CREATE_OPTIONS, packageManager: 'pnpm' });
 
     expect(nextSteps()).not.toContain('deploy');
-    expect(warnings()).toEqual([expect.stringContaining('npm install --package-lock-only')]);
+    expect(warnings()).toEqual([
+      expect.stringContaining('npm install --package-lock-only'),
+    ]);
   });
 });
 
@@ -167,7 +175,9 @@ describe('createFreshProject', () => {
   });
 
   it('exits for an unknown framework', async () => {
-    await expect(createFreshProject({ ...FRESH_OPTIONS, framework: 'remix' })).rejects.toThrow(ExitError);
+    await expect(
+      createFreshProject({ ...FRESH_OPTIONS, framework: 'remix' }),
+    ).rejects.toThrow(ExitError);
     expect(p.log.error).toHaveBeenCalledWith('Unknown framework: remix');
     expect(exec).not.toHaveBeenCalled();
   });
@@ -176,18 +186,24 @@ describe('createFreshProject', () => {
     vi.mocked(exec).mockImplementation(failWith('create failed'));
 
     await expect(createFreshProject(FRESH_OPTIONS)).rejects.toThrow(ExitError);
-    expect(p.log.error).toHaveBeenCalledWith(expect.stringContaining('create-next-app@latest is available'));
+    expect(p.log.error).toHaveBeenCalledWith(
+      expect.stringContaining('create-next-app@latest is available'),
+    );
   });
 
   it('exits when the create command does not produce the directory', async () => {
     await expect(createFreshProject(FRESH_OPTIONS)).rejects.toThrow(ExitError);
-    expect(p.log.error).toHaveBeenCalledWith('Project directory "my-app" was not created.');
+    expect(p.log.error).toHaveBeenCalledWith(
+      'Project directory "my-app" was not created.',
+    );
   });
 
   it('runs the framework create command interactively and returns the new directory', async () => {
     vi.mocked(exec).mockImplementation(() => fs.mkdirSync(targetDir));
 
     await expect(createFreshProject(FRESH_OPTIONS)).resolves.toBe(targetDir);
-    expect(exec).toHaveBeenCalledWith('npx create-next-app@latest my-app', cwd, { interactive: true });
+    expect(exec).toHaveBeenCalledWith('npx create-next-app@latest my-app', cwd, {
+      interactive: true,
+    });
   });
 });

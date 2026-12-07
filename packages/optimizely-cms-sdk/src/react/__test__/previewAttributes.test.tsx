@@ -55,7 +55,8 @@ beforeEach(() => {
 });
 
 /** Renders one composition node the way a form step does. */
-const renderNode = (node: ExperienceNode) => renderServer(<OptimizelyGridSection nodes={[node]} />);
+const renderNode = (node: ExperienceNode) =>
+  renderServer(<OptimizelyGridSection nodes={[node]} />);
 
 describe('preview attributes on a form field', () => {
   test('marks the block so the editor can select it', async () => {

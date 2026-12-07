@@ -36,7 +36,11 @@ describe('ReactContextAdapter', () => {
     adapter.set('locale', 'en');
     adapter.setData({ previewToken: 'token-123', mode: 'edit' });
 
-    expect(adapter.getData()).toEqual({ locale: 'en', previewToken: 'token-123', mode: 'edit' });
+    expect(adapter.getData()).toEqual({
+      locale: 'en',
+      previewToken: 'token-123',
+      mode: 'edit',
+    });
   });
 
   test('initializeContext removes all stored data', () => {

@@ -158,7 +158,10 @@ describe('parseGraphReference()', () => {
   });
 
   test('omits locale and version given as empty parameters', () => {
-    expect(parseGraphReference('graph://Page/abc?loc=&ver=')).toEqual({ type: 'Page', key: 'abc' });
+    expect(parseGraphReference('graph://Page/abc?loc=&ver=')).toEqual({
+      type: 'Page',
+      key: 'abc',
+    });
   });
 });
 
@@ -1081,7 +1084,10 @@ describe('GraphClient.getItems() orderBy', () => {
       ]),
     );
 
-    await client.getItems({ key: 'parent-key' }, { orderBy: { _metadata: { sortOrder: 'ASC' } } });
+    await client.getItems(
+      { key: 'parent-key' },
+      { orderBy: { _metadata: { sortOrder: 'ASC' } } },
+    );
 
     const query = mockRequest.mock.calls[0][0] as string;
     expect(query).toContain('orderBy: { _metadata: { sortOrder: ASC } }');
@@ -1095,7 +1101,10 @@ describe('GraphClient.getItems() orderBy', () => {
       ]),
     );
 
-    await client.getItems({ key: 'parent-key' }, { orderBy: { _metadata: { sortOrder: 'DESC' } } });
+    await client.getItems(
+      { key: 'parent-key' },
+      { orderBy: { _metadata: { sortOrder: 'DESC' } } },
+    );
 
     const query = mockRequest.mock.calls[0][0] as string;
     expect(query).toContain('orderBy: { _metadata: { sortOrder: DESC } }');
@@ -1113,9 +1122,12 @@ describe('GraphClient.getItems() orderBy', () => {
   test('supports multiple metadata fields', async () => {
     mockRequest.mockResolvedValueOnce(itemsResponse([{ _metadata: { key: 'a' } }]));
 
-    await client.getItems({ key: 'parent-key' }, {
-      orderBy: { _metadata: { published: 'DESC', displayName: 'ASC' } },
-    });
+    await client.getItems(
+      { key: 'parent-key' },
+      {
+        orderBy: { _metadata: { published: 'DESC', displayName: 'ASC' } },
+      },
+    );
 
     const query = mockRequest.mock.calls[0][0] as string;
     expect(query).toContain('_metadata: { published: DESC, displayName: ASC }');
@@ -1124,9 +1136,12 @@ describe('GraphClient.getItems() orderBy', () => {
   test('supports content-type property fields at top level', async () => {
     mockRequest.mockResolvedValueOnce(itemsResponse([{ _metadata: { key: 'a' } }]));
 
-    await client.getItems({ key: 'parent-key' }, {
-      orderBy: { heading: 'DESC', _metadata: { published: 'ASC' } },
-    });
+    await client.getItems(
+      { key: 'parent-key' },
+      {
+        orderBy: { heading: 'DESC', _metadata: { published: 'ASC' } },
+      },
+    );
 
     const query = mockRequest.mock.calls[0][0] as string;
     expect(query).toContain('heading: DESC');
@@ -1160,7 +1175,10 @@ describe('GraphClient.getItems() orderBy', () => {
       itemsResponse([{ _metadata: { key: 'a', published: '2026-01-01' } }]),
     );
 
-    await client.getItems({ key: 'parent-key' }, { orderBy: { _metadata: { published: 'DESC' } } });
+    await client.getItems(
+      { key: 'parent-key' },
+      { orderBy: { _metadata: { published: 'DESC' } } },
+    );
 
     const query = mockRequest.mock.calls[0][0] as string;
     expect(query).toContain('orderBy: { _metadata: { published: DESC } }');

@@ -133,10 +133,12 @@ describe('looking up which types are sections', () => {
 
   test('request aborts after requestTimeout', async () => {
     const slow = new GraphClient('slow-key', { requestTimeout: 20 });
-    vi.stubGlobal('fetch', (_url: any, init: any) =>
-      new Promise((_, reject) =>
-        init.signal.addEventListener('abort', () => reject(init.signal.reason)),
-      ),
+    vi.stubGlobal(
+      'fetch',
+      (_url: any, init: any) =>
+        new Promise((_, reject) =>
+          init.signal.addEventListener('abort', () => reject(init.signal.reason)),
+        ),
     );
     try {
       await expect(slow.request('query { a }', {})).rejects.toThrow(/within 20 ms/);

@@ -126,11 +126,17 @@ export function withEditableRoot<P extends object>(
     const apply = (out: ReactNode) => {
       if (!previewAttrs) return out;
       const root =
-        React.isValidElement<Record<string, unknown>>(out) && typeof out.type === 'string' ?
+        (
+          React.isValidElement<Record<string, unknown>>(out) &&
+          typeof out.type === 'string'
+        ) ?
           out
         : null;
       const conflicts =
-        root && Object.entries(previewAttrs).some(([k, v]) => k in root.props && root.props[k] !== v);
+        root &&
+        Object.entries(previewAttrs).some(
+          ([k, v]) => k in root.props && root.props[k] !== v,
+        );
       return root && !conflicts ?
           React.cloneElement(root, previewAttrs)
         : <div {...previewAttrs}>{out}</div>;
@@ -148,7 +154,8 @@ export function withEditableRoot<P extends object>(
 // One wrapped component per original, so React sees a stable type between renders.
 const editableRoots = new WeakMap<object, unknown>();
 function editableRoot(Component: any) {
-  if (!editableRoots.has(Component)) editableRoots.set(Component, withEditableRoot(Component));
+  if (!editableRoots.has(Component))
+    editableRoots.set(Component, withEditableRoot(Component));
   return editableRoots.get(Component) as (props: any) => ReactNode;
 }
 
@@ -207,7 +214,9 @@ export async function OptimizelyComponent({
           );
 
         // Keep the editor marker so the node can still be selected.
-        return resolved.previewAttrs ? <div {...resolved.previewAttrs}>{fallback}</div> : fallback;
+        return resolved.previewAttrs ?
+            <div {...resolved.previewAttrs}>{fallback}</div>
+          : fallback;
       }
 
       span.setAttribute(SemanticAttributes.OPTI_COMPONENT_FOUND, true);
@@ -223,7 +232,8 @@ export async function OptimizelyComponent({
           !(Component as any).prototype?.isReactComponent;
 
         if (isPlainFn) {
-          const Editable = (Component as any).hasEditableRoot ? Component : editableRoot(Component);
+          const Editable =
+            (Component as any).hasEditableRoot ? Component : editableRoot(Component);
           return <Editable {...props} previewAttrs={previewAttrs} />;
         }
 
@@ -295,7 +305,10 @@ export function OptimizelyComposition({
           key={item.key}
           displaySettings={item.displaySettings}
         >
-          <OptimizelyComponent content={item.content} displaySettings={item.displaySettings} />
+          <OptimizelyComponent
+            content={item.content}
+            displaySettings={item.displaySettings}
+          />
         </Wrapper>
       );
     }
@@ -397,7 +410,10 @@ export function OptimizelyGridSection({
         return <React.Fragment key={item.key}>{component}</React.Fragment>;
       }
 
-      const Component = getStructureContainer(item, { overrides: locallyDefined, fallbacks });
+      const Component = getStructureContainer(item, {
+        overrides: locallyDefined,
+        fallbacks,
+      });
 
       const childNodes = renderItems(item.children);
 

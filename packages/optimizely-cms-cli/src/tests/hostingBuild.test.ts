@@ -25,7 +25,9 @@ describe('buildProject', () => {
   });
 
   it('throws with the command, exit code and build output when the build fails', async () => {
-    await writeBuildScript(`node -e "console.error('Type error: oops'); process.exit(2)"`);
+    await writeBuildScript(
+      `node -e "console.error('Type error: oops'); process.exit(2)"`,
+    );
 
     await expect(buildProject(projectDir, 'npm')).rejects.toThrow(
       /`npm run build` failed with exit code 2[\s\S]*--no-build[\s\S]*Type error: oops/,

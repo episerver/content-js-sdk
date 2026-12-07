@@ -10,10 +10,7 @@ import {
 } from '../../forms/buttonRole.js';
 
 export type { FormButtonRole } from '../../forms/buttonRole.js';
-export {
-  getFormButtonRole,
-  DEFAULT_STEP_BUTTON_LABELS,
-} from '../../forms/buttonRole.js';
+export { getFormButtonRole, DEFAULT_STEP_BUTTON_LABELS } from '../../forms/buttonRole.js';
 
 /**
  * Works out what a form button does and wires it up.

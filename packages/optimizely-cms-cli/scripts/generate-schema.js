@@ -24,7 +24,7 @@ async function main() {
     // Prompt for credentials
     const clientId = await input({
       message: 'Enter OPTIMIZELY_CMS_CLIENT_ID:',
-      validate: (value) => {
+      validate: value => {
         if (!value || value.trim() === '') {
           return 'Client ID is required';
         }
@@ -34,7 +34,7 @@ async function main() {
 
     const clientSecret = await input({
       message: 'Enter OPTIMIZELY_CMS_CLIENT_SECRET:',
-      validate: (value) => {
+      validate: value => {
         if (!value || value.trim() === '') {
           return 'Client Secret is required';
         }
@@ -51,7 +51,7 @@ async function main() {
     const version = await input({
       message: 'Enter the API version (e.g., v1):',
       default: 'v1',
-      validate: (value) => {
+      validate: value => {
         if (!value || value.trim() === '') {
           return 'Version is required';
         }
@@ -93,9 +93,7 @@ async function main() {
     console.log('Generating TypeScript types...');
     const ast = await openapiTS(schemaJson);
     const types = astToString(ast);
-    console.log(
-      `Generated ${types.length} characters of TypeScript definitions`,
-    );
+    console.log(`Generated ${types.length} characters of TypeScript definitions`);
 
     // Write to file
     const outputPath = resolve(

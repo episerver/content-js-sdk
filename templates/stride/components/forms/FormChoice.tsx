@@ -8,11 +8,7 @@ import {
   useFormField,
 } from '@optimizely/cms-sdk/forms/react';
 import { cn } from '../../lib/utils';
-import {
-  errorTextClass,
-  labelClass,
-  requiredMarkClass,
-} from './formStyles';
+import { errorTextClass, labelClass, requiredMarkClass } from './formStyles';
 
 type FormChoiceProps = {
   content: ContentProps<typeof OptiFormsChoiceElementContentType>;
@@ -34,9 +30,13 @@ export default function FormChoice({ content }: FormChoiceProps) {
     isRequired,
   } = useFormField<HTMLFieldSetElement>({
     content,
-    defaultValue: isMulti
-      ? options.filter(o => o.selected).map(o => o.value).join(',')
-      : options.find(o => o.selected)?.value ?? '',
+    defaultValue:
+      isMulti ?
+        options
+          .filter(o => o.selected)
+          .map(o => o.value)
+          .join(',')
+      : (options.find(o => o.selected)?.value ?? ''),
   });
 
   const selectedValues = isMulti ? value.split(',').filter(Boolean) : [value];
@@ -44,8 +44,9 @@ export default function FormChoice({ content }: FormChoiceProps) {
   function toggleValue(optionValue: string) {
     if (isMulti) {
       const current = value.split(',').filter(Boolean);
-      const next = current.includes(optionValue)
-        ? current.filter(v => v !== optionValue)
+      const next =
+        current.includes(optionValue) ?
+          current.filter(v => v !== optionValue)
         : [...current, optionValue];
       setValue(next.join(','));
     } else {
@@ -105,7 +106,6 @@ export default function FormChoice({ content }: FormChoiceProps) {
             ))}
           </div>
         )}
-
       </fieldset>
     </FormElement>
   );

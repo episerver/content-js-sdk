@@ -31,7 +31,13 @@ export default function Location({ content }: Props) {
 
   return (
     <section className='location'>
-      <Image className='location__image' src='/building.svg' alt='Location Image' width={20} height={20} />
+      <Image
+        className='location__image'
+        src='/building.svg'
+        alt='Location Image'
+        width={20}
+        height={20}
+      />
       <h1 className='location__name' {...pa('name')}>
         {content.name}
       </h1>

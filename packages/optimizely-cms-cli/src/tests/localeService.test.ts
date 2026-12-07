@@ -138,7 +138,9 @@ describe('syncLocales', () => {
 
     await sync(['sv']);
 
-    expect(spinnerMessages(ora, 'warn')).toEqual(['Failed to enable locale sv: Unknown error']);
+    expect(spinnerMessages(ora, 'warn')).toEqual([
+      'Failed to enable locale sv: Unknown error',
+    ]);
     expect(printed(consoleSpies.log)).toContain('- Read-only (field: isEnabled)');
   });
 });

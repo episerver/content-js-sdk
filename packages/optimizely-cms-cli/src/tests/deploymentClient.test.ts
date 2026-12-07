@@ -16,7 +16,10 @@ const credentials = {
 const startBody = '{"targetEnvironment":"Test1","packages":["site.head.app.1.0.0.zip"]}';
 
 const jsonResponse = (body: object, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
 
 // Expected signatures were computed independently with Python's hmac/hashlib
 describe('signRequest', () => {
@@ -24,14 +27,28 @@ describe('signRequest', () => {
 
   it('signs a request without a body', () => {
     expect(
-      signRequest({ ...base, method: 'GET', pathAndQuery: '/api/v1.0/projects/p1/packages/location', body: '' }),
-    ).toBe('epi-hmac test-key:1700000000000:abc123:cGQQPZe3DNbao1+kX8uqsiMYyUNojPcdBnpHpNY9YSA=');
+      signRequest({
+        ...base,
+        method: 'GET',
+        pathAndQuery: '/api/v1.0/projects/p1/packages/location',
+        body: '',
+      }),
+    ).toBe(
+      'epi-hmac test-key:1700000000000:abc123:cGQQPZe3DNbao1+kX8uqsiMYyUNojPcdBnpHpNY9YSA=',
+    );
   });
 
   it('signs a request with a JSON body', () => {
     expect(
-      signRequest({ ...base, method: 'POST', pathAndQuery: '/api/v1.0/projects/p1/deployments', body: startBody }),
-    ).toBe('epi-hmac test-key:1700000000000:abc123:+WZwgN0S5Xoa7ftamUaeeYJCvYrDaeljjW8OdWxthOw=');
+      signRequest({
+        ...base,
+        method: 'POST',
+        pathAndQuery: '/api/v1.0/projects/p1/deployments',
+        body: startBody,
+      }),
+    ).toBe(
+      'epi-hmac test-key:1700000000000:abc123:+WZwgN0S5Xoa7ftamUaeeYJCvYrDaeljjW8OdWxthOw=',
+    );
   });
 });
 
@@ -67,7 +84,11 @@ describe('createDeploymentClient', () => {
   const lastRequest = () => {
     const [url, init] = fetchMock.mock.calls.at(-1)!;
 
-    return { url: String(url), init: init!, headers: init!.headers as Record<string, string> };
+    return {
+      url: String(url),
+      init: init!,
+      headers: init!.headers as Record<string, string>,
+    };
   };
 
   beforeEach(() => vi.stubGlobal('fetch', fetchMock));
@@ -77,9 +98,17 @@ describe('createDeploymentClient', () => {
   });
 
   it('starts a deployment with a signed JSON request and unwraps the result', async () => {
-    fetchMock.mockResolvedValue(jsonResponse({ success: true, errors: [], result: { id: 'd1', status: 'InProgress' } }));
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        success: true,
+        errors: [],
+        result: { id: 'd1', status: 'InProgress' },
+      }),
+    );
 
-    await expect(client.startDeployment('Test1', 'site.head.app.1.0.0.zip')).resolves.toEqual({
+    await expect(
+      client.startDeployment('Test1', 'site.head.app.1.0.0.zip'),
+    ).resolves.toEqual({
       id: 'd1',
       status: 'InProgress',
     });
@@ -96,7 +125,9 @@ describe('createDeploymentClient', () => {
 
   describe('checkEnvironmentAccess', () => {
     it('reads the environment storage containers', async () => {
-      fetchMock.mockResolvedValue(jsonResponse({ success: true, result: { storageContainers: [] } }));
+      fetchMock.mockResolvedValue(
+        jsonResponse({ success: true, result: { storageContainers: [] } }),
+      );
 
       await client.checkEnvironmentAccess('Test1');
 
@@ -110,21 +141,28 @@ describe('createDeploymentClient', () => {
       [403, /no access[\s\S]*Access denied for the environment Bogus/],
     ])('fails on HTTP %i', async (status, message) => {
       fetchMock.mockResolvedValue(
-        jsonResponse({ success: false, errors: ['Access denied for the environment Bogus'] }, status),
+        jsonResponse(
+          { success: false, errors: ['Access denied for the environment Bogus'] },
+          status,
+        ),
       );
 
       await expect(client.checkEnvironmentAccess('Bogus')).rejects.toThrow(message);
     });
 
     it('leaves other failures to the deployment', async () => {
-      fetchMock.mockResolvedValue(jsonResponse({ success: false, errors: ['Not found'] }, 404));
+      fetchMock.mockResolvedValue(
+        jsonResponse({ success: false, errors: ['Not found'] }, 404),
+      );
 
       await expect(client.checkEnvironmentAccess('Test1')).resolves.toBeUndefined();
     });
   });
 
   it('sends no body or content type when completing', async () => {
-    fetchMock.mockResolvedValue(jsonResponse({ success: true, result: { id: 'd1', status: 'Completing' } }));
+    fetchMock.mockResolvedValue(
+      jsonResponse({ success: true, result: { id: 'd1', status: 'Completing' } }),
+    );
 
     await client.completeDeployment('d1');
 
@@ -146,7 +184,10 @@ describe('createDeploymentClient', () => {
 
   it('includes the API errors in the 403 message', async () => {
     fetchMock.mockResolvedValue(
-      jsonResponse({ success: false, errors: ['Access denied for the environment Production'] }, 403),
+      jsonResponse(
+        { success: false, errors: ['Access denied for the environment Production'] },
+        403,
+      ),
     );
 
     await expect(client.startDeployment('Production', 'a.zip')).rejects.toThrow(
@@ -155,7 +196,9 @@ describe('createDeploymentClient', () => {
   });
 
   it('gives every request a timeout and reports when it is hit', async () => {
-    fetchMock.mockRejectedValue(Object.assign(new Error('aborted'), { name: 'TimeoutError' }));
+    fetchMock.mockRejectedValue(
+      Object.assign(new Error('aborted'), { name: 'TimeoutError' }),
+    );
 
     await expect(client.getDeployment('d1')).rejects.toThrow(
       'Timed out after 60 s while trying to get the deployment status',
@@ -170,13 +213,17 @@ describe('createDeploymentClient', () => {
   });
 
   it('reports a response that is not JSON', async () => {
-    fetchMock.mockResolvedValue(new Response('<html>Bad gateway</html>', { status: 200 }));
+    fetchMock.mockResolvedValue(
+      new Response('<html>Bad gateway</html>', { status: 200 }),
+    );
 
     await expect(client.getDeployment('d1')).rejects.toThrow(/not valid JSON/);
   });
 
   it('lists the API errors on failure', async () => {
-    fetchMock.mockResolvedValue(jsonResponse({ success: false, errors: ['Package not found'] }, 400));
+    fetchMock.mockResolvedValue(
+      jsonResponse({ success: false, errors: ['Package not found'] }, 400),
+    );
 
     await expect(client.getDeployment('d1')).rejects.toThrow(
       /Failed to get the deployment status \(HTTP 400\)\n {2}- Package not found/,
@@ -184,16 +231,22 @@ describe('createDeploymentClient', () => {
   });
 
   it('treats success: false on HTTP 200 as a failure', async () => {
-    fetchMock.mockResolvedValue(jsonResponse({ success: false, errors: ['Environment busy'] }));
+    fetchMock.mockResolvedValue(
+      jsonResponse({ success: false, errors: ['Environment busy'] }),
+    );
 
-    await expect(client.startDeployment('Test1', 'a.zip')).rejects.toThrow(/Environment busy/);
+    await expect(client.startDeployment('Test1', 'a.zip')).rejects.toThrow(
+      /Environment busy/,
+    );
   });
 
   describe('uploadPackage', () => {
     let dir: string;
 
     const mockLocation = (location: string) =>
-      fetchMock.mockResolvedValueOnce(jsonResponse({ success: true, result: { location } }));
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({ success: true, result: { location } }),
+      );
 
     beforeEach(async () => {
       dir = await mkdtemp(join(tmpdir(), 'cli-upload-'));

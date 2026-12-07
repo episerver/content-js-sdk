@@ -118,7 +118,11 @@ export default class ConfigDelete extends BaseCommand<typeof ConfigDelete> {
       return;
     }
 
-    console.log(chalk.yellow.bold(`\nFound ${projectDefinedInCms.length} project-defined content ${typeWord} in the CMS:`));
+    console.log(
+      chalk.yellow.bold(
+        `\nFound ${projectDefinedInCms.length} project-defined content ${typeWord} in the CMS:`,
+      ),
+    );
 
     for (const type of projectDefinedInCms) {
       console.log(chalk.dim('  -'), chalk.yellow(`${type.displayName} (${type.key})`));
@@ -131,7 +135,9 @@ export default class ConfigDelete extends BaseCommand<typeof ConfigDelete> {
       }
     }
     const confirmed = await confirm({
-      message: chalk.red.bold(`\n⚠️  Delete ${projectDefinedInCms.length} content ${typeWord}? This action cannot be undone.`),
+      message: chalk.red.bold(
+        `\n⚠️  Delete ${projectDefinedInCms.length} content ${typeWord}? This action cannot be undone.`,
+      ),
       default: false,
     });
 

@@ -341,17 +341,30 @@ export type OrderDirection = 'ASC' | 'DESC';
 
 /** Matches `IContentMetadataOrderByInput` from Graph schema. */
 export type ContentMetadataOrderByInput = {
-  [K in keyof InferredContentMetadata]?: OrderDirection | { [field: string]: OrderDirection };
+  [K in keyof InferredContentMetadata]?:
+    | OrderDirection
+    | { [field: string]: OrderDirection };
 };
 
 /** Matches `_MetadataOrderByInput` from Graph schema. Accepts unknown fields for forward compat. */
 export type ItemMetadataOrderByInput = {
-  [K in 'key' | 'displayName' | 'lastModified' | 'type' | 'categories' | (string & {})]?: OrderDirection;
+  [K in
+    | 'key'
+    | 'displayName'
+    | 'lastModified'
+    | 'type'
+    | 'categories'
+    | (string & {})]?: OrderDirection;
 };
 
 /** Matches `_ChangesetMetadataOrderByInput` from Graph schema. Accepts unknown fields for forward compat. */
 export type ChangesetMetadataOrderByInput = {
-  [K in 'changesetKey' | 'changesetName' | 'status' | 'locale' | (string & {})]?: OrderDirection;
+  [K in
+    | 'changesetKey'
+    | 'changesetName'
+    | 'status'
+    | 'locale'
+    | (string & {})]?: OrderDirection;
 };
 
 type OrderByValue = OrderDirection | { [nested: string]: OrderByValue } | undefined;
@@ -505,7 +518,14 @@ export function resolveQueryOptions(
   const { cache, stored, slot, host, publishedOnly, resolveTaxonomy } = options;
   const defaults = { ...context.queryDefaults, ...fallbacks };
 
-  return withDefaults(defaults, { cache, stored, slot, host, publishedOnly, resolveTaxonomy });
+  return withDefaults(defaults, {
+    cache,
+    stored,
+    slot,
+    host,
+    publishedOnly,
+    resolveTaxonomy,
+  });
 }
 
 /**

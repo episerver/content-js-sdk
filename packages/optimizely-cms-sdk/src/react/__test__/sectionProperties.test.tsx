@@ -7,7 +7,7 @@ import { renderServer } from './renderServer.js';
 
 function HeroSection({ content }: { content: any }) {
   return (
-    <div data-testid="section">
+    <div data-testid='section'>
       {content.heading}|{content.key}|{content.nodes?.length ?? 0}
     </div>
   );

@@ -15,7 +15,10 @@ const hasLiteralRule = (content: string, entry: string) => {
 
 // --no-index also answers for files git already tracks
 const gitCheckIgnore = (dir: string, entry: string): boolean | undefined => {
-  const { status } = spawnSync('git', ['check-ignore', '-q', '--no-index', '--', entry], { cwd: dir, stdio: 'ignore' });
+  const { status } = spawnSync('git', ['check-ignore', '-q', '--no-index', '--', entry], {
+    cwd: dir,
+    stdio: 'ignore',
+  });
 
   return status === 0 || status === 1 ? status === 0 : undefined;
 };
@@ -23,7 +26,8 @@ const gitCheckIgnore = (dir: string, entry: string): boolean | undefined => {
 /** Appends `entry` to the .gitignore in `dir`, creating the file if needed, unless it is already ignored. Returns whether the file changed. */
 export function ensureGitIgnored(dir: string, entry: string): boolean {
   const gitignorePath = path.join(dir, '.gitignore');
-  const content = fs.existsSync(gitignorePath) ? fs.readFileSync(gitignorePath, 'utf-8') : '';
+  const content =
+    fs.existsSync(gitignorePath) ? fs.readFileSync(gitignorePath, 'utf-8') : '';
   const ignored = gitCheckIgnore(dir, entry) ?? hasLiteralRule(content, entry);
 
   if (ignored) return false;

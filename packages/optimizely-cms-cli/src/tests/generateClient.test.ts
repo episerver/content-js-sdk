@@ -74,9 +74,12 @@ describe('generateClientFile', () => {
   });
 
   test('fails when a content type uses a reserved name', () => {
-    const run = () => generate([source('./components/Client.tsx', 'getClient', 'Client')]);
+    const run = () =>
+      generate([source('./components/Client.tsx', 'getClient', 'Client')]);
 
-    expect(run).toThrow('"getClient" is reserved, used by Client (./components/Client.tsx)');
+    expect(run).toThrow(
+      '"getClient" is reserved, used by Client (./components/Client.tsx)',
+    );
   });
 
   test('fails when no content types are found', () => {
@@ -87,7 +90,10 @@ describe('generateClientFile', () => {
 
   test('fails when no content types match the filter', () => {
     const run = () =>
-      generate([source('./components/Article.tsx', 'ArticleContentType', 'Article')], '_pgae');
+      generate(
+        [source('./components/Article.tsx', 'ArticleContentType', 'Article')],
+        '_pgae',
+      );
 
     expect(run).toThrow("No content types found with baseType '_pgae'");
   });
@@ -133,11 +139,14 @@ describe('generateClientFile', () => {
         source('./b.tsx', 'BlogPageAlt', 'Blog_Page'),
       ]);
 
-    expect(run).toThrow('"blog_page" is used by BlogPage (./a.tsx) and Blog_Page (./b.tsx)');
+    expect(run).toThrow(
+      '"blog_page" is used by BlogPage (./a.tsx) and Blog_Page (./b.tsx)',
+    );
   });
 
   test('fails when a user type maps to a built-in client key', () => {
-    const run = () => generate([source('./a.tsx', 'MyBlank', 'Blank_Section', '_section')]);
+    const run = () =>
+      generate([source('./a.tsx', 'MyBlank', 'Blank_Section', '_section')]);
 
     expect(run).toThrow(
       '"blank_section" is used by BlankSection (built-in) and Blank_Section (./a.tsx)',

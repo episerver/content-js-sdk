@@ -164,7 +164,9 @@ export async function processContentWithApplications(
 
   // Map content keys in entryPoint to full content refs
   for (const app of applications) {
-    const isContentRef = app.entryPoint && (app.entryPoint.startsWith('cms://') || app.entryPoint.startsWith('content://'));
+    const isContentRef =
+      app.entryPoint &&
+      (app.entryPoint.startsWith('cms://') || app.entryPoint.startsWith('content://'));
     if (app.entryPoint && !isContentRef) {
       const contentRef = contentRefMap.get(app.entryPoint);
 
@@ -181,4 +183,3 @@ export async function processContentWithApplications(
     }
   }
 }
-

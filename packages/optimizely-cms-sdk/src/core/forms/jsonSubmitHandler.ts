@@ -5,13 +5,17 @@ type JsonPayload = Record<string, string | string[]>;
 const appendValue = (payload: JsonPayload, key: string, value: string): JsonPayload => {
   const existing = payload[key];
   if (existing === undefined) return { ...payload, [key]: value };
-  return { ...payload, [key]: [...(Array.isArray(existing) ? existing : [existing]), value] };
+  return {
+    ...payload,
+    [key]: [...(Array.isArray(existing) ? existing : [existing]), value],
+  };
 };
 
 // File entries are dropped: they cannot be represented in JSON.
 const toJsonPayload = (formData: FormData): JsonPayload =>
   Array.from(formData.entries()).reduce<JsonPayload>(
-    (acc, [key, value]) => (typeof value === 'string' ? appendValue(acc, key, value) : acc),
+    (acc, [key, value]) =>
+      typeof value === 'string' ? appendValue(acc, key, value) : acc,
     {},
   );
 
@@ -29,7 +33,10 @@ const toJsonPayload = (formData: FormData): JsonPayload =>
  * @param url - The endpoint to POST JSON to (e.g. `'/api/forms/submit'`).
  * @param formKey - Optional identifier for the form (e.g. the content key).
  */
-export function createJsonSubmitHandler(url: string, formKey?: string): FormSubmitHandler {
+export function createJsonSubmitHandler(
+  url: string,
+  formKey?: string,
+): FormSubmitHandler {
   return async (formData, { action }) => {
     const response = await fetch(url, {
       method: 'POST',

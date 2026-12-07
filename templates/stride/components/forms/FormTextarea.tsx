@@ -50,7 +50,6 @@ export default function FormTextarea({ content }: FormTextareaProps) {
             ))}
           </div>
         )}
-
       </div>
     </FormElement>
   );

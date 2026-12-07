@@ -114,7 +114,8 @@ type BaseContentProperty = BaseProperty & {
   type: 'content';
 };
 
-export type ContentReferenceProperty = BaseContentReferenceProperty & ContentReferenceBlock;
+export type ContentReferenceProperty = BaseContentReferenceProperty &
+  ContentReferenceBlock;
 
 export type ContentProperty = BaseContentProperty & ContentBlock;
 
@@ -147,5 +148,4 @@ export type ComponentProperty<T extends AnyContentType> = BaseProperty & {
 // - In the GUI is called
 export type LinkProperty = BaseProperty & {
   type: 'link';
-
 };

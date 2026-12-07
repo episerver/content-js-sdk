@@ -16,7 +16,11 @@ function Button({
   labels?: { next?: string[]; previous?: string[] };
   roleOverride?: 'next' | 'previous' | 'submit' | 'reset';
 }) {
-  const { role, label: text, buttonProps } = useFormButton({ Label: label, Tooltip: tooltip }, { labels, role: roleOverride });
+  const {
+    role,
+    label: text,
+    buttonProps,
+  } = useFormButton({ Label: label, Tooltip: tooltip }, { labels, role: roleOverride });
 
   return (
     <button {...buttonProps} data-testid={id} data-role={role}>

@@ -25,7 +25,9 @@ export async function SidebarNavWrapper({ currentPath }: SidebarNavWrapperProps)
     siblings.map(async (sibling: any) => {
       const siblingPath = sibling._metadata?.url?.hierarchical;
       const children =
-        siblingPath ? ((await client.getItems(siblingPath, { locales: [locale] })) ?? []) : [];
+        siblingPath ?
+          ((await client.getItems(siblingPath, { locales: [locale] })) ?? [])
+        : [];
       return {
         ...sibling,
         children,

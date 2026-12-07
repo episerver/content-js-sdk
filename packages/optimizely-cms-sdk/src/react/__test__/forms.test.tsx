@@ -40,8 +40,10 @@ const twoStepForm = () => (
   </>
 );
 
-const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-const valueOf = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const valueOf = (label: string) =>
+  (screen.getByLabelText(label) as HTMLInputElement).value;
 const clickNext = () => act(() => screen.getByText('Next').click());
 const clickSubmit = () => act(() => screen.getByText('Submit').click());
 const step = () => screen.getByTestId('step').textContent;
@@ -54,7 +56,9 @@ describe('FormWrapper', () => {
 
     renderForm(<Probe />, undefined, { action: undefined });
 
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('no `action` and no `submitHandler`'));
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('no `action` and no `submitHandler`'),
+    );
   });
 
   test('does not warn when an action is set', () => {
@@ -93,11 +97,20 @@ describe('a field hidden by a rule', () => {
       _id: 'hidden-field',
       ...(editing ? { __context: { edit: true, preview_token: 't' } } : {}),
     };
-    const { value, setValue, inputRef } = useFormField({ name: 'hidden', validators: [], content });
+    const { value, setValue, inputRef } = useFormField({
+      name: 'hidden',
+      validators: [],
+      content,
+    });
 
     return (
       <FormElement content={content}>
-        <input ref={inputRef} aria-label='hidden' value={value} onChange={e => setValue(e.target.value)} />
+        <input
+          ref={inputRef}
+          aria-label='hidden'
+          value={value}
+          onChange={e => setValue(e.target.value)}
+        />
       </FormElement>
     );
   }
@@ -217,18 +230,33 @@ describe('step navigation', () => {
 });
 
 describe('FormStep', () => {
-  const node = (edit: boolean) => ({ key: 'step-1', __context: { edit, preview_token: 't' } });
+  const node = (edit: boolean) => ({
+    key: 'step-1',
+    __context: { edit, preview_token: 't' },
+  });
 
   test('marks the step for the editor in edit mode', () => {
-    const { container } = render(<FormStep index={0} node={node(true)}>x</FormStep>);
+    const { container } = render(
+      <FormStep index={0} node={node(true)}>
+        x
+      </FormStep>,
+    );
 
-    expect(container.querySelector('fieldset')?.getAttribute('data-epi-block-id')).toBe('step-1');
+    expect(container.querySelector('fieldset')?.getAttribute('data-epi-block-id')).toBe(
+      'step-1',
+    );
   });
 
   test('adds no marker outside edit mode', () => {
-    const { container } = render(<FormStep index={0} node={node(false)}>x</FormStep>);
+    const { container } = render(
+      <FormStep index={0} node={node(false)}>
+        x
+      </FormStep>,
+    );
 
-    expect(container.querySelector('fieldset')?.hasAttribute('data-epi-block-id')).toBe(false);
+    expect(container.querySelector('fieldset')?.hasAttribute('data-epi-block-id')).toBe(
+      false,
+    );
   });
 });
 
@@ -268,7 +296,9 @@ describe('submitting', () => {
   });
 
   test('posts to the action and clears the fields once it succeeds', async () => {
-    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => ({ ok: true }) as Response);
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) => ({ ok: true }) as Response,
+    );
     vi.stubGlobal('fetch', fetchMock);
 
     renderForm(twoStepForm());
@@ -374,11 +404,20 @@ describe('a rule naming its target by content key', () => {
   /** A field whose content carries all three keys, as a CMS-rendered one does. */
   function CmsField() {
     const content = cmsField('textbox');
-    const { value, setValue, inputRef } = useFormField({ name: 'textbox', validators: [], content });
+    const { value, setValue, inputRef } = useFormField({
+      name: 'textbox',
+      validators: [],
+      content,
+    });
 
     return (
       <FormElement content={content}>
-        <input ref={inputRef} aria-label='textbox' value={value} onChange={e => setValue(e.target.value)} />
+        <input
+          ref={inputRef}
+          aria-label='textbox'
+          value={value}
+          onChange={e => setValue(e.target.value)}
+        />
       </FormElement>
     );
   }

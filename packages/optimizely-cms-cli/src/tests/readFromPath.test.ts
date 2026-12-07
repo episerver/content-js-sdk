@@ -35,14 +35,15 @@ describe('readFromPath', () => {
       locale: ['en'],
     };
 
-    await expect(readFromPath(await writeConfig(`export default ${JSON.stringify(config)};`)))
-      .resolves.toEqual({
-        componentPaths: config.components,
-        propertyGroups: config.propertyGroups,
-        applications: config.applications,
-        content: config.content,
-        locale: config.locale,
-      });
+    await expect(
+      readFromPath(await writeConfig(`export default ${JSON.stringify(config)};`)),
+    ).resolves.toEqual({
+      componentPaths: config.components,
+      propertyGroups: config.propertyGroups,
+      applications: config.applications,
+      content: config.content,
+      locale: config.locale,
+    });
   });
 
   test('logs and rethrows when the config file throws on import', async () => {

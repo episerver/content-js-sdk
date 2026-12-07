@@ -42,7 +42,10 @@ export function SidebarNav({ navigationTree, currentPath }: SidebarNavProps) {
         const showBorder = index < navigationTree.length - 1;
 
         return (
-          <div key={item._metadata.key} className={showBorder ? 'border-b border-gray-200' : ''}>
+          <div
+            key={item._metadata.key}
+            className={showBorder ? 'border-b border-gray-200' : ''}
+          >
             <Link
               href={item._metadata?.url?.hierarchical || '#'}
               className={`block px-4 py-3 text-base font-medium transition-colors ${
@@ -58,15 +61,21 @@ export function SidebarNav({ navigationTree, currentPath }: SidebarNavProps) {
                 {item.children!.map((child, childIndex) => {
                   const childPath = child._metadata?.url?.hierarchical;
                   // Highlight if current path is this child or a descendant
-                  const isChildActive = currentPath === childPath || currentPath.startsWith(childPath);
+                  const isChildActive =
+                    currentPath === childPath || currentPath.startsWith(childPath);
                   const showChildBorder = childIndex < item.children!.length - 1;
 
                   return (
-                    <div key={child._metadata.key} className={showChildBorder ? 'border-b border-gray-100' : ''}>
+                    <div
+                      key={child._metadata.key}
+                      className={showChildBorder ? 'border-b border-gray-100' : ''}
+                    >
                       <Link
                         href={child._metadata?.url?.hierarchical || '#'}
                         className={`block pl-8 pr-4 py-3 text-sm transition-colors ${
-                          isChildActive ? 'text-teal-600' : 'text-gray-700 hover:text-teal-600'
+                          isChildActive ? 'text-teal-600' : (
+                            'text-gray-700 hover:text-teal-600'
+                          )
                         }`}
                       >
                         {child._metadata?.displayName}

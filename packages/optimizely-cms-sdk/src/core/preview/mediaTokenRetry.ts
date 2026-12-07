@@ -24,7 +24,8 @@ type Tokenize = (url: string) => string;
 
 const INJECTOR_SCRIPT = 'script[src*="/util/javascript/communicationinjector.js"]';
 
-const tokenFromLocation = () => new URLSearchParams(window.location.search).get('preview_token');
+const tokenFromLocation = () =>
+  new URLSearchParams(window.location.search).get('preview_token');
 
 const parseUrl = (url: string | undefined) => {
   if (!url) return undefined;
@@ -56,7 +57,8 @@ const tokenizeOptimizerUrl = (url: string, tokenize: Tokenize) => {
 };
 
 const tokenizer = (token: string, origin: string): Tokenize => {
-  const tokenizeCmsUrl: Tokenize = url => (originOf(url) === origin ? withPreviewToken(url, token) : url);
+  const tokenizeCmsUrl: Tokenize = url =>
+    originOf(url) === origin ? withPreviewToken(url, token) : url;
   return url => tokenizeOptimizerUrl(tokenizeCmsUrl(url), tokenizeCmsUrl);
 };
 
@@ -72,7 +74,11 @@ const tokenizeSrcset = (srcset: string, tokenize: Tokenize) =>
     .join(', ');
 
 /** Rewrites one attribute. Returns whether it changed. */
-const rewriteAttribute = (element: Element, name: string, rewriter: (value: string) => string) => {
+const rewriteAttribute = (
+  element: Element,
+  name: string,
+  rewriter: (value: string) => string,
+) => {
   const value = element.getAttribute(name);
   const next = value && rewriter(value);
   if (!next || next === value) return false;
@@ -97,15 +103,24 @@ const sourcesOf = (parent: Element | null) =>
 const retry = (element: MediaElement, tokenize: Tokenize) => {
   const sourceParent =
     element instanceof HTMLImageElement ?
-      element.parentElement instanceof HTMLPictureElement ? element.parentElement : null
+      element.parentElement instanceof HTMLPictureElement ?
+        element.parentElement
+      : null
     : element;
-  if (rewrite([element, ...sourcesOf(sourceParent)], tokenize) && element instanceof HTMLMediaElement)
+  if (
+    rewrite([element, ...sourcesOf(sourceParent)], tokenize) &&
+    element instanceof HTMLMediaElement
+  )
     element.load();
 };
 
 const mediaElementOf = (target: EventTarget | null): MediaElement | null => {
-  if (target instanceof HTMLImageElement || target instanceof HTMLMediaElement) return target;
-  if (target instanceof HTMLSourceElement && target.parentElement instanceof HTMLMediaElement)
+  if (target instanceof HTMLImageElement || target instanceof HTMLMediaElement)
+    return target;
+  if (
+    target instanceof HTMLSourceElement &&
+    target.parentElement instanceof HTMLMediaElement
+  )
     return target.parentElement;
   return null;
 };
@@ -129,7 +144,10 @@ const hasFailed = (element: MediaElement) =>
  *
  * @returns Stops listening.
  */
-export function startMediaTokenRetry({ getToken, cmsUrl }: MediaTokenRetryOptions = {}): () => void {
+export function startMediaTokenRetry({
+  getToken,
+  cmsUrl,
+}: MediaTokenRetryOptions = {}): () => void {
   if (typeof document === 'undefined') return () => {};
 
   const retryWithToken = (element: MediaElement | null) => {

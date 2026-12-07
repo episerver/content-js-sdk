@@ -3,10 +3,7 @@ import {
   type FragmentOptions,
   type QueryContext,
 } from './queryUtils.js';
-import {
-  getAllContentTypes,
-  getRegistryVersion,
-} from '../model/contentTypeRegistry.js';
+import { getAllContentTypes, getRegistryVersion } from '../model/contentTypeRegistry.js';
 import type { FilterShape, VariationMode } from '../graph/filters.js';
 
 const queryCache = new Map<string, string>();

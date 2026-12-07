@@ -4,7 +4,11 @@ export function getInstallCommand(pm: PackageManager): string {
   return pm === 'yarn' ? 'yarn' : `${pm} install`;
 }
 
-export function getAddCommand(pm: PackageManager, deps: string[], isDev: boolean): string {
+export function getAddCommand(
+  pm: PackageManager,
+  deps: string[],
+  isDev: boolean,
+): string {
   switch (pm) {
     case 'npm':
       return `npm install ${isDev ? '--save-dev' : ''} ${deps.join(' ')}`.trim();

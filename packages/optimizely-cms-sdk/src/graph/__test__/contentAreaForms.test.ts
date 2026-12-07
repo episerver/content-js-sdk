@@ -65,7 +65,8 @@ const stubForm = (nodes: unknown[]) =>
     content: resolvedForm('form-1', nodes),
   });
 
-const isMetadataCall = (call: unknown[]) => String(call[0]).includes('GetContentMetadata');
+const isMetadataCall = (call: unknown[]) =>
+  String(call[0]).includes('GetContentMetadata');
 
 const formFetches = (request: GraphRequestSpy) =>
   request.mock.calls.filter(call => call[1]?.key === 'form-1' && !isMetadataCall(call));

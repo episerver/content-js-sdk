@@ -1,8 +1,5 @@
 import { contentType, type ContentProps } from '@optimizely/cms-sdk';
-import {
-  OptimizelyComposition,
-  getPreviewUtils,
-} from '@optimizely/cms-sdk/react/server';
+import { OptimizelyComposition, getPreviewUtils } from '@optimizely/cms-sdk/react/server';
 import { HeroContentType } from './Hero';
 
 export const LandingExperienceContentType = contentType({
@@ -29,13 +26,9 @@ export default function LandingExperienceComponent({ content }: Props) {
       {content.hero && (
         <header className={['uni-hero', content.hero.theme].join(' ')}>
           {heroBackgroundUrl && (
-            <img
-              src={heroBackgroundUrl}
-              alt=""
-              {...pa('hero.background')}
-            />
+            <img src={heroBackgroundUrl} alt='' {...pa('hero.background')} />
           )}
-          <div className="heading" {...pa('hero')}>
+          <div className='heading' {...pa('hero')}>
             <h1 {...pa('hero.heading')}>{content.hero.heading}</h1>
             <p {...pa('hero.summary')}>{content.hero.summary}</p>
           </div>

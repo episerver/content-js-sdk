@@ -82,7 +82,8 @@ export function getSrcset<T extends Record<string, any>>(
   const previewToken = content?.__context?.media_token;
 
   // Apply preview token to renditions if provided
-  const processedInput = previewToken ? appendPreviewTokenToRenditions(input, previewToken) : input;
+  const processedInput =
+    previewToken ? appendPreviewTokenToRenditions(input, previewToken) : input;
 
   if (!processedInput?.item || !('Renditions' in processedInput.item)) return undefined;
 
@@ -142,7 +143,10 @@ export function getSrcset<T extends Record<string, any>>(
  * <img alt={getAlt(content.icon)} /> // Will be alt="" if no AltText exists
  * ```
  */
-export function getAlt(input: InferredContentReference | null | undefined, fallback: string = ''): string {
+export function getAlt(
+  input: InferredContentReference | null | undefined,
+  fallback: string = '',
+): string {
   if (!input) return fallback;
 
   if (input.item && 'AltText' in input.item) {
@@ -291,8 +295,12 @@ export function isDamRawFileAsset(
  * }
  * ```
  */
-export function isDamAsset(property: InferredContentReference | null | undefined): boolean {
-  return isDamImageAsset(property) || isDamVideoAsset(property) || isDamRawFileAsset(property);
+export function isDamAsset(
+  property: InferredContentReference | null | undefined,
+): boolean {
+  return (
+    isDamImageAsset(property) || isDamVideoAsset(property) || isDamRawFileAsset(property)
+  );
 }
 
 /**
@@ -391,7 +399,8 @@ export function damAssets<T extends Record<string, any>>(
   content: T & { __context?: Partial<PreviewContext> },
 ) {
   return {
-    getSrcset: (property: InferredContentReference | null | undefined) => getSrcset(content, property),
+    getSrcset: (property: InferredContentReference | null | undefined) =>
+      getSrcset(content, property),
     getAlt,
     getDamAssetType,
     isDamImageAsset,

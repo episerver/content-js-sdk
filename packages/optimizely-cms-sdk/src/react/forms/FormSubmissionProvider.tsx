@@ -1,6 +1,12 @@
 'use client';
 
-import { createContext, useContext, useState, useSyncExternalStore, ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  useSyncExternalStore,
+  ReactNode,
+} from 'react';
 import {
   createSubmissionStore,
   type SubmissionStore,
@@ -19,7 +25,11 @@ export function useFormSubmissionStore() {
 
 export function useFormSubmission() {
   const store = useFormSubmissionStore();
-  const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+  const state = useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    store.getSnapshot,
+  );
 
   return { ...state, setStatus: store.setStatus };
 }
@@ -32,6 +42,8 @@ export function FormSubmissionProvider({ children }: FormSubmissionProviderProps
   const [store] = useState(createSubmissionStore);
 
   return (
-    <FormSubmissionContext.Provider value={store}>{children}</FormSubmissionContext.Provider>
+    <FormSubmissionContext.Provider value={store}>
+      {children}
+    </FormSubmissionContext.Provider>
   );
 }

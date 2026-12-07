@@ -68,7 +68,7 @@ describe('validateProject', () => {
       dependencies: { '@optimizely/cms-sdk': 'workspace:*' },
     });
 
-    const error = await validateProject(projectDir).catch((err) => err);
+    const error = await validateProject(projectDir).catch(err => err);
 
     expect(error.message).toMatch(/no "start" script/);
     expect(error.message).toMatch(/supports Next.js and Astro/);
@@ -166,11 +166,15 @@ describe('createPackage', () => {
         '.git/HEAD',
         'old.head.app.1.0.0.zip',
         'stride_content.episerverdata',
-      ].map((file) => writeProjectFile(file, 'content')),
+      ].map(file => writeProjectFile(file, 'content')),
     );
 
     const outputDir = join(projectDir, 'out');
-    const { path, files } = await createPackage(projectDir, 'site.head.app.1.0.0.zip', outputDir);
+    const { path, files } = await createPackage(
+      projectDir,
+      'site.head.app.1.0.0.zip',
+      outputDir,
+    );
 
     expect(files).toEqual([
       '.env.example',
@@ -188,16 +192,26 @@ describe('createPackage', () => {
     await writeProjectFile('package.json', '{}');
     await writeProjectFile('.npmrc', '//registry.npmjs.org/:_authToken=npm_abc123\n');
 
-    const { files, warnings } = await createPackage(projectDir, 'site.zip', join(projectDir, 'out'));
+    const { files, warnings } = await createPackage(
+      projectDir,
+      'site.zip',
+      join(projectDir, 'out'),
+    );
 
     expect(files).toContain('.npmrc');
-    expect(warnings).toEqual([expect.stringMatching(/\.npmrc contains a registry token/)]);
+    expect(warnings).toEqual([
+      expect.stringMatching(/\.npmrc contains a registry token/),
+    ]);
   });
 
   it('does not warn about a token placeholder', async () => {
     await writeProjectFile('.npmrc', '//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n');
 
-    const { warnings } = await createPackage(projectDir, 'site.zip', join(projectDir, 'out'));
+    const { warnings } = await createPackage(
+      projectDir,
+      'site.zip',
+      join(projectDir, 'out'),
+    );
 
     expect(warnings).toEqual([]);
   });

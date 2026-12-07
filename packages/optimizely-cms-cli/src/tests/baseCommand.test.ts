@@ -21,7 +21,9 @@ describe('BaseCommand', () => {
   });
 
   test('names the single missing required flag', async () => {
-    await expect(run('--name', 'site')).rejects.toThrow('Missing required flag --version');
+    await expect(run('--name', 'site')).rejects.toThrow(
+      'Missing required flag --version',
+    );
   });
 
   test('lists every missing required flag', async () => {
@@ -29,9 +31,20 @@ describe('BaseCommand', () => {
   });
 
   test('accepts the inherited --host flag', async () => {
-    const { flags } = await run('--name', 'site', '--version', '1', '--host', 'https://cms.example.com');
+    const { flags } = await run(
+      '--name',
+      'site',
+      '--version',
+      '1',
+      '--host',
+      'https://cms.example.com',
+    );
 
-    expect(flags).toEqual({ name: 'site', version: '1', host: 'https://cms.example.com' });
+    expect(flags).toEqual({
+      name: 'site',
+      version: '1',
+      host: 'https://cms.example.com',
+    });
   });
 
   test('passes other parse errors through unchanged', async () => {

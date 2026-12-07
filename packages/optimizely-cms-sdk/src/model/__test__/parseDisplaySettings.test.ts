@@ -18,7 +18,11 @@ describe('parseDisplaySettings', () => {
       { key: 'label', value: 'TRUE' },
     ];
 
-    expect(parseDisplaySettings(input)).toEqual({ boxed: true, rounded: false, label: 'TRUE' });
+    expect(parseDisplaySettings(input)).toEqual({
+      boxed: true,
+      rounded: false,
+      label: 'TRUE',
+    });
   });
 
   test('a later entry for the same key wins', () => {

@@ -77,7 +77,12 @@ export type FormFieldState = {
  */
 export function computeFieldState(
   definition: FormFieldDefinition,
-  context: { value: string; isTouched: boolean; attemptedSubmit: boolean; isVisible: boolean },
+  context: {
+    value: string;
+    isTouched: boolean;
+    attemptedSubmit: boolean;
+    isVisible: boolean;
+  },
 ): FormFieldState {
   const { name, validators } = definition;
   const { value, isTouched, attemptedSubmit, isVisible } = context;

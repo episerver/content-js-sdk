@@ -1,4 +1,10 @@
-import { buildRenderTree, decodeHTML, type Node, type RenderNode, type RendererConfig } from './renderer.js';
+import {
+  buildRenderTree,
+  decodeHTML,
+  type Node,
+  type RenderNode,
+  type RendererConfig,
+} from './renderer.js';
 
 /**
  * Configuration for rich text renderers
@@ -9,7 +15,11 @@ export interface BaseRendererConfig extends RendererConfig {}
  * Base class for rich text renderers that provides common functionality
  * while allowing framework-specific implementations
  */
-export abstract class BaseRichTextRenderer<TElement = unknown, TLeaf = unknown, TNode = unknown> {
+export abstract class BaseRichTextRenderer<
+  TElement = unknown,
+  TLeaf = unknown,
+  TNode = unknown,
+> {
   protected config: BaseRendererConfig;
 
   constructor(config: Partial<BaseRendererConfig> = {}) {
@@ -51,7 +61,11 @@ export abstract class BaseRichTextRenderer<TElement = unknown, TLeaf = unknown, 
   /**
    * Framework-specific element creation (must be implemented by each framework)
    */
-  protected abstract createElement(node: RenderNode, children: TNode[], index: number): TNode;
+  protected abstract createElement(
+    node: RenderNode,
+    children: TNode[],
+    index: number,
+  ): TNode;
 
   /**
    * Framework-specific text node creation (must be implemented by each framework)

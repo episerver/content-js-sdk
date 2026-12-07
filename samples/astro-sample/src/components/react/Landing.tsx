@@ -13,7 +13,9 @@ export default function LandingComponent({ content }: Props) {
     <main>
       {content.hero && (
         <header className={['uni-hero', content.hero.theme].join(' ')}>
-          {heroBackgroundUrl && <img src={heroBackgroundUrl} alt='' className='hero-background' />}
+          {heroBackgroundUrl && (
+            <img src={heroBackgroundUrl} alt='' className='hero-background' />
+          )}
           <div className='heading' {...pa('hero')}>
             <h1 {...pa('hero.heading')}>{content.hero.heading}</h1>
             <p {...pa('hero.summary')}>{content.hero.summary}</p>

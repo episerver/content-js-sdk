@@ -1,4 +1,9 @@
-import { BlankSectionContentType, contentType, displayTemplate, ContentProps } from '@optimizely/cms-sdk';
+import {
+  BlankSectionContentType,
+  contentType,
+  displayTemplate,
+  ContentProps,
+} from '@optimizely/cms-sdk';
 import {
   OptimizelyComposition,
   OptimizelyGridSection,

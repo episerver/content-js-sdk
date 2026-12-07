@@ -7,7 +7,11 @@ import { pathToFileURL } from 'node:url';
 import chalk from 'chalk';
 import ora from 'ora';
 import { BaseCommand } from '../../baseCommand.js';
-import { compileAndImport, findComponentFiles, readFromPath } from '../../service/utils.js';
+import {
+  compileAndImport,
+  findComponentFiles,
+  readFromPath,
+} from '../../service/utils.js';
 import { pluralize } from '../../utils/general.js';
 import {
   BlankExperienceContentType,
@@ -141,7 +145,11 @@ function toClientEntries(
   ];
 
   assertNoConflicts(
-    findDuplicates(entries, it => it.clientKey, it => it.label),
+    findDuplicates(
+      entries,
+      it => it.clientKey,
+      it => it.label,
+    ),
     'client keys',
     'Rename one of the content type keys.',
   );
@@ -150,8 +158,8 @@ function toClientEntries(
 }
 
 function toImportSpecifier(source: ImportedSource): string {
-  return source.exportName === source.localName
-    ? source.exportName
+  return source.exportName === source.localName ?
+      source.exportName
     : `${source.exportName} as ${source.localName}`;
 }
 
@@ -202,9 +210,9 @@ export function generateClientFile(
 
   if (userSources.length === 0)
     throw new Error(
-      filter
-        ? `No content types found with baseType '${filter}'`
-        : 'No content types found in the configured component paths',
+      filter ?
+        `No content types found with baseType '${filter}'`
+      : 'No content types found in the configured component paths',
     );
 
   // A user definition with a built-in's key replaces the built-in.
@@ -255,7 +263,8 @@ export default class GenerateClient extends BaseCommand<typeof GenerateClient> {
     }),
     filter: Flags.string({
       char: 'f',
-      description: 'only include content types with this baseType (e.g. _page, _experience)',
+      description:
+        'only include content types with this baseType (e.g. _page, _experience)',
     }),
   };
 
@@ -307,7 +316,9 @@ export default class GenerateClient extends BaseCommand<typeof GenerateClient> {
     }
 
     const { content, entries } = generated;
-    spinner.succeed(`Found ${entries.length} content ${pluralize(entries.length, 'type')}`);
+    spinner.succeed(
+      `Found ${entries.length} content ${pluralize(entries.length, 'type')}`,
+    );
 
     await mkdir(outputDir, { recursive: true });
     await writeFile(outputPath, content, 'utf-8');

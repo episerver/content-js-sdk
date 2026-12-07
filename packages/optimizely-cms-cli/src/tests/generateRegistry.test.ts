@@ -87,14 +87,18 @@ describe('generateRegistryCode', () => {
       displayTemplates: manifest.displayTemplates,
     });
 
-    expect(code).toContain(`import { initDisplayTemplateRegistry } from '@optimizely/cms-sdk';`);
+    expect(code).toContain(
+      `import { initDisplayTemplateRegistry } from '@optimizely/cms-sdk';`,
+    );
     expect(code).not.toContain('initContentTypeRegistry');
   });
 
   test('registers only content types when there are no display templates', () => {
     const code = generateRegistryCode({ contentTypes: manifest.contentTypes });
 
-    expect(code).toContain(`import { initContentTypeRegistry } from '@optimizely/cms-sdk';`);
+    expect(code).toContain(
+      `import { initContentTypeRegistry } from '@optimizely/cms-sdk';`,
+    );
     expect(code).not.toContain('initDisplayTemplateRegistry');
   });
 

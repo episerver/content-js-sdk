@@ -49,7 +49,8 @@ describe('contextWrapper module', () => {
     vi.resetModules();
     const config = await import('../../../context/config.js');
     await import('../contextWrapper.js');
-    const { ReactContextAdapter: FreshAdapter } = await import('../reactContextAdapter.js');
+    const { ReactContextAdapter: FreshAdapter } =
+      await import('../reactContextAdapter.js');
 
     expect(config.getAdapter()).toBeInstanceOf(FreshAdapter);
   });

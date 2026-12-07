@@ -18,7 +18,9 @@ describe('validateContentTypeKey', () => {
     ['a space', 'Hero Banner'],
     ['an empty key', ''],
   ])('rejects a key with %s', (_, key) => {
-    expect(() => validateContentTypeKey(key)).toThrow(`Invalid content type key: "${key}"`);
+    expect(() => validateContentTypeKey(key)).toThrow(
+      `Invalid content type key: "${key}"`,
+    );
   });
 });
 
@@ -28,7 +30,10 @@ describe('filterOutBuiltinTypes', () => {
       manifestContentType(key),
     );
 
-    expect(filterOutBuiltinTypes(contentTypes).map(it => it.key)).toEqual(['Hero', 'Page']);
+    expect(filterOutBuiltinTypes(contentTypes).map(it => it.key)).toEqual([
+      'Hero',
+      'Page',
+    ]);
   });
 });
 

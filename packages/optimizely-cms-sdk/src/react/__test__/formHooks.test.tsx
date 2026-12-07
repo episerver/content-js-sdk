@@ -2,8 +2,15 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { useFormStep } from '../forms/index.js';
 import { useFormSubmission } from '../forms/FormSubmissionProvider.js';
-import { FormValidationProvider, useFormValidation } from '../forms/FormValidationContext.js';
-import { FormRulesProvider, useFormRules, type DependencyRule } from '../forms/FormRulesContext.js';
+import {
+  FormValidationProvider,
+  useFormValidation,
+} from '../forms/FormValidationContext.js';
+import {
+  FormRulesProvider,
+  useFormRules,
+  type DependencyRule,
+} from '../forms/FormRulesContext.js';
 import { useFormField } from '../forms/useFormField.js';
 import { Field, Probe, REQUIRED, renderForm } from './formsTestUtils.js';
 
@@ -12,13 +19,28 @@ afterEach(() => vi.restoreAllMocks());
 const silenceConsoleError = () => vi.spyOn(console, 'error').mockImplementation(() => {});
 
 /** A field wired through `fieldProps` and `errorProps`, as the templates do. */
-function FieldWithErrors({ name, required = true }: { name: string; required?: boolean }) {
-  const { fieldProps, errorProps, errors, showErrors } = useFormField({ name, validators: required ? REQUIRED : [] });
+function FieldWithErrors({
+  name,
+  required = true,
+}: {
+  name: string;
+  required?: boolean;
+}) {
+  const { fieldProps, errorProps, errors, showErrors } = useFormField({
+    name,
+    validators: required ? REQUIRED : [],
+  });
 
   return (
     <>
       <input aria-label={name} {...fieldProps} />
-      {showErrors && <ul {...errorProps}>{errors.map(it => <li key={it}>{it}</li>)}</ul>}
+      {showErrors && (
+        <ul {...errorProps}>
+          {errors.map(it => (
+            <li key={it}>{it}</li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }
@@ -27,13 +49,17 @@ describe('hooks used outside their providers', () => {
   test('useFormSubmission throws without a FormSubmissionProvider', () => {
     silenceConsoleError();
 
-    expect(() => renderHook(() => useFormSubmission())).toThrow('within a FormSubmissionProvider');
+    expect(() => renderHook(() => useFormSubmission())).toThrow(
+      'within a FormSubmissionProvider',
+    );
   });
 
   test('useFormValidation throws without a FormValidationProvider', () => {
     silenceConsoleError();
 
-    expect(() => renderHook(() => useFormValidation())).toThrow('within a FormValidationProvider');
+    expect(() => renderHook(() => useFormValidation())).toThrow(
+      'within a FormValidationProvider',
+    );
   });
 
   test('useFormStep stays on the first step with inert navigation', () => {
@@ -60,7 +86,9 @@ describe('hooks used outside their providers', () => {
 describe('FormValidationProvider', () => {
   test('validates fields mounted outside a FormWrapper', () => {
     function HasErrors() {
-      return <span data-testid='has-errors'>{String(useFormValidation().hasAnyErrors)}</span>;
+      return (
+        <span data-testid='has-errors'>{String(useFormValidation().hasAnyErrors)}</span>
+      );
     }
 
     render(
@@ -151,7 +179,13 @@ describe('useFormField', () => {
         TargetElement: 'target-field',
         SatisfiedAction: 'Show',
         ConditionCombination: 'All',
-        Conditions: [{ DependsOnField: 'trigger-field', ComparisonOperator: 'Equals', ComparisonValue: 'show' }],
+        Conditions: [
+          {
+            DependsOnField: 'trigger-field',
+            ComparisonOperator: 'Equals',
+            ComparisonValue: 'show',
+          },
+        ],
       },
     ];
 

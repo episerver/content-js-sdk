@@ -1,10 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import Deploy from '../commands/deploy.js';
 import { hostingErrors } from '../service/error.js';
-import type { Deployment, DeploymentStatus } from '../service/hosting/deploymentClient.js';
+import type {
+  Deployment,
+  DeploymentStatus,
+} from '../service/hosting/deploymentClient.js';
 import { waitForDeployment } from '../service/hosting/waitForDeployment.js';
 
-const deployment = (status: DeploymentStatus, extra: Partial<Deployment> = {}): Deployment => ({
+const deployment = (
+  status: DeploymentStatus,
+  extra: Partial<Deployment> = {},
+): Deployment => ({
   id: 'd1',
   status,
   ...extra,
@@ -58,7 +64,9 @@ describe('waitForDeployment', () => {
     });
 
     expect(result.status).toBe('Succeeded');
-    expect(onRetry).toHaveBeenCalledWith(expect.objectContaining({ message: 'fetch failed' }));
+    expect(onRetry).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'fetch failed' }),
+    );
   });
 
   it('gives up after three failed status reads in a row', async () => {
@@ -67,7 +75,11 @@ describe('waitForDeployment', () => {
     });
 
     await expect(
-      waitForDeployment(fetchDeployment, { until: ['Succeeded'], timeoutMinutes: 30, sleep: noSleep }),
+      waitForDeployment(fetchDeployment, {
+        until: ['Succeeded'],
+        timeoutMinutes: 30,
+        sleep: noSleep,
+      }),
     ).rejects.toThrow('fetch failed');
     expect(fetchDeployment).toHaveBeenCalledTimes(3);
   });
@@ -78,7 +90,11 @@ describe('waitForDeployment', () => {
     });
 
     await expect(
-      waitForDeployment(fetchDeployment, { until: ['Succeeded'], timeoutMinutes: 30, sleep: noSleep }),
+      waitForDeployment(fetchDeployment, {
+        until: ['Succeeded'],
+        timeoutMinutes: 30,
+        sleep: noSleep,
+      }),
     ).rejects.toThrow(/credentials were rejected/);
     expect(fetchDeployment).toHaveBeenCalledTimes(1);
   });
@@ -90,7 +106,11 @@ describe('waitForDeployment', () => {
     );
 
     await expect(
-      waitForDeployment(fetchDeployment, { until: ['Succeeded'], timeoutMinutes: 30, sleep: noSleep }),
+      waitForDeployment(fetchDeployment, {
+        until: ['Succeeded'],
+        timeoutMinutes: 30,
+        sleep: noSleep,
+      }),
     ).rejects.toThrow(/Deployment d1 failed[\s\S]*npm run build exited with code 1/);
   });
 
@@ -117,4 +137,5 @@ describe('Deploy command', () => {
       .filter(Boolean);
 
     expect(new Set(chars).size).toBe(chars.length);
-  });});
+  });
+});

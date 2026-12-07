@@ -211,7 +211,7 @@ describe('generateContentCode', () => {
     expect(result).not.toContain('isLocalized: false');
     expect(result).not.toContain('isRequired: false');
     expect(result).not.toContain('sortOrder: 0');
-    expect(result).not.toContain('displayMode: \'available\'');
+    expect(result).not.toContain("displayMode: 'available'");
   });
 });
 
@@ -893,7 +893,9 @@ describe('generateContentCode - extends and composition', () => {
       contentType: 'ArticlePage',
     };
 
-    expect(generateContentCode(template, mockManifest)).toContain("baseType: '_component'");
+    expect(generateContentCode(template, mockManifest)).toContain(
+      "baseType: '_component'",
+    );
     expect(generateContentCode(typedTemplate, mockManifest)).toContain(
       "contentType: 'ArticlePage'",
     );

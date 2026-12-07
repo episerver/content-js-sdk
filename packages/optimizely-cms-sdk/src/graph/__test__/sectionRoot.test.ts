@@ -194,7 +194,10 @@ describe('previewing a section as a shared block', () => {
     // `getPreviewContent` records the current content in context as it resolves.
     configureAdapter(new MemoryAdapter());
     const client = new GraphClient('test-key');
-    stubGraph(client, { metadata: metadataResponse(['PlainSection']), content: sectionResponse });
+    stubGraph(client, {
+      metadata: metadataResponse(['PlainSection']),
+      content: sectionResponse,
+    });
 
     return (await client.getPreviewContent(previewParams)) as any;
   };

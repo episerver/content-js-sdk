@@ -7,8 +7,11 @@ describe('packed names', () => {
     expect(toTargetName('gitignore')).toBe('.gitignore');
   });
 
-  it.each(['package.json', '.env.template', 'constructor'])('leaves %s unchanged both ways', name => {
-    expect(toPackedName(name)).toBe(name);
-    expect(toTargetName(name)).toBe(name);
-  });
+  it.each(['package.json', '.env.template', 'constructor'])(
+    'leaves %s unchanged both ways',
+    name => {
+      expect(toPackedName(name)).toBe(name);
+      expect(toTargetName(name)).toBe(name);
+    },
+  );
 });
