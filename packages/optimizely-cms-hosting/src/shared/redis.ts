@@ -194,7 +194,8 @@ export function createCacheStore(
       const stored = await withRedis(redis => redis.get(key));
       const raw = stored === UNAVAILABLE ? readMemory(key) : stored;
 
-      return raw ? deserialize<T>(raw) : null;
+      // The value was written by `set`, which the caller types the same way
+      return raw ? (deserialize(raw) as T) : null;
     },
 
     async set(path: string, value: unknown, ttlSeconds?: number) {
@@ -250,8 +251,9 @@ export function createCacheStore(
             redis.masters.map(async master => {
               const client = await redis.nodeClient(master);
 
-              for await (const keys of client.scanIterator(scanOptions))
+              for await (const keys of client.scanIterator(scanOptions)) {
                 await Promise.all(keys.map(key => redis.del(key)));
+              }
             }),
           ),
         CLEAR_TIMEOUT_MS,

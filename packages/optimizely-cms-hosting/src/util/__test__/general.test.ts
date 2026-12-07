@@ -8,7 +8,7 @@ import {
   toPath,
   unique,
   withTimeout,
-} from './general.js';
+} from '../general.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -25,7 +25,7 @@ describe('serialize / deserialize', () => {
       headers: { 'x-next-cache-tags': '_N_T_/en' },
     };
 
-    const restored = deserialize<typeof page>(serialize(page));
+    const restored = deserialize(serialize(page)) as typeof page;
 
     expect(restored).toEqual(page);
     expect(Buffer.isBuffer(restored.rscData)).toBe(true);
