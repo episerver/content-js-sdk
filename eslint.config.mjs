@@ -1,18 +1,21 @@
 // @ts-check
 // Each rule points at the CODE_STYLE.md section it enforces (§10).
+import { builtinModules } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import prettier from 'eslint-config-prettier';
 import checkFile from 'eslint-plugin-check-file';
 import jsdoc from 'eslint-plugin-jsdoc';
 import preferArrowFunctions from 'eslint-plugin-prefer-arrow-functions';
-import unicorn from 'eslint-plugin-unicorn';
 import tseslint from 'typescript-eslint';
 
 // Switch to 'error' once the existing code follows the guide
 const LEVEL = 'warn';
 
 const SOURCE_FILES = ['packages/*/src/**/*.{ts,tsx}'];
+const UNPREFIXED_BUILTINS = builtinModules.filter(
+  name => !name.startsWith('node:') && !name.startsWith('_'),
+);
 const TEST_FILES = [
   'packages/*/src/**/__test__/**',
   'packages/*/src/tests/**',
@@ -113,6 +116,7 @@ const NAMING_CONVENTION = [
   { selector: 'variable', modifiers: ['destructured'], format: null },
   { selector: 'function', format: ['strictCamelCase', 'StrictPascalCase'] },
   { selector: 'parameter', format: ['strictCamelCase', 'StrictPascalCase'] },
+  { selector: 'parameter', filter: { regex: '^_$', match: true }, format: null },
   {
     selector: 'classProperty',
     modifiers: ['static', 'readonly'],
@@ -146,6 +150,7 @@ export default defineConfig([
   globalIgnores([
     '**/dist/**',
     '**/node_modules/**',
+    'packages/*/src/bin/**',
     'packages/optimizely-cms-cli/src/service/apiSchema/openapi-schema-types.ts',
   ]),
   {
@@ -156,7 +161,6 @@ export default defineConfig([
       'check-file': checkFile,
       jsdoc,
       'prefer-arrow-functions': preferArrowFunctions,
-      unicorn,
     },
     languageOptions: {
       parser: tseslint.parser,
@@ -188,6 +192,10 @@ export default defineConfig([
       'no-restricted-imports': [
         LEVEL,
         {
+          paths: UNPREFIXED_BUILTINS.map(name => ({
+            name,
+            message: `Import Node built-ins with the node: prefix: 'node:${name}' (§3.4).`,
+          })),
           patterns: [
             {
               group: ['**/packages/*/src/**', '**/optimizely-cms-*/src/**'],
@@ -204,7 +212,6 @@ export default defineConfig([
           ],
         },
       ],
-      'unicorn/prefer-node-protocol': LEVEL, // §3.4
       '@typescript-eslint/consistent-type-imports': [
         LEVEL,
         { fixStyle: 'separate-type-imports' },
