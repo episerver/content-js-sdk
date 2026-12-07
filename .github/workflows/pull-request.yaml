@@ -16,6 +16,8 @@ jobs:
         id: pnpm-install
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Check formatting
+        run: pnpm format:check
       - name: Build packages
         run: pnpm --filter "./packages/**" build
       - name: Lint packages

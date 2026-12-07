@@ -115,7 +115,7 @@ commas, a 90-character line width, and arrow parameters without parentheses when
 only one (`it => it.id`).
 
 A pre-commit hook runs `eslint --fix` and Prettier on the staged files. `pnpm install`
-installs it. Run `pnpm lint` to check the whole codebase.
+installs it. Run `pnpm lint` and `pnpm format:check` to check the whole codebase, as CI does.
 
 ### §1.2 Encoding
 

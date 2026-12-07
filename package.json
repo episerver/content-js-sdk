@@ -19,6 +19,8 @@
     "test": "pnpm --filter \"./packages/**\" test",
     "lint": "eslint \"packages/*/src/**/*.{ts,tsx}\"",
     "lint:fix": "eslint --fix \"packages/*/src/**/*.{ts,tsx}\"",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "publish:all": "pnpm --filter \"./packages/**\" publish --access public --no-git-checks",
     "update-hooks": "pnpm simple-git-hooks",
     "prepare": "simple-git-hooks"
