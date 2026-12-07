@@ -1,21 +1,22 @@
+import { IncrementalCacheKind } from 'next/dist/server/response-cache/types.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import CacheHandler, { invalidatePage } from './cacheHandler.js';
+import CacheHandler, { invalidatePage } from '../cacheHandler.js';
 
 const store = vi.hoisted(() => {
   const entries = new Map<string, unknown>();
   return {
     entries,
     get: vi.fn(async (key: string) => entries.get(key) ?? null),
-    set: vi.fn(async (key: string, value: unknown, _ttl?: number) => {
+    set: vi.fn(async (key: string, value: unknown, _?: number) => {
       entries.set(key, value);
     }),
-    setOrThrow: vi.fn(async (key: string, value: unknown, _ttl?: number) => {
+    setOrThrow: vi.fn(async (key: string, value: unknown, _?: number) => {
       entries.set(key, value);
     }),
   };
 });
 
-vi.mock('../shared/redis.js', () => ({ createCacheStore: () => store }));
+vi.mock('../../shared/redis.js', () => ({ createCacheStore: () => store }));
 
 type Handler = InstanceType<typeof CacheHandler>;
 type GetContext = Parameters<Handler['get']>[1];
@@ -27,29 +28,32 @@ const PAGE_KEY = '/route-cache/APP_PAGE/0a1b2c/$/en/about';
 const PAGE_TAGS =
   '_N_T_/layout,_N_T_/[...slug]/layout,_N_T_/[...slug]/page,_N_T_/en/about';
 
-const pageContext = { kind: 'APP_PAGE' } as GetContext;
-const pageSetContext = { cacheControl: { revalidate: false } } as SetContext;
+const pageContext: GetContext = {
+  kind: IncrementalCacheKind.APP_PAGE,
+  isFallback: false,
+};
+const pageSetContext: SetContext = {
+  cacheControl: { revalidate: false, expire: undefined },
+};
 const page = (tags = PAGE_TAGS) =>
   ({
     kind: 'APP_PAGE',
     html: '<html></html>',
     headers: { 'x-next-cache-tags': tags },
   }) as unknown as CacheValue;
-const fetchContext = (tags: string[]) =>
-  ({ kind: 'FETCH', tags, softTags: [] }) as GetContext;
+const fetchContext = (tags: string[]): GetContext => ({
+  kind: IncrementalCacheKind.FETCH,
+  tags,
+  softTags: [],
+});
 const fetchValue = { kind: 'FETCH', data: {} } as unknown as CacheValue;
 
 const handler = new CacheHandler();
 
-const storeAt = async (
-  time: number,
-  key: string,
-  value: CacheValue,
-  ctx = pageSetContext,
-) => {
+async function storeAt(time: number, key: string, value: CacheValue) {
   vi.setSystemTime(time);
-  await handler.set(key, value, ctx);
-};
+  await handler.set(key, value, pageSetContext);
+}
 
 beforeEach(() => {
   store.entries.clear();
@@ -72,16 +76,16 @@ describe('CacheHandler', () => {
   it('stores pages with the expire time as TTL', async () => {
     await handler.set(PAGE_KEY, page(), {
       cacheControl: { revalidate: 60, expire: 3600 },
-    } as SetContext);
+    });
 
     expect(store.set).toHaveBeenCalledWith(PAGE_KEY, expect.anything(), 3600);
   });
 
-  it.each([
-    ['pages without an expire time', { cacheControl: { revalidate: false } }],
+  it.each<[string, SetContext]>([
+    ['pages without an expire time', pageSetContext],
     ['fetch entries', { fetchCache: true }],
-  ])('keeps %s for a year', async (_, ctx) => {
-    await handler.set('key', page(), ctx as SetContext);
+  ])('keeps %s for a year', async (_, context) => {
+    await handler.set('key', page(), context);
 
     expect(store.set).toHaveBeenCalledWith('key', expect.anything(), 365 * 24 * 60 * 60);
   });
@@ -90,7 +94,7 @@ describe('CacheHandler', () => {
     await handler.set('hash', fetchValue, {
       fetchCache: true,
       isImplicitBuildTimeCache: true,
-    } as SetContext);
+    });
 
     expect(store.set).toHaveBeenCalledWith('hash', expect.anything(), 3600);
   });
@@ -140,7 +144,7 @@ describe('CacheHandler', () => {
   });
 
   it('misses a fetch entry whose custom tag was revalidated', async () => {
-    await storeAt(1000, 'hash', fetchValue, { fetchCache: true } as SetContext);
+    await handler.set('hash', fetchValue, { fetchCache: true });
     vi.setSystemTime(2000);
 
     await handler.revalidateTag(['products', 'other']);

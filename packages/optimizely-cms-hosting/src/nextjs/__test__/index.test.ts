@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { register } from './index.js';
+import { register } from '../index.js';
 
 const registerWebhook = vi.hoisted(() => vi.fn(async () => {}));
 
-vi.mock('../shared/webhooks.js', () => ({ registerWebhook }));
+vi.mock('../../shared/webhooks.js', () => ({ registerWebhook }));
 
 beforeEach(() => registerWebhook.mockClear());
 afterEach(() => vi.unstubAllEnvs());

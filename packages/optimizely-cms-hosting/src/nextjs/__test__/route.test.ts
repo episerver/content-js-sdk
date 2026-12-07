@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { OriginCache } from '../shared/handleWebhook.js';
+import type { OriginCache } from '../../shared/handleWebhook.js';
 
 const mocks = vi.hoisted(() => ({
   handleGraphWebhook: vi.fn(),
@@ -9,15 +9,15 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('next/cache.js', () => ({ revalidatePath: mocks.revalidatePath }));
-vi.mock('../shared/handleWebhook.js', () => ({
+vi.mock('../../shared/handleWebhook.js', () => ({
   handleGraphWebhook: mocks.handleGraphWebhook,
 }));
-vi.mock('./cacheHandler.js', () => ({
+vi.mock('../cacheHandler.js', () => ({
   invalidatePage: mocks.invalidatePage,
   clearPages: mocks.clearPages,
 }));
 
-const { POST, createWebhookRoute } = await import('./route.js');
+const { POST, createWebhookRoute } = await import('../route.js');
 
 const originCache = async () => {
   await POST(new Request('https://site.test/hooks/graph', { method: 'POST' }));
@@ -50,10 +50,10 @@ describe('POST', () => {
   });
 
   it('revalidates the path and deletes the page before resolving', async () => {
-    let deleted = false;
+    let isDeleted = false;
     mocks.invalidatePage.mockImplementation(async () => {
       await Promise.resolve();
-      deleted = true;
+      isDeleted = true;
     });
     const cache = await originCache();
 
@@ -61,7 +61,7 @@ describe('POST', () => {
 
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/en/about');
     expect(mocks.invalidatePage).toHaveBeenCalledWith('/en/about');
-    expect(deleted).toBe(true);
+    expect(isDeleted).toBe(true);
   });
 
   it('clears the Next.js pages', async () => {
