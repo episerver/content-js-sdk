@@ -2,10 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { FRAMEWORKS, TEMPLATES, TEMPLATE_NAMES, getFrameworkLabel } from './registry.js';
+import { FRAMEWORKS, TEMPLATES, TEMPLATE_NAMES, getFrameworkLabel } from '../registry.js';
 
 const MONOREPO_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
+  '..',
   '..',
   '..',
   '..',

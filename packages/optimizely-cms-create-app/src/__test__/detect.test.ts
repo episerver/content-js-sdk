@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { detectFramework, detectPackageManager, isExistingProject } from './detect.js';
+import { detectFramework, detectPackageManager, isExistingProject } from '../detect.js';
 
 let projectDir: string;
 

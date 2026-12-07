@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toPackedName, toTargetName } from './packed-names.js';
+import { toPackedName, toTargetName } from '../packedNames.js';
 
 describe('packed names', () => {
   it('packs .gitignore as gitignore and restores it', () => {

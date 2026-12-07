@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PACKAGES } from './registry.js';
-import { toTargetName } from './packed-names.js';
+import { toTargetName } from './packedNames.js';
 import type { TemplateName } from './types.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

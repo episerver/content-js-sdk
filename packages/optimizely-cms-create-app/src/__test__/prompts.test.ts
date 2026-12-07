@@ -3,8 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import * as p from '@clack/prompts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { runPrompts } from './prompts.js';
-import { hasScript } from './utils.js';
+import { runPrompts } from '../prompts.js';
+import { hasScript } from '../util/general.js';
 
 const CANCEL = vi.hoisted(() => Symbol('cancel'));
 
@@ -17,8 +17,8 @@ vi.mock('@clack/prompts', () => ({
   log: { error: vi.fn(), info: vi.fn() },
 }));
 
-vi.mock('./utils.js', async importOriginal => ({
-  ...(await importOriginal<typeof import('./utils.js')>()),
+vi.mock('../util/general.js', async importOriginal => ({
+  ...(await importOriginal<typeof import('../util/general.js')>()),
   hasScript: vi.fn(() => false),
 }));
 

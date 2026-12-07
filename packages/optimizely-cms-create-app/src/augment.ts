@@ -2,39 +2,41 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as p from '@clack/prompts';
 import type { ScaffoldOptions } from './types.js';
-import { getAddCommand } from './package-manager.js';
+import { getAddCommand } from './packageManager.js';
 import { getScaffoldDir } from './template.js';
-import { exec } from './utils.js';
+import { exec } from './util/general.js';
 import { ensureGitIgnored } from './gitignore.js';
 import { PACKAGES } from './registry.js';
 
+/**
+ * Adds the SDK and CLI to the project in the current directory, with the
+ * config, `.env` and client files it is missing.
+ */
 export async function augmentProject(options: ScaffoldOptions): Promise<void> {
   const cwd = process.cwd();
-  const s = p.spinner();
+  const spinner = p.spinner();
 
-  const deps: string[] = [];
-  const devDeps: string[] = [];
+  const dependencies: string[] = [];
+  const devDependencies: string[] = [];
 
-  if (options.addSdk) deps.push(PACKAGES.sdk.name);
-  if (options.addCli) devDeps.push(PACKAGES.cli.name);
+  if (options.addSdk) dependencies.push(PACKAGES.sdk.name);
+  if (options.addCli) devDependencies.push(PACKAGES.cli.name);
 
-  let sdkInstalled = false;
-  let cliInstalled = false;
+  let isCliInstalled = false;
 
-  if (!options.skipInstall && (deps.length > 0 || devDeps.length > 0)) {
-    s.start('Installing packages...');
+  if (!options.skipInstall && (dependencies.length > 0 || devDependencies.length > 0)) {
+    spinner.start('Installing packages...');
     try {
-      if (deps.length > 0) {
-        exec(getAddCommand(options.packageManager, deps, false), cwd);
-        sdkInstalled = true;
+      if (dependencies.length > 0) {
+        exec(getAddCommand(options.packageManager, dependencies, false), cwd);
       }
-      if (devDeps.length > 0) {
-        exec(getAddCommand(options.packageManager, devDeps, true), cwd);
-        cliInstalled = true;
+      if (devDependencies.length > 0) {
+        exec(getAddCommand(options.packageManager, devDependencies, true), cwd);
+        isCliInstalled = true;
       }
-      s.stop('Packages installed.');
+      spinner.stop('Packages installed.');
     } catch {
-      s.stop('Failed to install packages. Run install manually.');
+      spinner.stop('Failed to install packages. Run install manually.');
     }
   }
 
@@ -50,8 +52,8 @@ export async function augmentProject(options: ScaffoldOptions): Promise<void> {
   if (ensureGitIgnored(cwd, '.env')) p.log.info('Added .env to .gitignore.');
 
   const libDir =
-    fs.existsSync(path.join(cwd, 'src', 'lib')) ? path.join(cwd, 'src', 'lib')
-    : fs.existsSync(path.join(cwd, 'src')) ? path.join(cwd, 'src', 'lib')
+    fs.existsSync(path.join(cwd, 'src')) ?
+      path.join(cwd, 'src', 'lib')
     : path.join(cwd, 'lib');
 
   fs.mkdirSync(libDir, { recursive: true });
@@ -74,7 +76,7 @@ export async function augmentProject(options: ScaffoldOptions): Promise<void> {
     }
   }
 
-  if (options.addCli && cliInstalled) {
+  if (isCliInstalled) {
     addScriptToPackageJson(cwd, 'opti-push', 'optimizely-cms-cli manifest push');
   }
 
@@ -102,13 +104,13 @@ function addScriptToPackageJson(
   scriptName: string,
   scriptCommand: string,
 ): void {
-  const pkgPath = path.join(dir, 'package.json');
-  if (!fs.existsSync(pkgPath)) return;
+  const packageJsonPath = path.join(dir, 'package.json');
+  if (!fs.existsSync(packageJsonPath)) return;
 
-  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
-  if (!pkg.scripts) pkg.scripts = {};
-  if (pkg.scripts[scriptName]) return;
+  const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf-8'));
+  packageJson.scripts ??= {};
+  if (packageJson.scripts[scriptName]) return;
 
-  pkg.scripts[scriptName] = scriptCommand;
-  fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
+  packageJson.scripts[scriptName] = scriptCommand;
+  fs.writeFileSync(packageJsonPath, JSON.stringify(packageJson, null, 2) + '\n');
 }

@@ -10,7 +10,7 @@ import type {
   CiProvider,
 } from './types.js';
 import { detectFramework, detectPackageManager, isExistingProject } from './detect.js';
-import { hasScript, isValidProjectName } from './utils.js';
+import { hasScript, isValidProjectName } from './util/general.js';
 import { TEMPLATES, FRAMEWORKS, getFrameworkLabel } from './registry.js';
 import { getTemplateDir } from './template.js';
 

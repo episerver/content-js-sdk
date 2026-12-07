@@ -3,11 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import * as p from '@clack/prompts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { augmentProject } from './augment.js';
-import { ensureGitIgnored } from './gitignore.js';
-import { getScaffoldDir } from './template.js';
-import type { ScaffoldOptions } from './types.js';
-import { exec } from './utils.js';
+import { augmentProject } from '../augment.js';
+import { ensureGitIgnored } from '../gitignore.js';
+import { getScaffoldDir } from '../template.js';
+import type { ScaffoldOptions } from '../types.js';
+import { exec } from '../util/general.js';
 
 const spinner = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn() }));
 
@@ -18,10 +18,10 @@ vi.mock('@clack/prompts', () => ({
   log: { info: vi.fn() },
 }));
 
-vi.mock('./gitignore.js', () => ({ ensureGitIgnored: vi.fn() }));
+vi.mock('../gitignore.js', () => ({ ensureGitIgnored: vi.fn() }));
 
-vi.mock('./utils.js', async importOriginal => ({
-  ...(await importOriginal<typeof import('./utils.js')>()),
+vi.mock('../util/general.js', async importOriginal => ({
+  ...(await importOriginal<typeof import('../util/general.js')>()),
   exec: vi.fn(),
 }));
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getAddCommand, getInstallCommand, getRunCommand } from './package-manager.js';
+import { getAddCommand, getInstallCommand, getRunCommand } from '../packageManager.js';
 
 const DEPS = ['@optimizely/cms-sdk', 'react'];
 

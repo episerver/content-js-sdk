@@ -3,8 +3,8 @@ import path from 'node:path';
 import * as p from '@clack/prompts';
 import type { CreateOptions, FreshCreateOptions, PackageManager } from './types.js';
 import { copyTemplate, getScaffoldDir } from './template.js';
-import { getInstallCommand, getRunCommand } from './package-manager.js';
-import { exec, hasScript } from './utils.js';
+import { getInstallCommand, getRunCommand } from './packageManager.js';
+import { exec, hasScript } from './util/general.js';
 import { FRAMEWORKS } from './registry.js';
 
 export async function createProject(options: CreateOptions): Promise<void> {

@@ -12,7 +12,7 @@ import {
   it,
   vi,
 } from 'vitest';
-import { copyTemplate, getScaffoldDir } from './template.js';
+import { copyTemplate, getScaffoldDir } from '../template.js';
 
 const SDK = '@optimizely/cms-sdk';
 const CLI = '@optimizely/cms-cli';
@@ -21,6 +21,7 @@ const CLI = '@optimizely/cms-cli';
 const FIXTURE_NAME = '__test-fixture__';
 const FIXTURE_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
+  '..',
   '..',
   'templates',
   FIXTURE_NAME,

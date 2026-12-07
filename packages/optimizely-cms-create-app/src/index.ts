@@ -6,7 +6,7 @@ import { createProject, createFreshProject } from './scaffold.js';
 import { augmentProject } from './augment.js';
 import { detectPackageManager } from './detect.js';
 import { TEMPLATE_NAMES } from './registry.js';
-import { isValidProjectName } from './utils.js';
+import { isValidProjectName } from './util/general.js';
 import {
   CI_PROVIDERS,
   type ParsedArgs,

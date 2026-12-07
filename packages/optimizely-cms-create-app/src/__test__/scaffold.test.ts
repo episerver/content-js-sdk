@@ -3,10 +3,10 @@ import os from 'node:os';
 import path from 'node:path';
 import * as p from '@clack/prompts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createFreshProject, createProject } from './scaffold.js';
-import { copyTemplate } from './template.js';
-import type { CreateOptions, FreshCreateOptions } from './types.js';
-import { exec } from './utils.js';
+import { createFreshProject, createProject } from '../scaffold.js';
+import { copyTemplate } from '../template.js';
+import type { CreateOptions, FreshCreateOptions } from '../types.js';
+import { exec } from '../util/general.js';
 
 const spinner = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn() }));
 
@@ -17,13 +17,13 @@ vi.mock('@clack/prompts', () => ({
   log: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), success: vi.fn() },
 }));
 
-vi.mock('./template.js', async importOriginal => ({
-  ...(await importOriginal<typeof import('./template.js')>()),
+vi.mock('../template.js', async importOriginal => ({
+  ...(await importOriginal<typeof import('../template.js')>()),
   copyTemplate: vi.fn(),
 }));
 
-vi.mock('./utils.js', async importOriginal => ({
-  ...(await importOriginal<typeof import('./utils.js')>()),
+vi.mock('../util/general.js', async importOriginal => ({
+  ...(await importOriginal<typeof import('../util/general.js')>()),
   exec: vi.fn(),
 }));
 
