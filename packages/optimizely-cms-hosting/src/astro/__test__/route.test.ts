@@ -1,15 +1,15 @@
 import type { APIContext } from 'astro';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { OriginCache } from '../shared/handleWebhook.js';
+import type { OriginCache } from '../../shared/handleWebhook.js';
 
 const mocks = vi.hoisted(() => ({ handleGraphWebhook: vi.fn(), clear: vi.fn() }));
 
-vi.mock('../shared/handleWebhook.js', () => ({
+vi.mock('../../shared/handleWebhook.js', () => ({
   handleGraphWebhook: mocks.handleGraphWebhook,
 }));
-vi.mock('./cacheProvider.js', () => ({ clearPages: mocks.clear }));
+vi.mock('../cacheProvider.js', () => ({ clearPages: mocks.clear }));
 
-const { POST, createWebhookRoute } = await import('./route.js');
+const { POST, createWebhookRoute } = await import('../route.js');
 
 const request = new Request('https://site.test/hooks/graph', { method: 'POST' });
 const invalidate = vi.fn();

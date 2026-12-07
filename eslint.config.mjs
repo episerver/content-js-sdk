@@ -25,6 +25,7 @@ const TEST_FILES = [
 const FRAMEWORK_DEFAULT_EXPORT_FILES = [
   'packages/optimizely-cms-cli/src/commands/**',
   'packages/optimizely-cms-cli/src/hooks/**',
+  'packages/optimizely-cms-hosting/src/astro/cacheProvider.ts',
 ];
 
 // TYPES

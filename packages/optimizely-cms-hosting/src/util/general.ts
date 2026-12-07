@@ -1,7 +1,9 @@
 import { OptimizelyHostingError } from '../error.js';
 
 const LOG_PREFIX = '[cms-hosting]';
-const MS_PER_SECOND = 1000;
+
+/** Milliseconds in a second. */
+export const MS_PER_SECOND = 1000;
 
 const write = (level: 'info' | 'warn' | 'error') => (message: string, error?: unknown) =>
   error === undefined ?

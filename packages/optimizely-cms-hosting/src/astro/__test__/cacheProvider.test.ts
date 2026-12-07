@@ -6,13 +6,16 @@ type RequestContext = Parameters<NonNullable<CacheProvider['onRequest']>>[0];
 const CACHE_FOR_A_MINUTE = 'max-age=60, stale-while-revalidate=120';
 const STORE_STATE = Symbol.for('@optimizely/cms-hosting/redis');
 
-const loadProvider = async () => {
-  const { default: factory } = await import('./cacheProvider.js');
-  const provider = factory(undefined);
-  return { provider, onRequest: provider.onRequest! };
-};
+async function loadProvider() {
+  const { default: factory } = await import('../cacheProvider.js');
+  const provider = factory();
+  const { onRequest, setHeaders } = provider;
 
-const page = (body: string, headers: HeadersInit = {}, status = 200) =>
+  if (!onRequest || !setHeaders) throw new Error('Provider hooks are missing');
+  return { provider, onRequest, setHeaders };
+}
+
+const page = (body: string, headers: Record<string, string> = {}, status = 200) =>
   new Response(body, {
     status,
     headers: {
@@ -22,13 +25,14 @@ const page = (body: string, headers: HeadersInit = {}, status = 200) =>
     },
   });
 
+// Only the fields the provider reads
 const requestTo = (url: string, method = 'GET') =>
   ({
     request: new Request(url, { method }),
     url: new URL(url),
     waitUntil: vi.fn(),
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-  }) as RequestContext;
+  }) as unknown as RequestContext;
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
@@ -48,8 +52,8 @@ afterEach(() => {
 
 describe('setHeaders', () => {
   it('writes the provider signal and a CDN-only Cache-Control', async () => {
-    const { provider } = await loadProvider();
-    const headers = provider.setHeaders!(
+    const { setHeaders } = await loadProvider();
+    const headers = setHeaders(
       { maxAge: 600, swr: 1800, tags: ['a', 'b'], etag: '"1"' },
       new Request('https://site.test/'),
     );
@@ -65,8 +69,8 @@ describe('setHeaders', () => {
   });
 
   it('writes no cache headers without maxAge', async () => {
-    const { provider } = await loadProvider();
-    const headers = provider.setHeaders!({}, new Request('https://site.test/'));
+    const { setHeaders } = await loadProvider();
+    const headers = setHeaders({}, new Request('https://site.test/'));
 
     expect(headers.has('CDN-Cache-Control')).toBe(false);
     expect(headers.has('Cache-Control')).toBe(false);
