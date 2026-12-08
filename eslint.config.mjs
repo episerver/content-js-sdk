@@ -18,7 +18,6 @@ const UNPREFIXED_BUILTINS = builtinModules.filter(
 );
 const TEST_FILES = [
   'packages/*/src/**/__test__/**',
-  'packages/*/src/tests/**',
   'packages/*/src/**/*.test.{ts,tsx}',
   'packages/*/src/**/*.test-d.ts',
 ];
@@ -364,6 +363,7 @@ export default defineConfig([
   },
   {
     files: ['packages/optimizely-cms-cli/src/commands/**/*.ts'],
+    ignores: TEST_FILES,
     rules: {
       'check-file/filename-naming-convention': [
         LEVEL,

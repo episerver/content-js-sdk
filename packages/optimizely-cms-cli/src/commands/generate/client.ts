@@ -12,7 +12,7 @@ import {
   findComponentFiles,
   readFromPath,
 } from '../../service/utils.js';
-import { pluralize } from '../../utils/general.js';
+import { pluralize } from '../../util/general.js';
 import {
   BlankExperienceContentType,
   BlankSectionContentType,

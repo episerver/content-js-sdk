@@ -14,5 +14,5 @@
     "types": ["node"]
   },
   "include": ["./src/**/*"],
-  "exclude": ["./src/tests/**/*", "./src/**/*.test.ts"]
+  "exclude": ["./src/**/__test__/**/*", "./src/**/*.test.ts"]
 }

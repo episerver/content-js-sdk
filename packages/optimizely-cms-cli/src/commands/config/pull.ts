@@ -6,7 +6,7 @@ import { confirm, input, select } from '@inquirer/prompts';
 import { BaseCommand } from '../../baseCommand.js';
 import { mkdir } from 'node:fs/promises';
 import { createApiClient } from '../../service/cmsRestClient.js';
-import { Manifest } from '../../utils/manifest.js';
+import { Manifest } from '../../util/manifest.js';
 import {
   generateContentCode,
   generateFilePath,
@@ -15,11 +15,11 @@ import {
   generateManifestFilePath,
   generateRegistryCode,
   generateRegistryFilePath,
-} from '../../utils/generate.js';
-import { getRelevantPath, makeDirs, makeFile, makeFiles } from '../../utils/make.js';
-import { formatCounts, validateManifest } from '../../utils/general.js';
-import { filterOutBuiltinTypes } from '../../utils/mapping.js';
-import { buildCircularDependencyMap } from '../../utils/dependency.js';
+} from '../../util/generate.js';
+import { getRelevantPath, makeDirs, makeFile, makeFiles } from '../../util/make.js';
+import { formatCounts, validateManifest } from '../../util/general.js';
+import { filterOutBuiltinTypes } from '../../util/mapping.js';
+import { buildCircularDependencyMap } from '../../util/dependency.js';
 
 const defaultOutput = './src/content-types';
 const outputFlags = ['output', 'single-file', 'individual', 'group'] as const;

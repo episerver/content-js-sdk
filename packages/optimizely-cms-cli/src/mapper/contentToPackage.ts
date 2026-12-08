@@ -3,7 +3,7 @@ import {
   transformProperties,
   validateContentTypeKey,
   normalizeMayContainTypes,
-} from '../utils/mapping.js';
+} from '../util/mapping.js';
 import chalk from 'chalk';
 
 function convertExtendsToContracts(contentType: AnyContentType): string[] | undefined {

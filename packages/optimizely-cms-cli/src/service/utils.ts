@@ -15,7 +15,7 @@ import chalk from 'chalk';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ApplicationHostType, ApplicationsType } from '@optimizely/cms-sdk/buildConfig';
-import { validateRequiredStringField } from '../utils/validate.js';
+import { validateRequiredStringField } from '../util/validate.js';
 
 // TYPES
 

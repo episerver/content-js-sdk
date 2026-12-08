@@ -16,17 +16,17 @@ import { checkApplications } from '../../service/applicationService.js';
 import { mapContentToManifest } from '../../mapper/contentToPackage.js';
 import { pathToFileURL } from 'node:url';
 import { constants } from 'node:fs';
-import { translateErrorMessage } from '../../utils/errors.js';
+import { translateErrorMessage } from '../../util/errors.js';
 import {
   contractToManifest,
   validateContentAreaConstraints,
-} from '../../utils/mapping.js';
+} from '../../util/mapping.js';
 import { syncLocales } from '../../service/localeService.js';
 import {
   findUnknownKeys,
   parseOnlyKeys,
   scopeManifest,
-} from '../../utils/scopeManifest.js';
+} from '../../util/scopeManifest.js';
 
 const exitWithOnlyError = (message: string): never => {
   console.error(chalk.red(message));

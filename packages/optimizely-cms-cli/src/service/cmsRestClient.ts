@@ -1,7 +1,7 @@
 import createClient from 'openapi-fetch';
 import { readEnvCredentials } from './config.js';
 import { credentialErrors } from './error.js';
-import { OAuthPaths } from './apiSchema/gateway-auth-types.js';
+import { OAuthPaths } from './apiSchema/gatewayAuthTypes.js';
 import { paths } from './apiSchema/openapi-schema-types.js';
 
 const DEFAULT_GATEWAY_URL = 'https://api.cms.optimizely.com';
