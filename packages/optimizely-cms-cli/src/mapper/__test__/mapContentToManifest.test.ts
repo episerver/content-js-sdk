@@ -1,10 +1,19 @@
-import { describe, it, test, expect, vi, beforeEach, afterEach } from 'vitest';
+import {
+  describe,
+  it,
+  test,
+  expect,
+  vi,
+  beforeEach,
+  afterEach,
+  type MockInstance,
+} from 'vitest';
 import { mapContentToManifest } from '../contentToPackage.js';
 import { HeroComponentType, BannerComponentType } from '../../__test__/fixtures.js';
 import type { AnyContentType } from '../../service/utils.js';
 
 describe('mapContentToManifest', () => {
-  let consoleWarnSpy: any;
+  let consoleWarnSpy: MockInstance<typeof console.warn>;
 
   beforeEach(() => {
     consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -168,7 +177,7 @@ describe('mapContentToManifest', () => {
   });
 
   test('rejects an invalid content type key', () => {
-    const invalid = { ...HeroComponentType, key: '1Hero' } as AnyContentType;
+    const invalid: AnyContentType = { ...HeroComponentType, key: '1Hero' };
 
     expect(() => mapContentToManifest([invalid])).toThrow(
       'Invalid content type key: "1Hero"',

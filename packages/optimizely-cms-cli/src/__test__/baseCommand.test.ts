@@ -8,7 +8,7 @@ class RequiredFlagsCommand extends BaseCommand<typeof RequiredFlagsCommand> {
     version: Flags.string({ required: true }),
   };
 
-  public async run() {
+  async run() {
     return this.parse(RequiredFlagsCommand);
   }
 }

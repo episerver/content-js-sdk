@@ -72,7 +72,7 @@ type SpinnerMethod = (typeof SPINNER_METHODS)[number];
 /** A chainable stand-in for an ora spinner, used from `vi.mock('ora', ...)` */
 export const createSpinner = () => {
   const spinner: Record<string, unknown> = { text: '' };
-  SPINNER_METHODS.forEach(method => (spinner[method] = vi.fn(() => spinner)));
+  for (const method of SPINNER_METHODS) spinner[method] = vi.fn(() => spinner);
   return spinner;
 };
 
@@ -98,7 +98,7 @@ export const manifestContentType = (
 });
 
 /** Source for a component module exporting each definition as-is */
-export const componentSource = (definitions: Record<string, unknown>[]) =>
+export const componentSource = (definitions: Array<Record<string, unknown>>) =>
   definitions
     .map((it, index) => `export const definition${index} = ${JSON.stringify(it)};`)
     .join('\n');
