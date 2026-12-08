@@ -2,8 +2,11 @@ import type { Manifest } from './manifest.js';
 
 /** HTTP status codes the CLI handles specifically. */
 export const HTTP_STATUS = {
+  UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
   NOT_FOUND: 404,
   CONFLICT: 409,
+  PRECONDITION_FAILED: 412,
 } as const;
 
 /** Whether an item from the API has a key, which its schema leaves optional. */

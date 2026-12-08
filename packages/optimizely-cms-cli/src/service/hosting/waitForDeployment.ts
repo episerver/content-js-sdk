@@ -37,8 +37,9 @@ export async function waitForDeployment(
 
   const poll = async (failures = 0): Promise<Deployment> => {
     const deployment = await fetchDeployment().catch((error: unknown) => {
-      if (isCredentialError(error) || failures + 1 >= MAX_CONSECUTIVE_FAILURES)
+      if (isCredentialError(error) || failures + 1 >= MAX_CONSECUTIVE_FAILURES) {
         throw error;
+      }
 
       onRetry?.(error);
     });
@@ -51,14 +52,16 @@ export async function waitForDeployment(
 
     onUpdate?.(deployment);
 
-    if (FAILED_STATUSES.includes(deployment.status))
+    if (FAILED_STATUSES.includes(deployment.status)) {
       throw new hostingErrors.DeploymentFailed(
         deployment.id,
         deployment.deploymentErrors,
       );
+    }
     if (until.includes(deployment.status)) return deployment;
-    if (now() >= deadline)
+    if (now() >= deadline) {
       throw new hostingErrors.DeploymentTimeout(deployment.id, timeoutMinutes);
+    }
 
     await sleep(POLL_INTERVAL_MS);
 

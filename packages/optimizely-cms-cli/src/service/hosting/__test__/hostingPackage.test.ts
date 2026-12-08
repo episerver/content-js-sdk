@@ -64,12 +64,14 @@ describe('validateProject', () => {
       dependencies: { '@optimizely/cms-sdk': 'workspace:*' },
     });
 
-    const error = await validateProject(projectDir).catch(err => err);
+    const { message } = (await validateProject(projectDir).catch(
+      (error: unknown) => error,
+    )) as Error;
 
-    expect(error.message).toMatch(/no "start" script/);
-    expect(error.message).toMatch(/supports Next.js and Astro/);
-    expect(error.message).toMatch(/"@optimizely\/cms-sdk" uses "workspace:\*"/);
-    expect(error.message).toMatch(/No package-lock.json or yarn.lock found/);
+    expect(message).toMatch(/no "start" script/);
+    expect(message).toMatch(/supports Next.js and Astro/);
+    expect(message).toMatch(/"@optimizely\/cms-sdk" uses "workspace:\*"/);
+    expect(message).toMatch(/No package-lock.json or yarn.lock found/);
   });
 
   it('rejects a pnpm-only project with a hint', async () => {

@@ -85,10 +85,11 @@ const present = (dir: string, files: string[]) =>
 const findLockFileProblems = (dir: string, supported: string[]): string[] => {
   const unsupported = present(dir, UNSUPPORTED_LOCK_FILES);
 
-  if (supported.length > 1)
+  if (supported.length > 1) {
     return [
       `Found ${supported.join(' and ')}. Front-end hosting needs exactly one lock file`,
     ];
+  }
   if (supported.length === 1) return [];
 
   const found = unsupported.length > 0 ? ` (found ${unsupported.join(', ')})` : '';
@@ -122,7 +123,10 @@ const findPackageJsonProblems = (packageJson: PackageJson): string[] => {
   return [...missingScripts, ...frameworkProblems, ...localDependencies];
 };
 
-const timestamp = (date: Date) => date.toISOString().replace(/[-:T]/g, '').slice(0, 14);
+const TIMESTAMP_LENGTH = 'YYYYMMDDhhmmss'.length;
+
+const timestamp = (date: Date) =>
+  date.toISOString().replace(/[-:T]/g, '').slice(0, TIMESTAMP_LENGTH);
 
 /** Check that a project meets the front-end hosting requirements and return its package.json and package manager */
 export async function validateProject(
@@ -130,8 +134,9 @@ export async function validateProject(
 ): Promise<{ packageJson: PackageJson; packageManager: PackageManager }> {
   const packageJsonPath = join(dir, 'package.json');
 
-  if (!existsSync(packageJsonPath))
+  if (!existsSync(packageJsonPath)) {
     throw new hostingErrors.InvalidProject([`No package.json found in ${resolve(dir)}`]);
+  }
 
   const packageJson: PackageJson = JSON.parse(await readFile(packageJsonPath, 'utf8'));
   const lockFiles = present(dir, SUPPORTED_LOCK_FILES);
@@ -142,8 +147,9 @@ export async function validateProject(
   ];
 
   // A missing package manager is always reported as a lock file problem
-  if (problems.length > 0 || !packageManager)
+  if (problems.length > 0 || !packageManager) {
     throw new hostingErrors.InvalidProject(problems);
+  }
 
   return { packageJson, packageManager };
 }
@@ -161,8 +167,9 @@ export function resolvePackageName(
     overrides.version ?? `${packageJson.version ?? '0.0.0'}-${timestamp(now)}`;
 
   if (!PACKAGE_NAME_PATTERN.test(name)) throw new hostingErrors.InvalidPackageName(name);
-  if (!PACKAGE_VERSION_PATTERN.test(version))
+  if (!PACKAGE_VERSION_PATTERN.test(version)) {
     throw new hostingErrors.InvalidPackageVersion(version);
+  }
 
   return `${name}.head.app.${version}.zip`;
 }
@@ -192,7 +199,7 @@ export async function createPackage(
 
   // yazl reports file read errors on the ZipFile, which `pipeline` does not watch
   zip.on('error', error => (zip.outputStream as Readable).destroy(error));
-  files.forEach(file => zip.addFile(join(dir, file), file));
+  for (const file of files) zip.addFile(join(dir, file), file);
   zip.end();
 
   await pipeline(zip.outputStream, createWriteStream(path));

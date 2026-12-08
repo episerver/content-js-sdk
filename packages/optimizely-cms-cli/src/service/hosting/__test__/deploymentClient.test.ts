@@ -82,12 +82,12 @@ describe('createDeploymentClient', () => {
     userAgent: 'optimizely-cms-cli/0.0.0',
   });
   const lastRequest = () => {
-    const [url, init] = fetchMock.mock.calls.at(-1)!;
+    const [url, init = {}] = fetchMock.mock.lastCall ?? [];
 
     return {
       url: String(url),
-      init: init!,
-      headers: init!.headers as Record<string, string>,
+      init,
+      headers: init.headers as Record<string, string>,
     };
   };
 
