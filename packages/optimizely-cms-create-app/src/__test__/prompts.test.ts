@@ -5,6 +5,7 @@ import * as p from '@clack/prompts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runPrompts } from '../prompts.js';
 import { hasScript } from '../util/general.js';
+import type * as generalModule from '../util/general.js';
 
 const CANCEL = vi.hoisted(() => Symbol('cancel'));
 
@@ -18,14 +19,14 @@ vi.mock('@clack/prompts', () => ({
 }));
 
 vi.mock('../util/general.js', async importOriginal => ({
-  ...(await importOriginal<typeof import('../util/general.js')>()),
+  ...(await importOriginal<typeof generalModule>()),
   hasScript: vi.fn(() => false),
 }));
 
 type Answer = string | boolean | symbol;
 
 const BASE_ARGS = { skipInstall: false };
-const originalIsTTY = process.stdin.isTTY;
+const isOriginallyTty = process.stdin.isTTY;
 
 let cwd: string;
 
@@ -45,7 +46,11 @@ const writeNextProject = () =>
   writeCwdFile('package.json', JSON.stringify({ dependencies: { next: '16.0.0' } }));
 const modeChoices = () =>
   vi.mocked(p.select).mock.calls[0][0].options.map(it => it.value);
-const textValidator = () => vi.mocked(p.text).mock.calls[0][0].validate!;
+function textValidator() {
+  const { validate } = vi.mocked(p.text).mock.calls[0][0];
+  if (!validate) throw new Error('The text prompt has no validator');
+  return validate;
+}
 
 beforeEach(() => {
   cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'cms-create-app-prompts-'));
@@ -56,7 +61,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
   vi.mocked(hasScript).mockReturnValue(false);
-  process.stdin.isTTY = originalIsTTY;
+  process.stdin.isTTY = isOriginallyTty;
   fs.rmSync(cwd, { recursive: true, force: true });
 });
 

@@ -6,7 +6,7 @@ const TARGET_NAMES = new Map(
 );
 
 /** Returns the name a template file is published under. */
-export const toPackedName = (name: string) => PACKED_NAMES.get(name) ?? name;
+export const toPackedName = (name: string): string => PACKED_NAMES.get(name) ?? name;
 
 /** Returns the name a published template file is restored to in the new project. */
-export const toTargetName = (name: string) => TARGET_NAMES.get(name) ?? name;
+export const toTargetName = (name: string): string => TARGET_NAMES.get(name) ?? name;

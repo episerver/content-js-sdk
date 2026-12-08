@@ -1,24 +1,30 @@
+import { OptimizelyCreateAppError } from './error.js';
 import type { PackageManager } from './types.js';
 
-export function getInstallCommand(pm: PackageManager): string {
-  return pm === 'yarn' ? 'yarn' : `${pm} install`;
-}
+/** The command that installs a project's dependencies. */
+export const getInstallCommand = (packageManager: PackageManager): string =>
+  packageManager === 'yarn' ? 'yarn' : `${packageManager} install`;
 
+/** The command that adds `dependencies` to a project, as dev dependencies when `isDev`. */
 export function getAddCommand(
-  pm: PackageManager,
-  deps: string[],
+  packageManager: PackageManager,
+  dependencies: string[],
   isDev: boolean,
 ): string {
-  switch (pm) {
+  switch (packageManager) {
     case 'npm':
-      return `npm install ${isDev ? '--save-dev' : ''} ${deps.join(' ')}`.trim();
+      return `npm install ${isDev ? '--save-dev' : ''} ${dependencies.join(' ')}`.trim();
     case 'pnpm':
-      return `pnpm add ${isDev ? '-D' : ''} ${deps.join(' ')}`.trim();
+      return `pnpm add ${isDev ? '-D' : ''} ${dependencies.join(' ')}`.trim();
     case 'yarn':
-      return `yarn add ${isDev ? '-D' : ''} ${deps.join(' ')}`.trim();
+      return `yarn add ${isDev ? '-D' : ''} ${dependencies.join(' ')}`.trim();
+    default: {
+      const unhandled: never = packageManager;
+      throw new OptimizelyCreateAppError(`Unknown package manager: ${unhandled}`);
+    }
   }
 }
 
-export function getRunCommand(pm: PackageManager, script: string): string {
-  return pm === 'npm' ? `npm run ${script}` : `${pm} ${script}`;
-}
+/** The command that runs a package.json script. */
+export const getRunCommand = (packageManager: PackageManager, script: string): string =>
+  packageManager === 'npm' ? `npm run ${script}` : `${packageManager} ${script}`;

@@ -1,15 +1,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { OptimizelyCreateAppError } from './error.js';
 import { PACKAGES } from './registry.js';
 import { toTargetName } from './packedNames.js';
 import type { TemplateName } from './types.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
+const TEMPLATES_DIR = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  'templates',
+);
 const REGISTRY_URL = 'https://registry.npmjs.org';
 const REGISTRY_TIMEOUT_MS = 5000;
-
 const EXCLUDE = new Set([
   'node_modules',
   '.next',
@@ -20,9 +23,12 @@ const EXCLUDE = new Set([
   '.npmrc',
 ]);
 
-export function getTemplateDir(templateName: TemplateName): string {
-  return path.resolve(__dirname, '..', 'templates', templateName);
-}
+/** The folder a template is copied from. */
+export const getTemplateDir = (templateName: TemplateName): string =>
+  path.join(TEMPLATES_DIR, templateName);
+
+/** The folder with the files added to existing projects. */
+export const getScaffoldDir = (): string => path.join(TEMPLATES_DIR, 'scaffold');
 
 function copyDir(src: string, dest: string): void {
   fs.mkdirSync(dest, { recursive: true });
@@ -78,21 +84,22 @@ async function fetchLatestVersions(): Promise<Record<string, string>> {
 }
 
 // Packages missing from `versions` keep the range bundled at build time
-function withLatestVersions(
-  deps: Record<string, string> | undefined,
+const withLatestVersions = (
+  dependencies: Record<string, string> | undefined,
   versions: Record<string, string>,
-): Record<string, string> | undefined {
-  return (
-    deps &&
-    Object.fromEntries(
-      Object.entries(deps).map(([name, range]) => [
-        name,
-        versions[name] ? `^${versions[name]}` : range,
-      ]),
-    )
+): Record<string, string> | undefined =>
+  dependencies &&
+  Object.fromEntries(
+    Object.entries(dependencies).map(([name, range]) => [
+      name,
+      versions[name] ? `^${versions[name]}` : range,
+    ]),
   );
-}
 
+/**
+ * Copies a template to `targetDir`, names the project and pins the Optimizely
+ * packages to their latest published versions.
+ */
 export async function copyTemplate(
   templateName: TemplateName,
   targetDir: string,
@@ -101,24 +108,25 @@ export async function copyTemplate(
   const templateDir = getTemplateDir(templateName);
 
   if (!fs.existsSync(templateDir)) {
-    throw new Error(`Template "${templateName}" not found at ${templateDir}`);
+    throw new OptimizelyCreateAppError(
+      `Template "${templateName}" not found at ${templateDir}`,
+    );
   }
 
   copyDir(templateDir, targetDir);
   normalizeEnvFile(targetDir);
 
-  const pkgPath = path.join(targetDir, 'package.json');
-  if (fs.existsSync(pkgPath)) {
-    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
+  const packageJsonPath = path.join(targetDir, 'package.json');
+  if (fs.existsSync(packageJsonPath)) {
+    const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf-8'));
     const versions = await fetchLatestVersions();
 
-    pkg.name = projectName;
-    pkg.dependencies = withLatestVersions(pkg.dependencies, versions);
-    pkg.devDependencies = withLatestVersions(pkg.devDependencies, versions);
-    fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
+    packageJson.name = projectName;
+    packageJson.dependencies = withLatestVersions(packageJson.dependencies, versions);
+    packageJson.devDependencies = withLatestVersions(
+      packageJson.devDependencies,
+      versions,
+    );
+    fs.writeFileSync(packageJsonPath, JSON.stringify(packageJson, null, 2) + '\n');
   }
-}
-
-export function getScaffoldDir(): string {
-  return path.resolve(__dirname, '..', 'templates', 'scaffold');
 }

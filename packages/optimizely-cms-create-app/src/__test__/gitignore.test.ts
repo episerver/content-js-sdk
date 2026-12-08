@@ -15,8 +15,11 @@ let dir: string;
 const gitignorePath = () => path.join(dir, '.gitignore');
 const readGitignore = () => fs.readFileSync(gitignorePath(), 'utf-8');
 const writeGitignore = (content: string) => fs.writeFileSync(gitignorePath(), content);
+// Only the field ensureGitIgnored reads
 const gitExits = (status: number | null) =>
-  vi.mocked(spawnSync).mockReturnValue({ status } as ReturnType<typeof spawnSync>);
+  vi
+    .mocked(spawnSync)
+    .mockReturnValue({ status } as unknown as ReturnType<typeof spawnSync>);
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cms-create-app-gitignore-'));

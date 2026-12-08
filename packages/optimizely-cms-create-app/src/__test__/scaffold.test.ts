@@ -5,8 +5,10 @@ import * as p from '@clack/prompts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFreshProject, createProject } from '../scaffold.js';
 import { copyTemplate } from '../template.js';
+import type * as templateModule from '../template.js';
 import type { CreateOptions, FreshCreateOptions } from '../types.js';
 import { exec } from '../util/general.js';
+import type * as generalModule from '../util/general.js';
 
 const spinner = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn() }));
 
@@ -18,12 +20,12 @@ vi.mock('@clack/prompts', () => ({
 }));
 
 vi.mock('../template.js', async importOriginal => ({
-  ...(await importOriginal<typeof import('../template.js')>()),
+  ...(await importOriginal<typeof templateModule>()),
   copyTemplate: vi.fn(),
 }));
 
 vi.mock('../util/general.js', async importOriginal => ({
-  ...(await importOriginal<typeof import('../util/general.js')>()),
+  ...(await importOriginal<typeof generalModule>()),
   exec: vi.fn(),
 }));
 

@@ -37,7 +37,9 @@ describe('registry', () => {
   });
 
   it('references only registered frameworks from templates', () =>
-    TEMPLATES.forEach(it => expect(frameworkKeys).toContain(it.framework)));
+    expect(frameworkKeys).toEqual(
+      expect.arrayContaining(TEMPLATES.map(it => it.framework)),
+    ));
 
   // Generated projects get only the template's own .gitignore, not the monorepo root's
   it.each(TEMPLATES.map(it => [it.name, it.source]))(
@@ -52,14 +54,17 @@ describe('registry', () => {
   );
 
   it('offers at least one template per framework', () =>
-    frameworkKeys.forEach(key =>
-      expect(TEMPLATES.some(it => it.framework === key)).toBe(true),
+    expect(TEMPLATES.map(it => it.framework)).toEqual(
+      expect.arrayContaining(frameworkKeys),
     ));
 
   it('lists TEMPLATE_NAMES in TEMPLATES order', () =>
     expect(TEMPLATE_NAMES).toEqual(TEMPLATES.map(it => it.name)));
 
   // createFreshProject names the missing tool via createCommand.split(' ')[1]
-  it('runs every create command through npx', () =>
-    FRAMEWORKS.forEach(it => expect(it.createCommand).toMatch(/^npx \S+/)));
+  it('runs every create command through npx', () => {
+    for (const framework of FRAMEWORKS) {
+      expect(framework.createCommand).toMatch(/^npx \S+/);
+    }
+  });
 });

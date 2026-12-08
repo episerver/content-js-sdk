@@ -14,6 +14,7 @@ import { hasScript, isValidProjectName } from './util/general.js';
 import { TEMPLATES, FRAMEWORKS, getFrameworkLabel } from './registry.js';
 import { getTemplateDir } from './template.js';
 
+/** Asks for whatever the command-line arguments left open. Null when the user cancels. */
 export async function runPrompts(args: {
   projectName?: string;
   template?: TemplateName;
@@ -24,13 +25,13 @@ export async function runPrompts(args: {
   p.intro('Optimizely CMS — Create a new project');
 
   const cwd = process.cwd();
-  const existingProject = isExistingProject(cwd);
+  const isInExistingProject = isExistingProject(cwd);
 
   let mode: Mode = 'create';
 
   if (args.template) {
     mode = 'create';
-  } else if (existingProject && !args.projectName) {
+  } else if (isInExistingProject && !args.projectName) {
     const modeResult = await p.select({
       message: 'What would you like to do?',
       options: [
@@ -90,8 +91,9 @@ async function runCreatePrompts(args: {
       placeholder: 'my-opti-app',
       validate: value => {
         if (!value.trim()) return 'Project name is required';
-        if (!isValidProjectName(value))
+        if (!isValidProjectName(value)) {
           return 'Only lowercase letters, numbers and hyphens';
+        }
       },
     });
     if (p.isCancel(result)) return null;
@@ -102,7 +104,7 @@ async function runCreatePrompts(args: {
   if (!template) {
     const result = await p.select({
       message: 'Select a template:',
-      options: TEMPLATES.map(t => ({ value: t.name, label: t.label, hint: t.hint })),
+      options: TEMPLATES.map(it => ({ value: it.name, label: it.label, hint: it.hint })),
     });
     if (p.isCancel(result)) return null;
     template = result as TemplateName;
@@ -196,8 +198,9 @@ async function runFreshPrompts(args: {
       placeholder: 'my-opti-app',
       validate: value => {
         if (!value.trim()) return 'Project name is required';
-        if (!isValidProjectName(value))
+        if (!isValidProjectName(value)) {
           return 'Only lowercase letters, numbers and hyphens';
+        }
       },
     });
     if (p.isCancel(result)) return null;
@@ -206,7 +209,7 @@ async function runFreshPrompts(args: {
 
   const frameworkResult = await p.select({
     message: 'Select a framework:',
-    options: FRAMEWORKS.map(f => ({ value: f.key, label: f.label })),
+    options: FRAMEWORKS.map(it => ({ value: it.key, label: it.label })),
   });
   if (p.isCancel(frameworkResult)) return null;
 

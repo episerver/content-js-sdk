@@ -8,6 +8,7 @@ import { ensureGitIgnored } from '../gitignore.js';
 import { getScaffoldDir } from '../template.js';
 import type { ScaffoldOptions } from '../types.js';
 import { exec } from '../util/general.js';
+import type * as generalModule from '../util/general.js';
 
 const spinner = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn() }));
 
@@ -21,7 +22,7 @@ vi.mock('@clack/prompts', () => ({
 vi.mock('../gitignore.js', () => ({ ensureGitIgnored: vi.fn() }));
 
 vi.mock('../util/general.js', async importOriginal => ({
-  ...(await importOriginal<typeof import('../util/general.js')>()),
+  ...(await importOriginal<typeof generalModule>()),
   exec: vi.fn(),
 }));
 
@@ -144,11 +145,11 @@ describe('augmentProject', () => {
       'app/[...slug]/page.tsx',
     ];
 
-    existing.forEach(it => writeProjectFile(it, 'custom'));
+    for (const file of existing) writeProjectFile(file, 'custom');
 
     await augmentProject(OPTIONS);
 
-    existing.forEach(it => expect(read(it), it).toBe('custom'));
+    for (const file of existing) expect(read(file), file).toBe('custom');
   });
 
   it('adds the opti-push script once the CLI is installed', async () => {

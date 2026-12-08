@@ -14,6 +14,12 @@ import {
 } from 'vitest';
 import { copyTemplate, getScaffoldDir } from '../template.js';
 
+type PackageJson = {
+  name: string;
+  dependencies: Record<string, string>;
+  devDependencies: Record<string, string>;
+};
+
 const SDK = '@optimizely/cms-sdk';
 const CLI = '@optimizely/cms-cli';
 
@@ -50,7 +56,7 @@ function stubRegistry(bodies: Record<string, object>): void {
   );
 }
 
-async function copyFixture(): Promise<Record<string, any>> {
+async function copyFixture(): Promise<PackageJson> {
   await copyTemplate(FIXTURE_NAME, targetDir, 'my-app');
   return JSON.parse(fs.readFileSync(path.join(targetDir, 'package.json'), 'utf-8'));
 }
@@ -168,7 +174,7 @@ describe('copyTemplate', () => {
       'src/node_modules',
     ];
 
-    [
+    const files = [
       'node_modules/pkg/index.js',
       '.next/cache',
       '.tanstack/tmp',
@@ -177,12 +183,14 @@ describe('copyTemplate', () => {
       '.npmrc',
       'src/node_modules/pkg/index.js',
       'src/index.ts',
-    ].forEach(it => writeFixtureFile(it));
+    ];
+
+    for (const file of files) writeFixtureFile(file);
     stubRegistry({});
 
     await copyFixture();
 
-    excluded.forEach(it => expect(targetExists(it), it).toBe(false));
+    for (const file of excluded) expect(targetExists(file), file).toBe(false);
     expect(targetExists('src/index.ts')).toBe(true);
   });
 
@@ -236,7 +244,9 @@ describe('copyTemplate', () => {
   ])(
     'creates .env and .env.example from the first env candidate of %j',
     async (candidates, winner) => {
-      candidates.forEach(it => writeFixtureFile(it, `FROM=${it}\n`));
+      for (const candidate of candidates) {
+        writeFixtureFile(candidate, `FROM=${candidate}\n`);
+      }
       stubRegistry({});
 
       await copyFixture();

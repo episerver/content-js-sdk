@@ -14,15 +14,14 @@ import {
   type PackageManager,
 } from './types.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PACKAGE_MANAGERS = ['npm', 'pnpm', 'yarn'];
 
 function getVersion(): string {
-  const pkgPath = path.resolve(__dirname, '..', 'package.json');
-  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
-  return pkg.version;
+  const packageJsonPath = path.join(PACKAGE_ROOT, 'package.json');
+  const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf-8'));
+  return packageJson.version;
 }
-
-const PACKAGE_MANAGERS = ['npm', 'pnpm', 'yarn'];
 
 function parseArgs(argv: string[]): ParsedArgs {
   const args: ParsedArgs = {
@@ -46,18 +45,20 @@ function parseArgs(argv: string[]): ParsedArgs {
         args.skipInstall = true;
         break;
       case '--template': {
-        const val = argv[++i];
-        if (TEMPLATE_NAMES.includes(val)) args.template = val as TemplateName;
+        const value = argv[++i];
+        if (TEMPLATE_NAMES.includes(value)) args.template = value as TemplateName;
         break;
       }
       case '--pm': {
-        const val = argv[++i];
-        if (PACKAGE_MANAGERS.includes(val)) args.packageManager = val as PackageManager;
+        const value = argv[++i];
+        if (PACKAGE_MANAGERS.includes(value)) {
+          args.packageManager = value as PackageManager;
+        }
         break;
       }
       case '--ci': {
-        const val = argv[++i];
-        args.ci = CI_PROVIDERS.find(provider => provider === val) ?? args.ci;
+        const value = argv[++i];
+        args.ci = CI_PROVIDERS.find(provider => provider === value) ?? args.ci;
         break;
       }
       default:
@@ -140,7 +141,7 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch(error => {
+main().catch((error: unknown) => {
   console.error(error);
   process.exit(1);
 });
