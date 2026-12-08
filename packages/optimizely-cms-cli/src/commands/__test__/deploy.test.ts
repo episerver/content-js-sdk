@@ -19,7 +19,7 @@ const deployment = (
 const sequence = (...deployments: Deployment[]) => {
   const fetchDeployment = vi.fn<() => Promise<Deployment>>();
 
-  deployments.forEach(item => fetchDeployment.mockResolvedValueOnce(item));
+  for (const deployment of deployments) fetchDeployment.mockResolvedValueOnce(deployment);
   return fetchDeployment;
 };
 

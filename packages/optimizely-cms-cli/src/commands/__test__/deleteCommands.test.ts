@@ -27,7 +27,7 @@ vi.mock('ora', async () => ({
   default: vi.fn((await import('../../__test__/helpers.js')).createSpinner),
 }));
 
-const cmsTypes = (...items: { key: string; source?: string }[]) =>
+const cmsTypes = (...items: Array<{ key: string; source?: string }>) =>
   apiResponse({
     data: { items: items.map(it => ({ displayName: `${it.key} Name`, ...it })) },
   });
@@ -256,7 +256,9 @@ describe('danger delete-all-content-types', () => {
     ['second', [true, false]],
   ])('deletes nothing when the %s confirmation is declined', async (_, answers) => {
     client.GET.mockResolvedValue(cmsTypes({ key: 'Hero' }));
-    answers.forEach(answer => vi.mocked(confirm).mockResolvedValueOnce(answer));
+    for (const isAccepted of answers) {
+      vi.mocked(confirm).mockResolvedValueOnce(isAccepted);
+    }
 
     await removeAll();
 

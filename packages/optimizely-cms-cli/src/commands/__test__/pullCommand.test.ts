@@ -76,10 +76,14 @@ describe('config pull', () => {
   let commandWarn: MockInstance;
 
   const pull = (...args: string[]) => ConfigPull.run(args, import.meta.url);
-  const setTTY = (stdout: boolean, stdin = stdout) =>
-    [stdout, stdin].forEach((value, index) =>
-      Object.defineProperty(streams[index], 'isTTY', { value, configurable: true }),
-    );
+  function setTty(stdout: boolean, stdin = stdout) {
+    for (const [index, isTty] of [stdout, stdin].entries()) {
+      Object.defineProperty(streams[index], 'isTTY', {
+        value: isTty,
+        configurable: true,
+      });
+    }
+  }
   const requestedQuery = () => client.GET.mock.calls[0][1].params.query;
 
   beforeEach(async () => {
@@ -99,16 +103,16 @@ describe('config pull', () => {
   afterEach(async () => {
     vi.restoreAllMocks();
     process.exitCode = undefined;
-    streams.forEach((stream, index) => {
+    for (const [index, stream] of streams.entries()) {
       const descriptor = ttyDescriptors[index];
       if (descriptor) Object.defineProperty(stream, 'isTTY', descriptor);
       else delete (stream as { isTTY?: boolean }).isTTY;
-    });
+    }
     await rm(tempDir, { recursive: true, force: true });
   });
 
   describe('without a TTY', () => {
-    beforeEach(() => setTTY(false));
+    beforeEach(() => setTty(false));
 
     test('prints the unfiltered manifest as JSON when no output flag is given', async () => {
       await pull('--host', 'https://cms.example.com');
@@ -147,7 +151,7 @@ describe('config pull', () => {
     });
 
     test('does not prompt when only stdin is not a TTY', async () => {
-      setTTY(true, false);
+      setTty(true, false);
 
       await pull();
 
@@ -201,7 +205,7 @@ describe('config pull', () => {
   });
 
   describe('in a TTY', () => {
-    beforeEach(() => setTTY(true));
+    beforeEach(() => setTty(true));
 
     test('prints JSON with --json', async () => {
       await pull('--json');

@@ -8,7 +8,9 @@ import { constants } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { BaseCommand } from '../../baseCommand.js';
 import { createApiClient } from '../../service/cmsRestClient.js';
+import { deleteContentTypes } from '../../service/contentTypeDeletion.js';
 import { findMetaData, readFromPath } from '../../service/utils.js';
+import { hasKey } from '../../util/general.js';
 
 export default class ConfigDelete extends BaseCommand<typeof ConfigDelete> {
   static override args = {
@@ -27,7 +29,7 @@ export default class ConfigDelete extends BaseCommand<typeof ConfigDelete> {
     '<%= config.bin %> <%= command.id %> --host https://example.com',
   ];
 
-  public async run(): Promise<void> {
+  async run(): Promise<void> {
     const { args, flags } = await this.parse(ConfigDelete);
 
     console.log(chalk.yellow.bold('⚠️  Project-Scoped Deletion'));
@@ -66,7 +68,7 @@ export default class ConfigDelete extends BaseCommand<typeof ConfigDelete> {
     const configPathDirectory = pathToFileURL(path.dirname(configFilePath)).href;
     const { contentTypes } = await findMetaData(componentPaths, configPathDirectory);
 
-    const projectKeys = new Set(contentTypes.map(ct => ct.key!));
+    const projectKeys = new Set(contentTypes.filter(hasKey).map(it => it.key));
 
     if (projectKeys.size === 0) {
       console.log(chalk.yellow('No content types defined in project configuration'));
@@ -98,12 +100,12 @@ export default class ConfigDelete extends BaseCommand<typeof ConfigDelete> {
       process.exit(1);
     }
 
-    const projectDefinedInCms = allCmsTypes.filter(
-      type => !Boolean(type.source) && projectKeys.has(type.key!),
-    );
+    const projectDefinedInCms = allCmsTypes
+      .filter(hasKey)
+      .filter(type => !type.source && projectKeys.has(type.key));
 
-    const foundKeys = new Set(projectDefinedInCms.map(t => t.key!));
-    const missingInCms = Array.from(projectKeys).filter(k => !foundKeys.has(k));
+    const foundKeys = new Set(projectDefinedInCms.map(it => it.key));
+    const missingInCms = Array.from(projectKeys).filter(it => !foundKeys.has(it));
     const typeWord = projectDefinedInCms.length === 1 ? 'type' : 'types';
 
     if (projectDefinedInCms.length === 0) {
@@ -134,56 +136,22 @@ export default class ConfigDelete extends BaseCommand<typeof ConfigDelete> {
         console.log(chalk.dim(`  - ${key}`));
       }
     }
-    const confirmed = await confirm({
+    const isConfirmed = await confirm({
       message: chalk.red.bold(
         `\n⚠️  Delete ${projectDefinedInCms.length} content ${typeWord}? This action cannot be undone.`,
       ),
       default: false,
     });
 
-    if (!confirmed) {
+    if (!isConfirmed) {
       console.log(chalk.dim('Operation cancelled.'));
       return;
     }
 
     console.log();
-
-    let successCount = 0;
-    let failureCount = 0;
-
-    for (const type of projectDefinedInCms) {
-      const deleteSpinner = ora(`Deleting ${type.key}...`).start();
-      const r = await client.DELETE('/contenttypes/{key}', {
-        params: { path: { key: type.key! } },
-      });
-
-      if (!r.response.ok) {
-        deleteSpinner.fail(chalk.red(`'${type.key}' cannot be deleted`));
-        if (r.error) {
-          console.error(chalk.dim(`  Error: ${r.error.title || 'Unknown error'}`));
-          if (r.response.status === 409 && r.error.code === 'DependencyConflict') {
-            console.error(
-              chalk.dim(
-                '  This type cannot be deleted because content instances of this type exist.',
-              ),
-            );
-            console.error(chalk.dim('  Delete the content items first, then retry.'));
-          } else if (r.error.detail) {
-            console.error(chalk.dim(`  Details: ${r.error.detail}`));
-          }
-        }
-        failureCount++;
-      } else {
-        deleteSpinner.succeed(chalk.green(`'${type.key}' deleted`));
-        successCount++;
-      }
-    }
-
-    console.log();
-    console.log(chalk.cyan.bold('Summary:'));
-    console.log(chalk.green(`  ✓ Successfully deleted: ${successCount}`));
-    if (failureCount > 0) {
-      console.log(chalk.red(`  ✗ Failed to delete: ${failureCount}`));
-    }
+    await deleteContentTypes(
+      client,
+      projectDefinedInCms.map(it => it.key),
+    );
   }
 }

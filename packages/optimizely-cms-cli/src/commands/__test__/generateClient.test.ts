@@ -1,26 +1,34 @@
 import { describe, expect, test } from 'vitest';
 import { join } from 'node:path';
+import type { ContentTypes } from '@optimizely/cms-sdk';
 import { generateClientFile } from '../generate/client.js';
+
+type Source = ReturnType<typeof source>;
 
 const root = join('/project');
 const outputDir = join(root, 'lib');
 
-const source = (file: string, exportName: string, key: string, baseType = '_page') => ({
+const source = (
+  file: string,
+  exportName: string,
+  { key, baseType = '_page' }: { key: string; baseType?: string },
+) => ({
   file,
   exportName,
-  contentType: { key, baseType } as any,
+  // Only the fields generateClientFile reads
+  contentType: { key, baseType } as unknown as ContentTypes.AnyContentType,
 });
 
-const generate = (sources: ReturnType<typeof source>[], filter?: string) =>
-  generateClientFile(sources, outputDir, root, filter);
+const generate = (sources: Source[], filter?: string) =>
+  generateClientFile(sources, { outputDir, configDir: root, filter });
 
-const contentOf = (sources: ReturnType<typeof source>[], filter?: string) =>
+const contentOf = (sources: Source[], filter?: string) =>
   generate(sources, filter).content;
 
 describe('generateClientFile', () => {
   test('imports each content type and adds it to the client', () => {
     const output = contentOf([
-      source('./components/Article.tsx', 'ArticleContentType', 'Article'),
+      source('./components/Article.tsx', 'ArticleContentType', { key: 'Article' }),
     ]);
 
     expect(output).toContain(
@@ -31,7 +39,7 @@ describe('generateClientFile', () => {
 
   test('returns every client entry, built-ins included', () => {
     const { entries } = generate([
-      source('./components/Article.tsx', 'ArticleContentType', 'Article'),
+      source('./components/Article.tsx', 'ArticleContentType', { key: 'Article' }),
     ]);
 
     expect(entries.map(it => `${it.clientKey} → ${it.label}`)).toEqual([
@@ -43,8 +51,8 @@ describe('generateClientFile', () => {
 
   test('keeps only the first source of a content type re-exported by a barrel file', () => {
     const output = contentOf([
-      source('./components/Article.tsx', 'ArticleContentType', 'Article'),
-      source('./components/index.ts', 'ArticleContentType', 'Article'),
+      source('./components/Article.tsx', 'ArticleContentType', { key: 'Article' }),
+      source('./components/index.ts', 'ArticleContentType', { key: 'Article' }),
     ]);
 
     expect(output).toContain("from '../components/Article';");
@@ -53,7 +61,9 @@ describe('generateClientFile', () => {
   });
 
   test('aliases a default export to a name derived from the content type key', () => {
-    const output = contentOf([source('./components/Article.tsx', 'default', 'Article')]);
+    const output = contentOf([
+      source('./components/Article.tsx', 'default', { key: 'Article' }),
+    ]);
 
     expect(output).toContain(
       "import { default as ArticleContentType } from '../components/Article';",
@@ -64,8 +74,8 @@ describe('generateClientFile', () => {
   test('fails when two content types are exported under the same name', () => {
     const run = () =>
       generate([
-        source('./a/Hero.tsx', 'Hero', 'Hero'),
-        source('./b/Hero.tsx', 'Hero', 'HeroBanner'),
+        source('./a/Hero.tsx', 'Hero', { key: 'Hero' }),
+        source('./b/Hero.tsx', 'Hero', { key: 'HeroBanner' }),
       ]);
 
     expect(run).toThrow(
@@ -75,7 +85,7 @@ describe('generateClientFile', () => {
 
   test('fails when a content type uses a reserved name', () => {
     const run = () =>
-      generate([source('./components/Client.tsx', 'getClient', 'Client')]);
+      generate([source('./components/Client.tsx', 'getClient', { key: 'Client' })]);
 
     expect(run).toThrow(
       '"getClient" is reserved, used by Client (./components/Client.tsx)',
@@ -91,7 +101,7 @@ describe('generateClientFile', () => {
   test('fails when no content types match the filter', () => {
     const run = () =>
       generate(
-        [source('./components/Article.tsx', 'ArticleContentType', 'Article')],
+        [source('./components/Article.tsx', 'ArticleContentType', { key: 'Article' })],
         '_pgae',
       );
 
@@ -99,7 +109,9 @@ describe('generateClientFile', () => {
   });
 
   test('includes the built-in types only when they match the filter', () => {
-    const sources = [source('./components/Article.tsx', 'ArticleContentType', 'Article')];
+    const sources = [
+      source('./components/Article.tsx', 'ArticleContentType', { key: 'Article' }),
+    ];
 
     const unfiltered = contentOf(sources);
     const pagesOnly = contentOf(sources, '_page');
@@ -115,12 +127,10 @@ describe('generateClientFile', () => {
 
   test('replaces a built-in type with a user type of the same key', () => {
     const output = contentOf([
-      source(
-        './components/BlankExperience.tsx',
-        'BlankExperienceContentType',
-        'BlankExperience',
-        '_experience',
-      ),
+      source('./components/BlankExperience.tsx', 'BlankExperienceContentType', {
+        key: 'BlankExperience',
+        baseType: '_experience',
+      }),
     ]);
 
     expect(output).toContain(
@@ -135,8 +145,8 @@ describe('generateClientFile', () => {
   test('fails when two content types map to the same client key', () => {
     const run = () =>
       generate([
-        source('./a.tsx', 'BlogPage', 'BlogPage'),
-        source('./b.tsx', 'BlogPageAlt', 'Blog_Page'),
+        source('./a.tsx', 'BlogPage', { key: 'BlogPage' }),
+        source('./b.tsx', 'BlogPageAlt', { key: 'Blog_Page' }),
       ]);
 
     expect(run).toThrow(
@@ -146,7 +156,9 @@ describe('generateClientFile', () => {
 
   test('fails when a user type maps to a built-in client key', () => {
     const run = () =>
-      generate([source('./a.tsx', 'MyBlank', 'Blank_Section', '_section')]);
+      generate([
+        source('./a.tsx', 'MyBlank', { key: 'Blank_Section', baseType: '_section' }),
+      ]);
 
     expect(run).toThrow(
       '"blank_section" is used by BlankSection (built-in) and Blank_Section (./a.tsx)',

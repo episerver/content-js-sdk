@@ -1,25 +1,26 @@
 import { Flags } from '@oclif/core';
 import { resolve, dirname, basename } from 'node:path';
-import ora from 'ora';
+import ora, { type Ora } from 'ora';
 import chalk from 'chalk';
 import { confirm, input, select } from '@inquirer/prompts';
 import { BaseCommand } from '../../baseCommand.js';
-import { mkdir } from 'node:fs/promises';
 import { createApiClient } from '../../service/cmsRestClient.js';
-import { Manifest } from '../../util/manifest.js';
+import { OptimizelyCliError } from '../../service/error.js';
 import {
-  generateContentCode,
-  generateFilePath,
-  generateGroups,
-  generateManifestCode,
-  generateManifestFilePath,
-  generateRegistryCode,
-  generateRegistryFilePath,
-} from '../../util/generate.js';
-import { getRelevantPath, makeDirs, makeFile, makeFiles } from '../../util/make.js';
+  writeContentFiles,
+  writeRegistry,
+  writeSingleFile,
+} from '../../service/manifestFiles.js';
 import { formatCounts, validateManifest } from '../../util/general.js';
 import { filterOutBuiltinTypes } from '../../util/mapping.js';
-import { buildCircularDependencyMap } from '../../util/dependency.js';
+
+type OutputType = 'single-file' | 'individual' | 'group';
+type ApiProblem = {
+  status?: number | null;
+  title?: string | null;
+  message?: string;
+  detail?: string | null;
+};
 
 const defaultOutput = './src/content-types';
 const outputFlags = ['output', 'single-file', 'individual', 'group'] as const;
@@ -92,8 +93,8 @@ export default class ConfigPull extends BaseCommand<typeof ConfigPull> {
         },
       },
     });
-    if (error || (response && !response.ok)) {
-      throw new Error(this.buildErrorMessage(error, response));
+    if (error || !response.ok) {
+      throw new OptimizelyCliError(this.buildErrorMessage(error, response));
     }
     return data;
   }
@@ -103,9 +104,9 @@ export default class ConfigPull extends BaseCommand<typeof ConfigPull> {
   /**
    * Builds formatted error message from API response
    */
-  private buildErrorMessage(error: any, response: any): string {
-    const status = error?.status ?? response?.status;
-    const title = error?.title ?? error?.message ?? response?.statusText;
+  private buildErrorMessage(error: ApiProblem | undefined, response: Response): string {
+    const status = error?.status ?? response.status;
+    const title = error?.title ?? error?.message ?? response.statusText;
     const detail = error?.detail;
 
     let message = 'Failed to fetch manifest from CMS';
@@ -120,7 +121,7 @@ export default class ConfigPull extends BaseCommand<typeof ConfigPull> {
    * Validates response is not empty and handles error if it is
    * @returns true if response is valid, false otherwise
    */
-  private handleEmptyResponse(response: any, spinner: any): boolean {
+  private handleEmptyResponse(response: unknown, spinner: Ora): boolean {
     if (!response) {
       spinner.fail('The server did not respond with any content');
       process.exitCode = 1;
@@ -129,43 +130,39 @@ export default class ConfigPull extends BaseCommand<typeof ConfigPull> {
     return true;
   }
 
-  // UTILITY METHODS
-
-  private getManifestCounts(manifest: Manifest) {
-    const contentTypeCount = manifest.contentTypes.length;
-    const displayTemplateCount = manifest.displayTemplates?.length || 0;
-    const totalCount = contentTypeCount + displayTemplateCount;
-    return { contentTypeCount, displayTemplateCount, totalCount };
-  }
-
-  private logManifestStats(manifest: Manifest, spinner: any) {
-    const { contentTypeCount, displayTemplateCount } = this.getManifestCounts(manifest);
-
-    console.log();
-    spinner.info(`Content types: ${contentTypeCount}`);
-    spinner.info(`Display templates: ${displayTemplateCount}`);
-    console.log();
-  }
-
-  private logGeneratedFiles(
-    files: { path: string; content: string }[],
-    outputDir: string,
-  ) {
-    const displayPaths = files.map(file => getRelevantPath(file.path, outputDir)).sort();
-
-    console.log();
-    console.log(chalk.cyan.bold('\nGenerated files:'));
-    displayPaths.forEach(path => console.log(chalk.dim('  -'), chalk.green(path)));
-    console.log();
-  }
-
   private warnAboutReadOnly(includeReadOnly: boolean) {
-    if (includeReadOnly)
+    if (includeReadOnly) {
       this.log(
         chalk.yellow(
           'Pulling all content types including read-only ones. This may include system-generated content types that are not editable in the CMS.',
         ),
       );
+    }
+  }
+
+  // PROMPTS
+
+  // A .ts(x) output path forces a single file, whatever the flags say
+  private async resolveOutputType(
+    flags: { 'single-file': boolean; individual: boolean; group: boolean },
+    { isFilePath, isInteractive }: { isFilePath: boolean; isInteractive: boolean },
+  ): Promise<OutputType> {
+    if (isFilePath || flags['single-file']) return 'single-file';
+    if (flags.individual) return 'individual';
+    if (flags.group || !isInteractive) return 'group';
+
+    return select<OutputType>({
+      message: 'How would you like to organize the output?',
+      choices: [
+        {
+          name: 'Group by base type (page/, component/, section/, etc.)',
+          value: 'group',
+        },
+        { name: 'Individual files', value: 'individual' },
+        { name: 'Single file', value: 'single-file' },
+      ],
+      default: 'group',
+    });
   }
 
   // OUTPUT HANDLERS
@@ -190,10 +187,10 @@ export default class ConfigPull extends BaseCommand<typeof ConfigPull> {
 
       try {
         this.log(JSON.stringify(response, null, 2));
-      } catch (serializeError) {
+      } catch {
         spinner.fail('Failed to serialize response to JSON');
         process.exitCode = 1;
-        throw new Error(
+        throw new OptimizelyCliError(
           'Response contains unserializable data (circular references or BigInt values)',
         );
       }
@@ -205,120 +202,23 @@ export default class ConfigPull extends BaseCommand<typeof ConfigPull> {
     }
   }
 
-  private async handleSingleFileOutput(
-    resolvedOutput: string,
-    providedOutput: string,
-    manifest: Manifest,
-    hasProvidedFilename: boolean,
-  ): Promise<void> {
-    const spinner = ora('Generating file').start();
-    const outputDir = hasProvidedFilename ? dirname(resolvedOutput) : resolvedOutput;
-    const filePath =
-      hasProvidedFilename ? resolvedOutput : generateManifestFilePath(resolvedOutput);
-
-    await mkdir(outputDir, { recursive: true });
-
-    await makeFile({
-      path: filePath,
-      content: generateManifestCode(manifest),
-    });
-
-    this.logManifestStats(manifest, spinner);
-    const fileName = hasProvidedFilename ? basename(resolvedOutput) : 'manifest.ts';
-    const displayLocation =
-      hasProvidedFilename ? dirname(providedOutput) : providedOutput;
-    spinner.succeed(` Generated ${fileName} file in ${displayLocation}`);
-  }
-
-  private async handleIndividualOutput(
-    outputDir: string,
-    outputPath: string,
-    manifest: Manifest,
-  ): Promise<void> {
-    const { totalCount } = this.getManifestCounts(manifest);
-    const spinner = ora(
-      `Generating ${totalCount} file${totalCount !== 1 ? 's' : ''}`,
-    ).start();
-
-    await mkdir(outputDir, { recursive: true });
-
-    const allContents = [...manifest.contentTypes, ...(manifest.displayTemplates || [])];
-    const circularMap = buildCircularDependencyMap(allContents, manifest);
-    const files = allContents.map(content => ({
-      path: generateFilePath(content, outputDir, false),
-      content: generateContentCode(content, manifest, false, circularMap),
-    }));
-
-    await makeFiles(files);
-
-    this.logGeneratedFiles(files, outputDir);
-    this.logManifestStats(manifest, spinner);
-    spinner.succeed(` Generated ${files.length} file(s) in ${outputPath}`);
-  }
-
-  private async handleGroupOutput(
-    outputDir: string,
-    outputPath: string,
-    manifest: Manifest,
-  ): Promise<void> {
-    const { totalCount } = this.getManifestCounts(manifest);
-    const spinner = ora(
-      `Generating ${totalCount} file${totalCount !== 1 ? 's' : ''}`,
-    ).start();
-
-    await mkdir(outputDir, { recursive: true });
-
-    const allContents = [...manifest.contentTypes, ...(manifest.displayTemplates || [])];
-    const circularMap = buildCircularDependencyMap(allContents, manifest);
-    const files = allContents.map(content => ({
-      path: generateFilePath(content, outputDir, true),
-      content: generateContentCode(content, manifest, true, circularMap),
-    }));
-
-    await makeDirs(generateGroups(allContents), outputDir);
-    await makeFiles(files);
-
-    this.logGeneratedFiles(files, outputDir);
-    this.logManifestStats(manifest, spinner);
-    spinner.succeed(` Generated ${files.length} file(s) in ${outputPath}`);
-  }
-
-  /**
-   * Writes registry.ts next to the generated content types (at the root of the
-   * output directory when files are grouped into subfolders)
-   */
-  private async writeRegistry(
-    outputDir: string,
-    manifest: Manifest,
-    options: { useGrouping: boolean; singleFileModule?: string; includeConfig: boolean },
-  ): Promise<void> {
-    const filePath = generateRegistryFilePath(outputDir);
-
-    await makeFile({
-      path: filePath,
-      content: generateRegistryCode(manifest, options),
-    });
-
-    ora().succeed(` Generated registry.ts in ${outputDir}`);
-  }
-
   // MAIN EXECUTION
 
-  public async run(): Promise<void | any> {
+  async run(): Promise<void> {
     const { flags } = await this.parse(ConfigPull);
     const isInteractive = process.stdout.isTTY === true && process.stdin.isTTY === true;
     const hasOutputFlag = outputFlags.some(flag => Boolean(flags[flag]));
     const shouldOutputJson = flags.json || (!isInteractive && !hasOutputFlag);
-    const includeReadOnly = flags.includeReadOnly;
+    const shouldIncludeReadOnly = flags.includeReadOnly;
 
-    if (shouldOutputJson) return this.handleJsonOutput(flags.host, includeReadOnly);
+    if (shouldOutputJson) return this.handleJsonOutput(flags.host, shouldIncludeReadOnly);
 
     // Warn only after json output, to avoid crowding stdout
-    this.warnAboutReadOnly(includeReadOnly);
+    this.warnAboutReadOnly(shouldIncludeReadOnly);
 
     // Prompt for output directory if not provided
     const providedOutput =
-      flags.output ||
+      flags.output ??
       (isInteractive ?
         await input({
           message: 'Where should the generated file(s) be saved?',
@@ -329,38 +229,20 @@ export default class ConfigPull extends BaseCommand<typeof ConfigPull> {
 
     // Check if user provided a file path (ends with .ts or .tsx)
     const isForcedSingleFileMode = /\.tsx?$/.test(providedOutput);
+    const outputType = await this.resolveOutputType(flags, {
+      isFilePath: isForcedSingleFileMode,
+      isInteractive,
+    });
 
-    const outputType =
-      flags['single-file'] ? 'single-file'
-      : flags.individual ? 'individual'
-      : flags.group ? 'group'
-      : isForcedSingleFileMode ? 'single-file'
-      : isInteractive ?
-        await select({
-          message: 'How would you like to organize the output?',
-          choices: [
-            {
-              name: 'Group by base type (page/, component/, section/, etc.)',
-              value: 'group',
-            },
-            { name: 'Individual files', value: 'individual' },
-            { name: 'Single file', value: 'single-file' },
-          ],
-          default: 'group',
-        })
-      : 'group';
-
-    const actualOutputType = isForcedSingleFileMode ? 'single-file' : outputType;
-
-    const wantsRegistry =
+    const shouldWriteRegistry =
       isInteractive &&
       (await confirm({
         message: 'Generate a registry file (registry.ts) for the generated types?',
         default: false,
       }));
 
-    const registryIncludesConfig =
-      wantsRegistry &&
+    const shouldIncludeConfig =
+      shouldWriteRegistry &&
       (await confirm({
         message: 'Include a config({ apiKey }) call in the registry file?',
         default: false,
@@ -376,7 +258,7 @@ export default class ConfigPull extends BaseCommand<typeof ConfigPull> {
     const spinner = ora('Downloading configuration from CMS').start();
 
     try {
-      const response = await this.fetchManifest(flags.host, includeReadOnly);
+      const response = await this.fetchManifest(flags.host, shouldIncludeReadOnly);
       if (!this.handleEmptyResponse(response, spinner)) return;
 
       spinner.text = 'Validating manifest';
@@ -387,40 +269,40 @@ export default class ConfigPull extends BaseCommand<typeof ConfigPull> {
         return;
       }
 
-      const manifest = response as unknown as Manifest;
-      manifest.contentTypes = filterOutBuiltinTypes(manifest.contentTypes);
+      const manifest = {
+        ...response,
+        contentTypes: filterOutBuiltinTypes(response.contentTypes),
+      };
 
       spinner.succeed(' Downloaded configuration from CMS');
 
-      switch (actualOutputType) {
-        case 'single-file':
-          await this.handleSingleFileOutput(
-            resolvedOutput,
-            providedOutput,
-            manifest,
-            isForcedSingleFileMode,
-          );
-          break;
-        case 'individual':
-          await this.handleIndividualOutput(resolvedOutput, providedOutput, manifest);
-          break;
-        default:
-          await this.handleGroupOutput(resolvedOutput, providedOutput, manifest);
+      if (outputType === 'single-file') {
+        await writeSingleFile(manifest, {
+          output: resolvedOutput,
+          displayOutput: providedOutput,
+          isFilePath: isForcedSingleFileMode,
+        });
+      } else {
+        await writeContentFiles(manifest, {
+          outputDir: resolvedOutput,
+          displayOutput: providedOutput,
+          useGrouping: outputType === 'group',
+        });
       }
 
-      if (!wantsRegistry) return;
+      if (!shouldWriteRegistry) return;
 
-      const isSingleFile = actualOutputType === 'single-file';
-      await this.writeRegistry(
+      const isSingleFile = outputType === 'single-file';
+      await writeRegistry(
         isSingleFile && isForcedSingleFileMode ? dirname(resolvedOutput) : resolvedOutput,
         manifest,
         {
-          useGrouping: actualOutputType === 'group',
+          useGrouping: outputType === 'group',
           singleFileModule:
             isSingleFile ?
               `./${basename(isForcedSingleFileMode ? resolvedOutput : 'manifest.ts').replace(/\.tsx?$/, '')}`
             : undefined,
-          includeConfig: registryIncludesConfig,
+          includeConfig: shouldIncludeConfig,
         },
       );
     } catch (error) {

@@ -453,7 +453,9 @@ so it can be tested without mocks.
 
 ### §4.5 Parameters are not mutated
 
-Do not mutate parameters. Return a new value instead.
+Do not mutate parameters. Return a new value instead. The exceptions are objects that
+are meant to be changed through their properties: a `reduce` accumulator (`acc`) and an
+ora `spinner`, whose text is set by assignment.
 
 ```ts
 // Avoid
@@ -852,7 +854,8 @@ Never commit `debugger` statements or commented-out code.
 
 Exports that are part of a package's public API **must** have a JSDoc comment. Other
 exported functions **should** have one. The first line says what the thing does or returns.
-Examples and longer text are only for the public API.
+Examples and longer text are only for the public API. oclif command classes need none:
+their `description` documents them.
 
 ```ts
 /** Returns the content item at the given path, or `null` if there is none. */

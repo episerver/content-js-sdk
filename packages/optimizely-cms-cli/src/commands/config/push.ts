@@ -27,6 +27,7 @@ import {
   parseOnlyKeys,
   scopeManifest,
 } from '../../util/scopeManifest.js';
+import type { components } from '../../service/apiSchema/openapi-schema-types.js';
 
 const exitWithOnlyError = (message: string): never => {
   console.error(chalk.red(message));
@@ -38,8 +39,8 @@ const exitWithOnlyError = (message: string): never => {
   return process.exit(1);
 };
 
-const keysOf = (items: { key: string }[]) => items.map(it => it.key);
-const displayNamesOf = (items: { displayName: string }[]) =>
+const keysOf = (items: Array<{ key: string }>) => items.map(it => it.key);
+const displayNamesOf = (items: Array<{ displayName: string }>) =>
   items.map(it => it.displayName);
 
 export default class ConfigPush extends BaseCommand<typeof ConfigPush> {
@@ -72,7 +73,7 @@ export default class ConfigPush extends BaseCommand<typeof ConfigPush> {
     '<%= config.bin %> <%= command.id %> --only Hero,LandingPage',
   ];
 
-  public async run(): Promise<void> {
+  async run(): Promise<void> {
     const { args, flags } = await this.parse(ConfigPush);
     const configFilePath = path.resolve(process.cwd(), args.file);
     const onlyKeys = parseOnlyKeys(flags.only);
@@ -80,7 +81,7 @@ export default class ConfigPush extends BaseCommand<typeof ConfigPush> {
     if (onlyKeys?.length === 0) exitWithOnlyError('--only requires at least one key');
 
     // a scoped push lists only what it sends, not everything found in the config
-    const log = !onlyKeys;
+    const shouldLogFound = !onlyKeys;
 
     // Check if config file exists
     try {
@@ -111,7 +112,7 @@ export default class ConfigPush extends BaseCommand<typeof ConfigPush> {
     const { contentTypes, displayTemplates, contracts } = await findMetaData(
       componentPaths,
       configPathDirectory,
-      { log },
+      { log: shouldLogFound },
     );
 
     // Validate content area constraints
@@ -136,12 +137,16 @@ export default class ConfigPush extends BaseCommand<typeof ConfigPush> {
     // Validate and normalize property groups
     const normalizedPropertyGroups =
       propertyGroups ? normalizePropertyGroups(propertyGroups) : [];
-    if (log) logList('Property Groups found', displayNamesOf(normalizedPropertyGroups));
+    if (shouldLogFound) {
+      logList('Property Groups found', displayNamesOf(normalizedPropertyGroups));
+    }
 
     // Convert contracts to manifest shape
     const manifestContracts = contracts.map(contractToManifest);
     const validatedApplications = applications ? validateApplications(applications) : [];
-    if (log) logList('Applications found', displayNamesOf(validatedApplications));
+    if (shouldLogFound) {
+      logList('Applications found', displayNamesOf(validatedApplications));
+    }
 
     // Check if apps have entryPoint set (will be mapped from content config)
     const hasAppsWithoutEntryPoint = validatedApplications.some(app => !app.entryPoint);
@@ -170,8 +175,9 @@ export default class ConfigPush extends BaseCommand<typeof ConfigPush> {
     // Scope the manifest to the --only keys
     const unknownKeys = findUnknownKeys(fullMetaData, onlyKeys ?? []);
 
-    if (unknownKeys.length > 0)
+    if (unknownKeys.length > 0) {
       exitWithOnlyError(`Unknown keys in --only: ${unknownKeys.join(', ')}`);
+    }
 
     const metaData = onlyKeys ? scopeManifest(fullMetaData, onlyKeys) : fullMetaData;
 
@@ -215,7 +221,8 @@ export default class ConfigPush extends BaseCommand<typeof ConfigPush> {
         accept: 'application/json',
         'content-type': 'application/vnd.optimizely.cms.v1.manifest+json',
       },
-      body: metaData as any,
+      // The SDK's property types are wider than the API schema (e.g. binary); the CMS validates the manifest
+      body: metaData as unknown as components['schemas']['Manifest'],
       params: {
         header: {
           'cms-ignore-data-loss-warnings': flags.force,
@@ -227,17 +234,17 @@ export default class ConfigPush extends BaseCommand<typeof ConfigPush> {
       spinner.fail(chalk.red(' Error'));
       console.error(
         chalk.red(
-          `Error ${response.error.status}: ${response.error.title || 'Unknown error'} (${response.error.code || 'N/A'})`,
+          `Error ${response.error.status}: ${response.error.title ?? 'Unknown error'} (${response.error.code ?? 'N/A'})`,
         ),
       );
       if (response.error.detail) {
         console.error(chalk.dim(response.error.detail));
       }
       if (response.error.errors?.length) {
-        for (const [index, err] of response.error.errors.entries()) {
+        for (const [index, error] of response.error.errors.entries()) {
           console.error(`  - ERROR ${index + 1}`);
-          console.error(chalk.dim(`      [DETAIL] ${err.detail}`));
-          console.error(chalk.dim(`      [FIELD]  ${err.field}\n`));
+          console.error(chalk.dim(`      [DETAIL] ${error.detail}`));
+          console.error(chalk.dim(`      [FIELD]  ${error.field}\n`));
         }
       }
       process.exit(1);
@@ -253,23 +260,24 @@ export default class ConfigPush extends BaseCommand<typeof ConfigPush> {
     const data = response.data;
 
     // Locales and applications are global, so a scoped push leaves them alone
-    if (!onlyKeys && Array.isArray(locale) && locale.length > 0)
+    if (!onlyKeys && Array.isArray(locale) && locale.length > 0) {
       await syncLocales(locale, restClient);
+    }
 
     // Check and ensure applications (skips if all exist)
     if (!onlyKeys) await checkApplications(validatedApplications, content, flags.host);
 
     if (data.outcomes && data.outcomes.length > 0) {
       console.log(chalk.cyan.bold('\nOutcomes:'));
-      for (const r of data.outcomes) {
-        console.log(chalk.dim('  -'), chalk.blue(r.message));
+      for (const outcome of data.outcomes) {
+        console.log(chalk.dim('  -'), chalk.blue(outcome.message));
       }
     }
 
     if (data.errors && data.errors.length > 0) {
       console.log(chalk.red.bold('\nErrors:'));
-      for (const r of data.errors) {
-        const errorMessage = translateErrorMessage(r);
+      for (const error of data.errors) {
+        const errorMessage = translateErrorMessage(error);
         console.log(chalk.dim('  -'), chalk.red(errorMessage));
       }
       process.exit(1);

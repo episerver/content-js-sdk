@@ -21,7 +21,7 @@ export default class Login extends Command {
     }),
   };
 
-  public async run(): Promise<void> {
+  async run(): Promise<void> {
     const { flags } = await this.parse(Login);
 
     // readEnvCredentials() will throw an error if credentials are missing
@@ -47,14 +47,14 @@ export default class Login extends Command {
         console.error(chalk.red('Authentication failed: No token received from the API'));
         process.exit(1);
       }
-    } catch (err) {
+    } catch (error) {
       spinner.fail(chalk.red('Authentication failed'));
 
-      if (flags.verbose && err instanceof Error) {
-        console.error(chalk.dim('Error details:'), err.message);
+      if (flags.verbose && error instanceof Error) {
+        console.error(chalk.dim('Error details:'), error.message);
       }
 
-      throw err;
+      throw error;
     }
   }
 }

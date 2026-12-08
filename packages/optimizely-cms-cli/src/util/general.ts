@@ -1,4 +1,15 @@
-import { Manifest } from './manifest.js';
+import type { Manifest } from './manifest.js';
+
+/** HTTP status codes the CLI handles specifically. */
+export const HTTP_STATUS = {
+  NOT_FOUND: 404,
+  CONFLICT: 409,
+} as const;
+
+/** Whether an item from the API has a key, which its schema leaves optional. */
+export const hasKey = <T extends { key?: string | null }>(
+  item: T,
+): item is T & { key: string } => Boolean(item.key);
 
 /** Pluralizes a word based on count */
 export const pluralize = (count: number, singular: string) =>

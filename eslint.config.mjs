@@ -273,7 +273,7 @@ export default defineConfig([
       'arrow-body-style': [LEVEL, 'as-needed'], // §4.2
       'no-param-reassign': [
         LEVEL,
-        { props: true, ignorePropertyModificationsFor: ['acc'] },
+        { props: true, ignorePropertyModificationsFor: ['acc', 'spinner'] },
       ], // §4.5
       '@typescript-eslint/max-params': [LEVEL, { max: 3 }], // §4.6
       'no-else-return': LEVEL, // §4.8
@@ -370,6 +370,7 @@ export default defineConfig([
         { 'packages/optimizely-cms-cli/src/commands/**/*.ts': 'KEBAB_CASE' },
         { ignoreMiddleExtensions: true },
       ], // §2.8
+      'jsdoc/require-jsdoc': 'off', // §7.1: oclif's `description` documents a command
     },
   },
   {
