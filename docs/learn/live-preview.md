@@ -180,6 +180,30 @@ returns an empty object, so the public site's HTML doesn't change.
 
 ![An article in live preview, with an editable field highlighted](https://files.readme.io/23b3c20-image.png)
 
+## Block markers are added for you
+
+In the editor, the SDK marks each composition node (a section, or a component placed in a
+grid) so editors can select it. When your component returns a single DOM element, the SDK
+puts the marker on that element, so you don't call `pa(content)` on the root:
+
+```tsx
+export default function BlankSection({ content }: Props) {
+  return (
+    <section>
+      <OptimizelyGridSection nodes={content.nodes} />
+    </section>
+  );
+}
+```
+
+The SDK adds a wrapper `div` with the marker instead when the component returns a
+fragment or several root elements, when the root already has a different `data-epi-*`
+value, or when the component is a class or a `'use client'` component. Outside the editor
+nothing changes.
+
+You still need `pa('field')` for property-level editing, as in the previous section. To
+apply the same behaviour to a component yourself, wrap it with `withEditableRoot()`.
+
 ## Recap
 
 - The CMS loads your preview route with a preview token. `getPreviewContent()` uses it to

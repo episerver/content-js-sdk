@@ -160,7 +160,7 @@ export function findUnresolvedForms(
 
 // LINKS AND ITEMS QUERIES
 
-const LINKS_BODY = (linkType: 'PATH' | 'ITEMS') => `{
+const LINKS_BODY = (linkType: 'PATH' | 'ITEMS', orderByClause?: string) => `{
     item {
       _id
       _metadata {
@@ -169,12 +169,13 @@ const LINKS_BODY = (linkType: 'PATH' | 'ITEMS') => `{
         }
       }
       _link(type: ${linkType}) {
-        _Page(locale: $locale) {
+        _Page(locale: $locale${orderByClause ? `, orderBy: ${orderByClause}` : ''}) {
           items {
             _metadata {
               key
               sortOrder
               displayName
+              published
               locale
               types
               url {
@@ -208,12 +209,13 @@ export function getItemsQuery(
   opName: string,
   shape: FilterShape,
   publishedOnly = false,
+  orderByClause?: string,
 ): string {
   const allVars = getFilterVarDecls(shape);
   const whereClause = getFilterWhereClause(shape, publishedOnly);
   return `
 query ${opName}(${allVars}) {
-  _Content(${whereClause}${LOCALE_CLAUSE}) ${LINKS_BODY('ITEMS')}
+  _Content(${whereClause}${LOCALE_CLAUSE}) ${LINKS_BODY('ITEMS', orderByClause)}
 }`;
 }
 
@@ -231,6 +233,7 @@ export type GetLinksResponse = {
               key: string;
               sortOrder?: number;
               displayName?: string;
+              published?: string;
               locale?: string;
               types: string[];
               url?: {

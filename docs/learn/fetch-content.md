@@ -97,7 +97,8 @@ export default async function Page({ params }: Props) {
   `slug = ['en']`.
 - `getClient()` returns a client that uses the settings you passed to `config()`.
 - `getContentByPath()` returns an array, because the same path can exist on more than one
-  site. With a single site, take the first item.
+  site. With a single site, take the first item. With several, see
+  [Serve several sites from one CMS](../guides/multi-site.md).
 
 <details>
 <summary><b>Deep dive:</b> Why <code>getClient()</code> and not <code>new GraphClient()</code>?</summary>

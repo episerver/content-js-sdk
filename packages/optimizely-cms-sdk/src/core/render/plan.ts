@@ -128,7 +128,8 @@ export function planComposition(
         ...base,
         kind: 'component',
         source: 'component',
-        content: { ...node.component, __tag: base.tag },
+        // The node's edit context stands in when the component carries none, so its marker survives.
+        content: { __context: node.__context, ...node.component, __tag: base.tag },
       };
     }
 
@@ -176,6 +177,7 @@ export function planGridSection<C>(
         kind: 'component',
         source: 'component',
         content: {
+          __context: node.__context,
           // `node.component` contains user-defined properties
           ...node.component,
           __composition: node,

@@ -1,4 +1,5 @@
 import { GraphVariationInput } from './filters.js';
+import type { InferredContentMetadata } from '../infer.js';
 import {
   DEFAULT_MAX_FRAGMENT_THRESHOLD,
   DEFAULT_EXPAND_CONTRACTS,
@@ -88,7 +89,8 @@ export type GraphQueryOptions = {
    * sites. Only applies to lookups by path; ignored when content is addressed
    * by key. Overrides the global `host` setting in `GraphOptions`.
    *
-   * Use the application URL set in the CMS, e.g. `'https://www.example.com'`.
+   * Use the application URL set in the CMS, e.g. `'https://www.example.com'`,
+   * or `getHost()` to derive it from the incoming request.
    * The SDK lowercases it and drops any path or trailing slash. A bare host
    * gets `https://`. Don't use the platform hostname (`app-xxxxx.cms.optimizely.com`
    * or `OPTIMIZELY_SITE_HOSTNAME`); that is the webhook address, not your site.
@@ -315,6 +317,11 @@ export type GraphOptions = {
    * @default 'OptimizelySDK/{version} (JS)'
    */
   userAgent?: string;
+  /**
+   * Milliseconds to wait for a Graph response before the request fails.
+   * @default 30000
+   */
+  requestTimeout?: number;
   /** Settings that shape the generated GraphQL query. */
   fragment?: GraphFragmentOptions;
   /** Defaults for the per-request options, overridable on any single call. */
@@ -330,8 +337,48 @@ export type GraphGetContentOptions = GraphQueryOptions & {
   variation?: GraphVariationInput;
 };
 
+export type OrderDirection = 'ASC' | 'DESC';
+
+/** Matches `IContentMetadataOrderByInput` from Graph schema. */
+export type ContentMetadataOrderByInput = {
+  [K in keyof InferredContentMetadata]?: OrderDirection | { [field: string]: OrderDirection };
+};
+
+/** Matches `_MetadataOrderByInput` from Graph schema. Accepts unknown fields for forward compat. */
+export type ItemMetadataOrderByInput = {
+  [K in 'key' | 'displayName' | 'lastModified' | 'type' | 'categories' | (string & {})]?: OrderDirection;
+};
+
+/** Matches `_ChangesetMetadataOrderByInput` from Graph schema. Accepts unknown fields for forward compat. */
+export type ChangesetMetadataOrderByInput = {
+  [K in 'changesetKey' | 'changesetName' | 'status' | 'locale' | (string & {})]?: OrderDirection;
+};
+
+type OrderByValue = OrderDirection | { [nested: string]: OrderByValue } | undefined;
+
+/**
+ * Order-by clause matching Graph's `orderBy` format.
+ *
+ * ```ts
+ * { _metadata: { published: 'DESC', sortOrder: 'ASC' } }
+ * { _modified: 'DESC' }
+ * { body: { html: 'ASC' }, _metadata: { published: 'DESC' } }
+ * ```
+ */
+export type OrderBy = {
+  _metadata?: ContentMetadataOrderByInput;
+  _itemMetadata?: ItemMetadataOrderByInput;
+  _changesetMetadata?: ChangesetMetadataOrderByInput;
+  _modified?: OrderDirection;
+  [field: string]: OrderByValue;
+};
+
 export type GraphGetLinksOptions = GraphQueryOptions & {
   locales?: string[];
+};
+
+export type GraphGetItemsOptions = GraphGetLinksOptions & {
+  orderBy?: OrderBy;
 };
 
 export type GraphGetItemOptions = GraphQueryOptions & {

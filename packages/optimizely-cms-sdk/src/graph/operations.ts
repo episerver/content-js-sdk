@@ -1,5 +1,9 @@
 import { ItemsResponse } from './createQuery.js';
-import { GraphResponseError, GraphMissingContentTypeError } from './error.js';
+import {
+  GraphResponseError,
+  GraphMissingContentTypeError,
+  OptimizelyGraphError,
+} from './error.js';
 import {
   type ScalarFilter,
   type GraphVariationInput,
@@ -30,6 +34,7 @@ import {
   type GraphClientContext,
   type GraphGetContentOptions,
   type GraphGetItemOptions,
+  type GraphGetItemsOptions,
   type GraphGetLinksOptions,
   type GraphGetPreviewOptions,
   type GraphQueryOptions,
@@ -64,6 +69,9 @@ import {
  * than on the client because `getClient()` returns a new client per call, and
  * the in-flight promise is shared so concurrent first requests make one lookup.
  */
+/** How long a content fetch waits for the shared lookup before assuming the default. */
+const SECTION_TYPES_WAIT_MS = 3000;
+
 const sectionTypesByEndpoint = new Map<
   string,
   Promise<ReadonlySet<string> | undefined>
@@ -107,6 +115,19 @@ function getSectionTypes(
 
   sectionTypesByEndpoint.set(endpoint, pending);
   return pending;
+}
+
+/** Like {@linkcode getSectionTypes}, but a slow lookup falls back to `undefined` for this call only. */
+function getSectionTypesBounded(
+  context: GraphClientContext,
+): Promise<ReadonlySet<string> | undefined> {
+  let timer: ReturnType<typeof setTimeout>;
+  const fallback = new Promise<undefined>(resolve => {
+    timer = setTimeout(() => resolve(undefined), SECTION_TYPES_WAIT_MS);
+  });
+  return Promise.race([getSectionTypes(context), fallback]).finally(() =>
+    clearTimeout(timer),
+  );
 }
 
 // FORMS
@@ -712,7 +733,7 @@ async function getContentMetaData(
       queryOptions.slot,
       queryOptions.stored,
     ),
-    getSectionTypes(context),
+    getSectionTypesBounded(context),
   ]);
 
   const { contentTypeName, damDetected, taxonomyDetected, formsOnPage } =
@@ -1113,18 +1134,45 @@ export async function getPath(
   return sortedKeys.map(key => linkMap.get(key)).filter(item => item !== undefined);
 }
 
+const ORDER_DIRECTIONS = new Set(['ASC', 'DESC']);
+const GRAPHQL_NAME = /^[_A-Za-z][_0-9A-Za-z]*$/;
+
+// Inlined into the query text, so every key and value must be checked to prevent injection.
+function serializeOrderByEntry([key, value]: [string, unknown]): string {
+  if (!GRAPHQL_NAME.test(key))
+    throw new OptimizelyGraphError(`Invalid orderBy field "${key}"`);
+  if (typeof value === 'object') return `${key}: ${serializeOrderBy(value as object)}`;
+  if (typeof value !== 'string' || !ORDER_DIRECTIONS.has(value))
+    throw new OptimizelyGraphError(
+      `Invalid orderBy direction for "${key}": expected 'ASC' or 'DESC'`,
+    );
+
+  return `${key}: ${value}`;
+}
+
+function serializeOrderBy(orderBy: object): string {
+  const parts = Object.entries(orderBy)
+    .filter(([, value]) => value != null)
+    .map(serializeOrderByEntry);
+
+  return `{ ${parts.join(', ')} }`;
+}
+
 /** The children of a page. See `GraphClient.getItems`. */
 export async function getItems(
   context: GraphClientContext,
   reference: string | GraphReference,
-  options?: GraphGetLinksOptions,
+  options?: GraphGetItemsOptions,
 ) {
+  const orderBy = options?.orderBy;
+
   const queryOptions = resolveQueryOptions(context, options);
   const { filter, locales } = linksFilter(reference, queryOptions.host, options);
 
   const variables = { ...filter.variables, locale: toLocaleEnumValues(locales) };
   const publishedOnly = queryOptions.publishedOnly && !filter.variables.version;
-  const query = getItemsQuery('GetItems', filter.filterShape, publishedOnly);
+  const orderByClause = orderBy && serializeOrderBy(orderBy);
+  const query = getItemsQuery('GetItems', filter.filterShape, publishedOnly, orderByClause);
 
   const data = (await context.request(
     query,
@@ -1139,5 +1187,13 @@ export async function getItems(
     return null;
   }
 
-  return data?._Content?.item._link._Page.items;
+  const items = data?._Content?.item._link._Page.items;
+  // Only `_metadata` is selected on each item, so only its fields can be checked for nulls.
+  const sortField = Object.keys(orderBy?._metadata ?? {})[0];
+  if (!items || !sortField) return items;
+
+  const hasValue = (item: (typeof items)[number]) =>
+    (item._metadata as Record<string, unknown> | undefined)?.[sortField] != null;
+
+  return [...items.filter(hasValue), ...items.filter(it => !hasValue(it))];
 }
