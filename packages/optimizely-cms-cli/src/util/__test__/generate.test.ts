@@ -6,8 +6,8 @@ import {
   generateGroups,
   generateManifestCode,
   generateManifestFilePath,
-  generateRegistryFilePath,
 } from '../generate.js';
+import { generateRegistryFilePath } from '../generateRegistry.js';
 import type {
   Manifest,
   ManifestContentType,
@@ -93,7 +93,9 @@ const mockManifest: Manifest = {
 
 describe('generateContentCode', () => {
   it('should generate code for a contract', () => {
-    const result = generateContentCode(mockContract, mockManifest, false, new Map());
+    const result = generateContentCode(mockContract, mockManifest, {
+      circularMap: new Map(),
+    });
     expect(result).toMatchInlineSnapshot(`
       "import { contract } from '@optimizely/cms-sdk';
 
@@ -117,7 +119,9 @@ describe('generateContentCode', () => {
   });
 
   it('should generate code for a content type', () => {
-    const result = generateContentCode(mockContentType, mockManifest, false, new Map());
+    const result = generateContentCode(mockContentType, mockManifest, {
+      circularMap: new Map(),
+    });
     expect(result).toMatchInlineSnapshot(`
       "import { contentType } from '@optimizely/cms-sdk';
       import { HeroComponentCT } from './HeroComponentCT';
@@ -146,7 +150,7 @@ describe('generateContentCode', () => {
   });
 
   it('should generate code for a display template', () => {
-    const result = generateContentCode(mockDisplayTemplate, mockManifest, false);
+    const result = generateContentCode(mockDisplayTemplate, mockManifest);
     expect(result).toMatchInlineSnapshot(`
       "import { displayTemplate } from '@optimizely/cms-sdk';
 
@@ -203,7 +207,7 @@ describe('generateContentCode', () => {
       },
     };
 
-    const result = generateContentCode(contentTypeWithDefaults, mockManifest, false);
+    const result = generateContentCode(contentTypeWithDefaults, mockManifest);
     expect(result).toContain('isLocalized: true');
     expect(result).toContain('isRequired: true');
     expect(result).toContain('sortOrder: 1');
@@ -273,7 +277,7 @@ describe('generateContentCode - edge cases', () => {
       },
     };
 
-    const result = generateContentCode(contentTypeWithImport, mockManifest, false);
+    const result = generateContentCode(contentTypeWithImport, mockManifest);
     expect(result).toContain("import { HeroComponentCT } from './HeroComponentCT'");
     expect(result).toContain('allowedTypes:');
   });
@@ -289,14 +293,16 @@ describe('generateContentCode - edge cases', () => {
       },
     };
 
-    const result = generateContentCode(contentTypeWithImport, mockManifest, true);
+    const result = generateContentCode(contentTypeWithImport, mockManifest, {
+      useGrouping: true,
+    });
     expect(result).toContain(
       "import { HeroComponentCT } from '../component/HeroComponentCT'",
     );
   });
 
   it('should not import system types (starting with _)', () => {
-    const result = generateContentCode(mockComponent, mockManifest, false);
+    const result = generateContentCode(mockComponent, mockManifest);
     expect(result).not.toContain('import { _image }');
     expect(result).toContain("'_image'");
   });
@@ -310,7 +316,7 @@ describe('generateContentCode - edge cases', () => {
       properties: {},
     };
 
-    const result = generateContentCode(contentTypeWithSpecialChars, mockManifest, false);
+    const result = generateContentCode(contentTypeWithSpecialChars, mockManifest);
     expect(result).toContain('export const MySpecialPageCT');
   });
 
@@ -323,7 +329,7 @@ describe('generateContentCode - edge cases', () => {
       properties: {},
     };
 
-    const result = generateContentCode(contentTypeWithSuffix, mockManifest, false);
+    const result = generateContentCode(contentTypeWithSuffix, mockManifest);
     expect(result).toContain('export const MyPageCT =');
     expect(result).not.toContain('MyPageCTCT');
   });
@@ -336,7 +342,7 @@ describe('generateContentCode - edge cases', () => {
       properties: {},
     };
 
-    const result = generateContentCode(contractWithSuffix, mockManifest, false);
+    const result = generateContentCode(contractWithSuffix, mockManifest);
     expect(result).toContain('export const MyContract =');
     expect(result).not.toContain('MyContractContract');
   });
@@ -350,7 +356,7 @@ describe('generateContentCode - edge cases', () => {
       properties: {},
     };
 
-    const result = generateContentCode(contentTypeNoProps, mockManifest, false);
+    const result = generateContentCode(contentTypeNoProps, mockManifest);
     expect(result).not.toContain('properties:');
   });
 
@@ -363,7 +369,7 @@ describe('generateContentCode - edge cases', () => {
       properties: {},
     };
 
-    const result = generateContentCode(contentTypeWithCommentChars, mockManifest, false);
+    const result = generateContentCode(contentTypeWithCommentChars, mockManifest);
     expect(result).toContain('Test *\\/ Page');
   });
 
@@ -378,7 +384,7 @@ describe('generateContentCode - edge cases', () => {
       properties: {},
     };
 
-    const result = generateContentCode(contentTypeWithEmptyArrays, mockManifest, false);
+    const result = generateContentCode(contentTypeWithEmptyArrays, mockManifest);
     expect(result).not.toContain('mayContainTypes:');
     expect(result).not.toContain('compositionBehaviors:');
   });
@@ -409,7 +415,7 @@ describe('generateContentCode - edge cases', () => {
       },
     };
 
-    const result = generateContentCode(heroSection, mockManifest, false);
+    const result = generateContentCode(heroSection, mockManifest);
     // `image` is covered by contentType, `video` by a non-empty allowedTypes
     expect(result).not.toContain('restrictedTypes:');
     expect(result).toContain("'_video'");
@@ -425,7 +431,7 @@ describe('generateContentCode - edge cases', () => {
       nodeType: 'row',
     };
 
-    const result = generateContentCode(templateWithNodeType, mockManifest, false);
+    const result = generateContentCode(templateWithNodeType, mockManifest);
     expect(result).toContain("nodeType: 'row'");
   });
 
@@ -444,7 +450,7 @@ describe('generateContentCode - edge cases', () => {
       },
     };
 
-    const result = generateContentCode(contentTypeWithQuotedDesc, mockManifest, false);
+    const result = generateContentCode(contentTypeWithQuotedDesc, mockManifest);
     expect(result).toContain(`'She said, "What a beautiful day!"'`);
     expect(result).not.toContain(`\\'What a beautiful day\\'`);
   });
@@ -463,11 +469,7 @@ describe('generateContentCode - edge cases', () => {
       },
     };
 
-    const result = generateContentCode(
-      contentTypeWithSingleQuoteDesc,
-      mockManifest,
-      false,
-    );
+    const result = generateContentCode(contentTypeWithSingleQuoteDesc, mockManifest);
     expect(result).toContain(`'it\\'s a beautiful day'`);
   });
 
@@ -486,7 +488,7 @@ describe('generateContentCode - edge cases', () => {
       },
     };
 
-    const result = generateContentCode(pageWithMultipleComponents, mockManifest, false);
+    const result = generateContentCode(pageWithMultipleComponents, mockManifest);
     // Should only import HeroComponent once
     const importMatches = result.match(/import.*HeroComponentCT/g);
     expect(importMatches).toHaveLength(1);
@@ -512,7 +514,7 @@ describe('generateContentCode - edge cases', () => {
       displayTemplates: [],
     };
 
-    const result = generateContentCode(selfReferencingContent, manifest, false);
+    const result = generateContentCode(selfReferencingContent, manifest);
     expect(result).toContain("'_self'");
     expect(result).toMatch(/mayContainTypes:\s*\[\s*'_self'/);
     expect(result).toMatch(/allowedTypes:\s*\[\s*'_self'/);
@@ -868,7 +870,7 @@ describe('generateContentCode - extends and composition', () => {
       contracts: ['SEOContract'],
     });
 
-    expect(generateContentCode(page, mockManifest, true)).toContain(
+    expect(generateContentCode(page, mockManifest, { useGrouping: true })).toContain(
       "import { SEOContract } from '../contract/SEOContract';",
     );
   });

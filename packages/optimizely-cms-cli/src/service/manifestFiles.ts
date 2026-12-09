@@ -9,9 +9,11 @@ import {
   generateGroups,
   generateManifestCode,
   generateManifestFilePath,
+} from '../util/generate.js';
+import {
   generateRegistryCode,
   generateRegistryFilePath,
-} from '../util/generate.js';
+} from '../util/generateRegistry.js';
 import { pluralize } from '../util/general.js';
 import { getRelevantPath, makeDirs, makeFile, makeFiles } from '../util/make.js';
 import type { Manifest } from '../util/manifest.js';
@@ -78,7 +80,7 @@ export async function writeContentFiles(
   const circularMap = buildCircularDependencyMap(allContents, manifest);
   const files = allContents.map(content => ({
     path: generateFilePath(content, outputDir, useGrouping),
-    content: generateContentCode(content, manifest, useGrouping, circularMap),
+    content: generateContentCode(content, manifest, { useGrouping, circularMap }),
   }));
 
   if (useGrouping) await makeDirs(generateGroups(allContents), outputDir);
