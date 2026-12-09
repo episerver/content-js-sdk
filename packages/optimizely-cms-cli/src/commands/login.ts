@@ -30,11 +30,7 @@ export default class Login extends Command {
     const spinner = ora('Checking your credentials...').start();
 
     try {
-      const token = await getToken(
-        credentials.clientId,
-        credentials.clientSecret,
-        flags.host,
-      );
+      const token = await getToken(credentials, flags.host);
 
       if (token) {
         spinner.succeed(chalk.green('Your credentials are correct'));

@@ -167,15 +167,16 @@ describe('arePreviewUrlFormatsEqual', () => {
   });
 });
 
+// The generated schema types the API's string enums as empty records, hence `as never`
 describe('detectApplicationChanges', () => {
   const baseExistingApp: Application = {
     key: 'test_app',
     displayName: 'Test App',
-    type: {} as any,
+    type: 'website' as never,
     entryPoint: 'content://test-entry-point',
     isDefault: false,
     useApplicationSpecificAssets: false,
-    hosts: [{ authority: 'localhost:3000', type: 'primary' as any }],
+    hosts: [{ authority: 'localhost:3000', type: 'primary' as never }],
     usePreviewTokens: true,
     previewUrlFormats: { any: '/preview?key={key}' },
   };
@@ -204,7 +205,7 @@ describe('detectApplicationChanges', () => {
   });
 
   it('detects type change', () => {
-    const existingApp = { ...baseExistingApp, type: 'website' as any };
+    const existingApp = { ...baseExistingApp, type: 'website' as never };
     const configApp: ApplicationsType = {
       key: 'test_app',
       displayName: 'Test App',
@@ -249,7 +250,7 @@ describe('detectApplicationChanges', () => {
   });
 
   it('does not include usePreviewTokens for inProcessWebsite type', () => {
-    const existingApp = { ...baseExistingApp, type: 'inProcessWebsite' as any };
+    const existingApp = { ...baseExistingApp, type: 'inProcessWebsite' as never };
     const configApp: ApplicationsType = {
       key: 'test_app',
       displayName: 'Updated App',
@@ -282,7 +283,7 @@ describe('detectApplicationChanges', () => {
   });
 
   it('does not include previewUrlFormats for inProcessWebsite type', () => {
-    const existingApp = { ...baseExistingApp, type: 'inProcessWebsite' as any };
+    const existingApp = { ...baseExistingApp, type: 'inProcessWebsite' as never };
     const configApp: ApplicationsType = {
       key: 'test_app',
       displayName: 'Updated App',
@@ -300,11 +301,11 @@ describe('detectApplicationChanges', () => {
     const existingApp: Application = {
       key: 'app1',
       displayName: 'Old App',
-      type: 'website' as any,
+      type: 'website' as never,
       entryPoint: 'content://old-entry',
       isDefault: false,
       useApplicationSpecificAssets: false,
-      hosts: [{ authority: 'old.com', type: 'primary' as any }],
+      hosts: [{ authority: 'old.com', type: 'primary' as never }],
       usePreviewTokens: false,
       previewUrlFormats: { any: '/old-preview' },
     };

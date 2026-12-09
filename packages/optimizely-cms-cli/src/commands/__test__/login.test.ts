@@ -48,8 +48,7 @@ describe('login', () => {
     await login('--host', 'https://cms.example.com');
 
     expect(getToken).toHaveBeenCalledWith(
-      'client-id',
-      'client-secret',
+      { clientId: 'client-id', clientSecret: 'client-secret' },
       'https://cms.example.com',
     );
     expect(spinnerMessages(ora, 'succeed')).toEqual(['Your credentials are correct']);

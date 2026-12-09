@@ -10,6 +10,8 @@ const jsonResponse = (body: unknown, status = 200) =>
 
 const tokenResponse = () => jsonResponse({ access_token: 'token-123' });
 
+const credentials = { clientId: 'id', clientSecret: 'secret' };
+
 describe('cmsRestClient', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
 
@@ -29,7 +31,7 @@ describe('cmsRestClient', () => {
 
   describe('getToken', () => {
     test('requests a client-credentials token and returns the access token', async () => {
-      await expect(getToken('id', 'secret')).resolves.toBe('token-123');
+      await expect(getToken(credentials)).resolves.toBe('token-123');
 
       const request = fetchMock.mock.calls[0][0] as Request;
       expect(request.method).toBe('POST');
@@ -47,7 +49,7 @@ describe('cmsRestClient', () => {
     ])('reports invalid credentials for %s', async (_, body) => {
       fetchMock.mockResolvedValue(jsonResponse(body, 401));
 
-      await expect(getToken('id', 'secret')).rejects.toBeInstanceOf(
+      await expect(getToken(credentials)).rejects.toBeInstanceOf(
         credentialErrors.InvalidCredentials,
       );
     });
@@ -55,7 +57,7 @@ describe('cmsRestClient', () => {
     test('reports a generic failure for any other error response', async () => {
       fetchMock.mockResolvedValue(jsonResponse({ code: 'SERVER_ERROR' }, 500));
 
-      await expect(getToken('id', 'secret')).rejects.toThrow(
+      await expect(getToken(credentials)).rejects.toThrow(
         'Something went wrong when trying to fetch token. Please try again',
       );
     });
@@ -63,7 +65,7 @@ describe('cmsRestClient', () => {
     test('fails when the token endpoint responds without data', async () => {
       fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
 
-      await expect(getToken('id', 'secret')).rejects.toThrow(
+      await expect(getToken(credentials)).rejects.toThrow(
         'The endpoint `/oauth/token` did not respond with data',
       );
     });
@@ -73,7 +75,7 @@ describe('cmsRestClient', () => {
         new TypeError('fetch failed', { cause: { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' } }),
       );
 
-      await expect(getToken('id', 'secret')).rejects.toThrow(
+      await expect(getToken(credentials)).rejects.toThrow(
         'Please set NODE_TLS_REJECT_UNAUTHORIZED=0',
       );
     });
@@ -84,7 +86,7 @@ describe('cmsRestClient', () => {
       });
       fetchMock.mockRejectedValue(networkError);
 
-      await expect(getToken('id', 'secret')).rejects.toBe(networkError);
+      await expect(getToken(credentials)).rejects.toBe(networkError);
     });
   });
 

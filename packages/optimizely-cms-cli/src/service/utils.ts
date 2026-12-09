@@ -3,18 +3,19 @@ import * as esbuild from 'esbuild';
 import { tmpdir } from 'node:os';
 import { mkdtemp } from 'node:fs/promises';
 
-import {
+import type {
   ContentTypes,
-  isContentType,
   DisplayTemplates,
-  isDisplayTemplate,
   PropertyGroupType,
-  isContract,
 } from '@optimizely/cms-sdk';
+import { isContentType, isDisplayTemplate, isContract } from '@optimizely/cms-sdk';
 import chalk from 'chalk';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ApplicationHostType, ApplicationsType } from '@optimizely/cms-sdk/buildConfig';
+import type {
+  ApplicationHostType,
+  ApplicationsType,
+} from '@optimizely/cms-sdk/buildConfig';
 import { validateRequiredStringField } from '../util/validate.js';
 
 // TYPES
@@ -71,12 +72,13 @@ export const extractMetaData = (
   displayTemplateData: DisplayTemplate[];
   contractData: ContentTypes.Contract[];
 } => {
-  if (typeof obj !== 'object' || obj === null)
+  if (typeof obj !== 'object' || obj === null) {
     return {
       contentTypeData: [],
       displayTemplateData: [],
       contractData: [],
     };
+  }
 
   const values = Object.values(obj);
 
@@ -154,10 +156,11 @@ const separatePatterns = (paths: string[]): { include: string[]; exclude: string
 };
 
 const validatePatterns = (includePatterns: string[], excludePatterns: string[]): void => {
-  if (includePatterns.length === 0 && excludePatterns.length > 0)
+  if (includePatterns.length === 0 && excludePatterns.length > 0) {
     throw new Error(
       `❌ [optimizely-cms-cli] Invalid component paths: cannot have only exclusion patterns`,
     );
+  }
 };
 
 const findFilesFromPatterns = async (
@@ -289,10 +292,11 @@ const isNonEmptyString = (value: any): boolean =>
   typeof value === 'string' && value.trim() !== '';
 
 const validatePropertyGroupKey = (group: any, index: number): void => {
-  if (!isNonEmptyString(group.key))
+  if (!isNonEmptyString(group.key)) {
     throw new Error(
       `Error in property groups: Property group at index ${index} has an empty or missing "key" field`,
     );
+  }
 };
 
 const normalizePropertyGroup = (group: any, index: number): PropertyGroupType => {
@@ -321,12 +325,13 @@ const deduplicatePropertyGroups = (groups: PropertyGroupType[]): PropertyGroupTy
     }
   });
 
-  if (duplicates.size > 0)
+  if (duplicates.size > 0) {
     console.warn(
       chalk.yellow(
         `Warning: Duplicate property group keys found: ${Array.from(duplicates).join(', ')}. Keeping the first occurrence of each.`,
       ),
     );
+  }
 
   return deduplicated;
 };
@@ -335,8 +340,9 @@ const deduplicatePropertyGroups = (groups: PropertyGroupType[]): PropertyGroupTy
  * Logs a labelled list, e.g. `Property Groups found: [SEO, Meta]`. Skips empty lists.
  */
 export const logList = (label: string, items: string[]): void => {
-  if (items.length > 0)
+  if (items.length > 0) {
     console.log(`${label}: ${chalk.bold.cyan(`[${items.join(', ')}]`)}`);
+  }
 };
 
 /**
@@ -386,10 +392,11 @@ const validateApplication = (app: ApplicationsType, applicationIndex: number): v
 export const validateApplications = (
   applications: ApplicationsType[],
 ): ApplicationsType[] => {
-  if (!Array.isArray(applications))
+  if (!Array.isArray(applications)) {
     throw new Error(
       'Validation error: "applications" must be an array in the config file',
     );
+  }
 
   applications.forEach(validateApplication);
 

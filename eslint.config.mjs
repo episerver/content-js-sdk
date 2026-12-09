@@ -166,6 +166,10 @@ function isInConstArithmetic(/** @type {any} */ node) {
   );
 }
 
+/** Whether a number is the key of a type member, as the status codes in an API response type. */
+const isTypeMemberKey = (/** @type {any} */ node) =>
+  node.parent?.type === 'TSPropertySignature' && node.parent.key === node;
+
 // The plugin's declared type omits `rules`, which it has at runtime
 const tseslintRules = /** @type {Record<string, import('eslint').Rule.RuleModule>} */ (
   Reflect.get(tseslint.plugin, 'rules')
@@ -181,7 +185,9 @@ const noMagicNumbers = {
       Object.create(context, {
         report: {
           value: (/** @type {any} */ descriptor) =>
-            isInConstArithmetic(descriptor.node) || context.report(descriptor),
+            isInConstArithmetic(descriptor.node) ||
+            isTypeMemberKey(descriptor.node) ||
+            context.report(descriptor),
         },
       }),
     ),
@@ -303,7 +309,10 @@ export default defineConfig([
       'prefer-const': LEVEL, // §6.1
       'no-var': LEVEL, // §6.1
       curly: [LEVEL, 'multi-line'], // §6.4
-      '@typescript-eslint/prefer-nullish-coalescing': LEVEL, // §6.6
+      '@typescript-eslint/prefer-nullish-coalescing': [
+        LEVEL,
+        { ignorePrimitives: { boolean: true } },
+      ], // §6.6
       '@typescript-eslint/no-floating-promises': LEVEL, // §6.7
       '@typescript-eslint/no-misused-promises': LEVEL, // §6.2, §6.7
       '@typescript-eslint/only-throw-error': LEVEL, // §6.8

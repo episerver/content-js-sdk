@@ -1,16 +1,16 @@
 import chalk from 'chalk';
 import { v5 as uuidv5 } from 'uuid';
+import type {
+  ApplicationsType,
+  ContentType as ContentConfig,
+} from '@optimizely/cms-sdk/buildConfig';
 import type { components } from './apiSchema/openapi-schema-types.js';
 import { createApiClient } from './cmsRestClient.js';
+import type { RestApiClient } from './cmsRestClient.js';
+import { OptimizelyCliError } from './error.js';
+import { HTTP_STATUS } from '../util/general.js';
 
 type NewContent = components['schemas']['NewContent'];
-
-interface ContentConfig {
-  key: string;
-  displayName: string;
-  contentType: string;
-  locale?: string;
-}
 
 // Root container is common for all CMS instances
 const ROOT_CONTAINER_KEY = '43f936c99b234ea397b261c538ad07c9';
@@ -18,26 +18,21 @@ const ROOT_CONTAINER_KEY = '43f936c99b234ea397b261c538ad07c9';
 // Namespace UUID for content key generation
 const CONTENT_NAMESPACE = 'a8f3e1c4-7b2d-4a9e-b5f6-8c3d1e2f4a5b';
 
-/**
- * Formats content key as CMS content reference.
- */
-function toContentRef(key: string): string {
-  return `cms://content/${key}`;
-}
+const toContentRef = (key: string): string => `cms://content/${key}`;
 
 /**
  * Validates content type exists.
  */
 async function validateContentType(
   contentType: string,
-  client: ReturnType<typeof createApiClient> extends Promise<infer T> ? T : never,
+  client: RestApiClient,
 ): Promise<void> {
   const response = await client.GET('/contenttypes/{key}', {
     params: { path: { key: contentType } },
   });
 
   if (!response.response.ok) {
-    throw new Error(`ContentType "${contentType}" not found.`);
+    throw new OptimizelyCliError(`ContentType "${contentType}" not found.`);
   }
 }
 
@@ -47,7 +42,7 @@ async function validateContentType(
  */
 async function createContent(
   config: ContentConfig,
-  client: ReturnType<typeof createApiClient> extends Promise<infer T> ? T : never,
+  client: RestApiClient,
   key?: string,
 ): Promise<string | undefined> {
   const newContent: NewContent & { key?: string } = {
@@ -56,7 +51,7 @@ async function createContent(
     container: ROOT_CONTAINER_KEY,
     initialVersion: {
       displayName: config.displayName,
-      locale: config.locale || 'en',
+      locale: config.locale ?? 'en',
       properties: {},
     },
   };
@@ -73,18 +68,20 @@ async function createContent(
 
   if (!response.response.ok) {
     // Status code 409 means content exists
-    if (response.response.status === 409) {
+    if (response.response.status === HTTP_STATUS.CONFLICT) {
       return undefined;
     }
 
-    const errorDetails = response.error?.detail || JSON.stringify(response.error);
-    throw new Error(
-      `Failed to create content "${config.key}": ${response.error?.title || 'Unknown error'}. Details: ${errorDetails}`,
+    const errorDetails = response.error?.detail ?? JSON.stringify(response.error);
+    throw new OptimizelyCliError(
+      `Failed to create content "${config.key}": ${response.error?.title ?? 'Unknown error'}. Details: ${errorDetails}`,
     );
   }
 
   if (!response.data?.key) {
-    throw new Error(`No data returned from content creation for "${config.key}"`);
+    throw new OptimizelyCliError(
+      `No data returned from content creation for "${config.key}"`,
+    );
   }
 
   return response.data.key;
@@ -118,12 +115,10 @@ async function checkContentFromConfig(
     }
 
     // If GET returned non-404 error (likely 403), assume exists
-    if (!existingContent.response.ok && existingContent.response.status !== 404) {
-      if (existingContent.response.status === 403) {
-        contentRefMap.set(contentConfig.key, toContentRef(contentKey));
-        console.log(chalk.dim(`  Content "${contentConfig.key}" exists`));
-        continue;
-      }
+    if (existingContent.response.status === HTTP_STATUS.FORBIDDEN) {
+      contentRefMap.set(contentConfig.key, toContentRef(contentKey));
+      console.log(chalk.dim(`  Content "${contentConfig.key}" exists`));
+      continue;
     }
 
     // Content doesn't exist (404), create it
@@ -152,12 +147,11 @@ async function checkContentFromConfig(
  */
 export async function processContentWithApplications(
   contentArray: ContentConfig[],
-  applications: any[],
+  applications: ApplicationsType[],
   host?: string,
 ): Promise<void> {
-  if (!contentArray || !Array.isArray(contentArray) || contentArray.length === 0) {
-    return;
-  }
+  // The config file is user JavaScript, so the array is not guaranteed
+  if (!Array.isArray(contentArray) || contentArray.length === 0) return;
 
   // Check/create all content items first
   const contentRefMap = await checkContentFromConfig(contentArray, host);

@@ -714,7 +714,9 @@ const color = STATUS_COLORS[status] ?? chalk.dim;
 ### §6.6 Defaults
 
 Use `??` for default values, not `||`. `||` also replaces `0`, `''` and `false`, which are
-often valid values.
+often valid values. `||` stays right for boolean logic, and where an empty string must
+fall back too (such as an empty environment variable); mark the latter with an inline
+`eslint-disable` comment.
 
 ```ts
 // Avoid
@@ -828,7 +830,8 @@ if (Number.isNaN(timeout)) throw new OptimizelyCliError('GRAPH_TIMEOUT must be a
 
 Give numbers and strings whose meaning isn't obvious a named constant (§2.1).
 The constant may build its value from several numbers, which is often easier to
-read than the result.
+read than the result. Numbers used as keys in a type, such as the status codes
+in an API response type, need no constant.
 
 ```ts
 // Avoid

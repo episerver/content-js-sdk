@@ -1,18 +1,18 @@
 // OAuth token response type (not part of Content API schema)
-interface OAuthTokenResponse {
+type OauthTokenResponse = {
   access_token: string;
   token_type: string;
   expires_in: number;
-}
+};
 
-interface OAuthError {
+type OauthError = {
   code?: string;
   error?: string;
   error_description?: string;
-}
+};
 
-// OAuth paths (separate from Content API)
-export interface OAuthPaths {
+/** OAuth paths (separate from Content API) */
+export type OauthPaths = {
   '/oauth/token': {
     post: {
       requestBody: {
@@ -27,15 +27,15 @@ export interface OAuthPaths {
       responses: {
         200: {
           content: {
-            'application/json': OAuthTokenResponse;
+            'application/json': OauthTokenResponse;
           };
         };
         400: {
           content: {
-            'application/json': OAuthError;
+            'application/json': OauthError;
           };
         };
       };
     };
   };
-}
+};

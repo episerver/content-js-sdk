@@ -1,4 +1,5 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { ApplicationsType } from '@optimizely/cms-sdk/buildConfig';
 import { processContentWithApplications } from '../contentService.js';
 import { createApiClient } from '../cmsRestClient.js';
 import {
@@ -16,7 +17,12 @@ vi.mock('../cmsRestClient.js');
 const HOME_KEY = '53b05cc6eee45cd9aef40172fc47ea8c';
 
 const home = { key: 'home', displayName: 'Home', contentType: 'StartPage' };
-const site = () => ({ key: 'site', displayName: 'Site', entryPoint: 'home' });
+const site = (): ApplicationsType => ({
+  key: 'site',
+  displayName: 'Site',
+  type: 'website',
+  entryPoint: 'home',
+});
 
 describe('processContentWithApplications', () => {
   let client: MockApiClient;

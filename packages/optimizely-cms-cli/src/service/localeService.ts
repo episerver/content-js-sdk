@@ -1,10 +1,11 @@
 import ora from 'ora';
+import type { Ora } from 'ora';
 import chalk from 'chalk';
-import type { Client } from 'openapi-fetch';
-import type { paths } from './apiSchema/openapi-schema-types.js';
+import type { components, paths } from './apiSchema/openapi-schema-types.js';
+import type { RestApiClient } from './cmsRestClient.js';
 
-type ApiClient = Client<paths>;
 type Locale = paths['/locales']['post']['requestBody']['content']['application/json'];
+type ProblemDetails = components['schemas']['ProblemDetails'];
 
 /**
  * Derives display name from locale key (e.g., "en-US" -> "English (United States)")
@@ -12,51 +13,54 @@ type Locale = paths['/locales']['post']['requestBody']['content']['application/j
 const deriveDisplayName = (key: string): string => {
   try {
     const locale = new Intl.DisplayNames(['en'], { type: 'language' });
-    return locale.of(key) || key;
+    return locale.of(key) ?? key;
   } catch {
     return key;
   }
 };
+
+const describeError = (error: ProblemDetails): string =>
+  error.detail ?? error.title ?? 'Unknown error';
+
+function warnFailure(spinner: Ora, action: string, error: ProblemDetails): void {
+  spinner.warn(chalk.yellow(`Failed to ${action}: ${describeError(error)}`));
+
+  for (const { detail, field } of error.errors ?? []) {
+    console.log(chalk.dim(`  - ${detail} (field: ${field})`));
+  }
+}
 
 /**
  * Syncs locales from buildConfig to CMS via REST API
  */
 export async function syncLocales(
   locale: string[],
-  restClient: ApiClient,
+  restClient: RestApiClient,
 ): Promise<void> {
-  if (!locale || !Array.isArray(locale) || locale.length === 0) {
-    return;
-  }
+  // The config file is user JavaScript, so the array is not guaranteed
+  if (!Array.isArray(locale) || locale.length === 0) return;
 
   const spinner = ora('Syncing locales').start();
 
   // Fetch existing locales
   const listResponse = await restClient.GET('/locales');
   if (listResponse.error) {
+    const { error } = listResponse;
+
     spinner.fail(chalk.red('Failed to fetch existing locales'));
-    const error = listResponse.error;
-    console.error(
-      chalk.dim(
-        `${error.status || ''} ${error.detail || error.title || 'Unknown error'}`,
-      ),
-    );
+    console.error(chalk.dim(`${error.status ?? ''} ${describeError(error)}`));
     return;
   }
 
-  const existingLocales = listResponse.data?.items || [];
-  const existingKeys = new Set(existingLocales.map(l => l.key));
+  const existingLocales = listResponse.data.items ?? [];
+  const existingKeys = new Set(existingLocales.map(it => it.key));
+  const isEnabled = (lang: string) =>
+    existingLocales.find(it => it.key === lang)?.isEnabled;
 
   // Categorize locales
   const toCreate = locale.filter(lang => !existingKeys.has(lang));
-  const toEnable = locale.filter(lang => {
-    const existing = existingLocales.find(l => l.key === lang);
-    return existing && !existing.isEnabled;
-  });
-  const alreadyEnabled = locale.filter(lang => {
-    const existing = existingLocales.find(l => l.key === lang);
-    return existing && existing.isEnabled;
-  });
+  const toEnable = locale.filter(lang => existingKeys.has(lang) && !isEnabled(lang));
+  const alreadyEnabled = locale.filter(lang => existingKeys.has(lang) && isEnabled(lang));
 
   let createdCount = 0;
   for (const lang of toCreate) {
@@ -67,55 +71,29 @@ export async function syncLocales(
       routeSegment: lang.toLowerCase(),
     };
 
-    const createResponse = await restClient.POST('/locales', {
-      body: newLocale as any,
+    const { error } = await restClient.POST('/locales', {
+      body: newLocale,
       bodySerializer: body => JSON.stringify(body),
     });
 
-    if (createResponse.error) {
-      const error = createResponse.error;
-      spinner.warn(
-        chalk.yellow(
-          `Failed to create locale ${lang}: ${error.detail || error.title || 'Unknown error'}`,
-        ),
-      );
-      if (error.errors?.length) {
-        error.errors.forEach(err => {
-          console.log(chalk.dim(`  - ${err.detail} (field: ${err.field})`));
-        });
-      }
-    } else {
-      createdCount++;
-    }
+    if (error) warnFailure(spinner, `create locale ${lang}`, error);
+    else createdCount++;
   }
 
   // Enable disabled locales that are in config
   let enabledCount = 0;
   for (const lang of toEnable) {
-    const patchResponse = await restClient.PATCH(`/locales/{key}`, {
+    const { error } = await restClient.PATCH(`/locales/{key}`, {
       params: { path: { key: lang } },
-      body: { isEnabled: true } as any,
+      body: { isEnabled: true },
       bodySerializer: body => JSON.stringify(body),
       headers: {
         'content-type': 'application/merge-patch+json',
       },
     });
 
-    if (patchResponse.error) {
-      const error = patchResponse.error;
-      spinner.warn(
-        chalk.yellow(
-          `Failed to enable locale ${lang}: ${error.detail || error.title || 'Unknown error'}`,
-        ),
-      );
-      if (error.errors?.length) {
-        error.errors.forEach(err => {
-          console.log(chalk.dim(`  - ${err.detail} (field: ${err.field})`));
-        });
-      }
-    } else {
-      enabledCount++;
-    }
+    if (error) warnFailure(spinner, `enable locale ${lang}`, error);
+    else enabledCount++;
   }
 
   const failed = toCreate.length - createdCount + toEnable.length - enabledCount;

@@ -14,7 +14,7 @@ vi.mock('ora', async () => ({
   default: vi.fn((await import('../../__test__/helpers.js')).createSpinner),
 }));
 
-const existingLocales = (items: { key: string; isEnabled: boolean }[]) =>
+const existingLocales = (items: Array<{ key: string; isEnabled: boolean }>) =>
   apiResponse({ data: { items } });
 
 describe('syncLocales', () => {

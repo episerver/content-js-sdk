@@ -22,16 +22,12 @@ type Settings = z.infer<typeof SettingsSchema>;
 /** Get all the instances saved in the configuration file */
 export function getInstances(): string[] {
   const conf = new Conf<Settings>({ projectName: 'optimizely' });
-  const result = [];
 
-  for (const k in CmsSettingsSchema.parse(conf.get('cms'))) {
-    result.push(k);
-  }
-
-  return result;
+  return Object.keys(CmsSettingsSchema.parse(conf.get('cms')));
 }
 
-export function readEnvCredentials() {
+/** Read the CMS client credentials from environment variables */
+export function readEnvCredentials(): { clientId: string; clientSecret: string } {
   const { OPTIMIZELY_CMS_CLIENT_ID, OPTIMIZELY_CMS_CLIENT_SECRET } = process.env;
 
   if (OPTIMIZELY_CMS_CLIENT_ID && OPTIMIZELY_CMS_CLIENT_SECRET) {
