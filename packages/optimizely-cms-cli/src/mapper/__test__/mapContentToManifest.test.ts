@@ -23,6 +23,21 @@ describe('mapContentToManifest', () => {
     consoleWarnSpy.mockRestore();
   });
 
+  it('keeps annotations out of the manifest sent to the CMS', () => {
+    const annotated: AnyContentType = {
+      ...HeroComponentType,
+      annotations: {
+        instructions: 'Use at the top of a page',
+        labels: { role: 'hero', intent: ['introduce'], contentType: ['heading'] },
+      },
+    };
+
+    const [result] = mapContentToManifest([annotated]);
+
+    expect(result).not.toHaveProperty('annotations');
+    expect(result.key).toBe('HeroComponent');
+  });
+
   it('should handle duplicate keys by keeping the first occurrence', () => {
     const duplicateHero: AnyContentType = {
       ...HeroComponentType,
