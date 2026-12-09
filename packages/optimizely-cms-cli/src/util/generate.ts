@@ -1,8 +1,8 @@
 import { join } from 'node:path';
-import {
+import type {
   ManifestContentType,
   ManifestDisplayTemplate,
-  JSONContent,
+  JsonContent,
   Manifest,
   SupportedFunctionType,
 } from './manifest.js';
@@ -21,7 +21,7 @@ const unique = <T>(array: T[]): T[] => [...new Set(array)];
 
 /** Generates TypeScript code for a content type or display template */
 export const generateContentCode = (
-  content: JSONContent,
+  content: JsonContent,
   manifest: Manifest,
   useGrouping: boolean = false,
   circularMap?: CircularDependencyMap,
@@ -65,7 +65,7 @@ export const generateManifestCode = (manifest: Manifest) => {
   const code = `import { ${contentTypes.join(', ')} } from '@optimizely/cms-sdk';
 
   ${contents
-    .map((content: JSONContent) => {
+    .map((content: JsonContent) => {
       const argumentsWithImports = generateArguments(content, circularMap);
       const importedComponents = findImportedComponents(manifest, argumentsWithImports);
       const argumentsString = removeImportMarkers(
@@ -88,7 +88,7 @@ export const ${generateName(content)} = ${generateFunctionType(content)}(${argum
 
 /** Generates the file path for a content type or display template */
 export const generateFilePath = (
-  content: JSONContent,
+  content: JsonContent,
   outputDir: string,
   useGrouping: boolean = false,
 ) =>
@@ -127,7 +127,7 @@ ${generateRegistryBody(contentTypes, displayTemplates, options)}
 };
 
 /** Returns unique group names from content array */
-export const generateGroups = (contents: JSONContent[]) =>
+export const generateGroups = (contents: JsonContent[]) =>
   unique(contents.map(generateGroup));
 
 // REGISTRY GENERATION
@@ -143,8 +143,8 @@ export type RegistryOptions = {
 };
 
 const generateRegistryImports = (
-  contentTypes: JSONContent[],
-  displayTemplates: JSONContent[],
+  contentTypes: JsonContent[],
+  displayTemplates: JsonContent[],
   { useGrouping = false, singleFileModule, includeConfig = false }: RegistryOptions,
 ) => {
   const sdkImports = [
@@ -173,8 +173,8 @@ const generateRegistryImports = (
 };
 
 const generateRegistryBody = (
-  contentTypes: JSONContent[],
-  displayTemplates: JSONContent[],
+  contentTypes: JsonContent[],
+  displayTemplates: JsonContent[],
   { includeConfig = false }: RegistryOptions,
 ) =>
   [
@@ -189,10 +189,10 @@ const generateRegistryBody = (
     .filter(Boolean)
     .join('\n\n');
 
-const generateRegistryCall = (initFunction: string, contents: JSONContent[]) =>
+const generateRegistryCall = (initFunction: string, contents: JsonContent[]) =>
   `  ${initFunction}([\n${contents.map(it => `    ${generateName(it)},`).join('\n')}\n  ]);`;
 
-const generateRegistryComment = (contentTypes: JSONContent[]) => {
+const generateRegistryComment = (contentTypes: JsonContent[]) => {
   const exampleKey =
     contentTypes.find(it => !isContract(it))?.key ?? exampleContentTypeKey;
 
@@ -214,7 +214,7 @@ const generateRegistryComment = (contentTypes: JSONContent[]) => {
 
 /** Generates JSON-stringified arguments for contentType(), contract(), or displayTemplate() functions */
 export const generateArguments = (
-  content: JSONContent,
+  content: JsonContent,
   circularMap?: CircularDependencyMap,
 ) => {
   if (isContract(content)) return generateContractArguments(content, circularMap);
@@ -284,29 +284,30 @@ const generateProperties = (
   content: ManifestContentType,
   circularMap?: CircularDependencyMap,
 ) => {
-  if (!content.properties || Object.keys(content.properties).length === 0)
+  if (!content.properties || Object.keys(content.properties).length === 0) {
     return undefined;
+  }
   return remakeObject(content.properties, content.key, circularMap);
 };
 
 // NAME AND PATH GENERATION
 
-const generateCommentContent = (content: JSONContent) =>
+const generateCommentContent = (content: JsonContent) =>
   (content.displayName || content.key).replace(/\*\//g, '*\\/');
 
-const generateFunctionType = (content: JSONContent): SupportedFunctionType => {
+const generateFunctionType = (content: JsonContent): SupportedFunctionType => {
   if (isContentType(content)) return content.isContract ? 'contract' : 'contentType';
   return 'displayTemplate';
 };
 
-const generateGroup = (content: JSONContent) => {
+const generateGroup = (content: JsonContent) => {
   if (!isContentType(content)) return 'displayTemplates';
   if (isContract(content)) return 'contract';
   return content.baseType?.replace(/^_/, '') ?? '';
 };
 
 const generateImportPath = (
-  content: JSONContent,
+  content: JsonContent,
   fromGroup?: string,
   toGroup?: string,
 ): string => {
@@ -314,12 +315,12 @@ const generateImportPath = (
   return `./${generateName(content)}`;
 };
 
-const generateRegistryImportPath = (content: JSONContent, useGrouping: boolean) =>
+const generateRegistryImportPath = (content: JsonContent, useGrouping: boolean) =>
   useGrouping ?
     `./${generateGroup(content)}/${generateName(content)}`
   : `./${generateName(content)}`;
 
-const generateName = (content: JSONContent) => {
+const generateName = (content: JsonContent) => {
   const cleaned = cleanKey(content.key);
   if (commonKeyContents.some(it => cleaned.endsWith(it))) return cleaned;
 
@@ -337,12 +338,12 @@ const generateName = (content: JSONContent) => {
 export const findImportedComponents = (
   manifest: Manifest,
   contents: string,
-): JSONContent[] =>
+): JsonContent[] =>
   extractMarkedImports(contents)
     .map(key => findContent(key, manifest))
-    .filter((content): content is JSONContent => content !== null);
+    .filter((content): content is JsonContent => content !== null);
 
-const generateComponentImport = (content: JSONContent, fromGroup?: string) => {
+const generateComponentImport = (content: JsonContent, fromGroup?: string) => {
   const toGroup = fromGroup ? generateGroup(content) : undefined;
   return `import { ${generateName(content)} } from '${generateImportPath(content, fromGroup, toGroup)}';`;
 };
@@ -360,7 +361,7 @@ const markForImport = (
 
 const removeImportMarkers = (
   item: string,
-  components: JSONContent[],
+  components: JsonContent[],
   currentKey: string,
 ): string =>
   components
@@ -383,22 +384,24 @@ const addImports = (
 ) => {
   if (!propertiesThatCanHoldImports.includes(prop)) return value;
 
-  if (typeof value === 'string')
+  if (typeof value === 'string') {
     return isImportable(value) ? markForImport(value, currentKey, circularMap) : value;
-  if (Array.isArray(value))
+  }
+  if (Array.isArray(value)) {
     return value.map(it =>
       isImportable(it) ? markForImport(it, currentKey, circularMap) : it,
     );
+  }
   return value;
 };
 
 const sortByDependencies = (
-  contents: JSONContent[],
+  contents: JsonContent[],
   manifest: Manifest,
-): JSONContent[] => {
+): JsonContent[] => {
   const dependencyMap = buildDependencyGraph(contents, manifest);
 
-  const sorted: JSONContent[] = [];
+  const sorted: JsonContent[] = [];
   const visited = new Set<string>();
   const visiting = new Set<string>();
 
@@ -421,10 +424,10 @@ const sortByDependencies = (
 
 // TYPE GUARDS
 
-const isContentType = (content: JSONContent): content is ManifestContentType =>
+const isContentType = (content: JsonContent): content is ManifestContentType =>
   'isContract' in content;
 
-const isContract = (content: JSONContent): boolean =>
+const isContract = (content: JsonContent): boolean =>
   isContentType(content) && content.isContract === true;
 
 const isImportable = (value: string) => !value.startsWith('_');
@@ -469,10 +472,11 @@ const isRedundantEmptyRestrictedTypes = (value: any, parent: any): boolean =>
 
 const cleanKey = (key: string) => {
   const cleaned = key.replace(/[^a-zA-Z0-9_]/g, '');
-  if (!cleaned || !/[a-zA-Z0-9]/.test(cleaned))
+  if (!cleaned || !/[a-zA-Z0-9]/.test(cleaned)) {
     throw new Error(
       `Invalid key "${key}": must contain at least one alphanumeric character`,
     );
+  }
 
   return cleaned;
 };
@@ -526,7 +530,7 @@ const skipPropertyConditions: Record<string, (it: any, parent?: any) => boolean>
   baseType: (it: any) => it === undefined,
 };
 
-const findUsedContentTypes = (contents: JSONContent[]): SupportedFunctionType[] => {
+const findUsedContentTypes = (contents: JsonContent[]): SupportedFunctionType[] => {
   const uniqueTypes = new Set(contents.map(generateFunctionType));
   return Array.from(uniqueTypes);
 };

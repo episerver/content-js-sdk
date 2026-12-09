@@ -10,7 +10,7 @@ describe('validateContentAreaConstraints', () => {
         baseType: '_page',
         displayName: 'Page',
         properties: {
-          mainContent: { type: 'content' } as any,
+          mainContent: { type: 'content' } as never,
         },
       }),
     ];
@@ -61,7 +61,7 @@ describe('validateContentAreaConstraints', () => {
             type: 'contentReference',
             contentType: 'ImageType',
             allowedTypes: [],
-          } as any,
+          } as never,
         },
       }),
     ];
@@ -101,7 +101,7 @@ describe('validateContentAreaConstraints', () => {
             type: 'contentReference',
             allowedTypes: ['VideoType'],
             restrictedTypes: [],
-          } as any,
+          } as never,
         },
       }),
     ];
@@ -139,7 +139,7 @@ describe('validateContentAreaConstraints', () => {
           sections: {
             type: 'array',
             items: { type: 'content' },
-          } as any,
+          } as never,
         },
       }),
     ];
@@ -176,7 +176,7 @@ describe('validateContentAreaConstraints', () => {
         baseType: '_page',
         displayName: 'Page A',
         properties: {
-          area1: { type: 'content' } as any,
+          area1: { type: 'content' } as never,
         },
       }),
       contentType({
@@ -220,7 +220,7 @@ describe('validateContentAreaConstraints', () => {
         baseType: '_page',
         displayName: 'Page',
         properties: {
-          image: { type: 'contentReference' } as any,
+          image: { type: 'contentReference' } as never,
         },
       }),
     ];
@@ -254,11 +254,11 @@ describe('validateContentAreaConstraints', () => {
         baseType: '_page',
         displayName: 'Page',
         properties: {
-          area: { type: 'content', contentType: 'Banner' } as any,
+          area: { type: 'content', contentType: 'Banner' } as never,
           sections: {
             type: 'array',
             items: { type: 'content', contentType: 'Banner' },
-          } as any,
+          } as never,
         },
       }),
     ];
@@ -278,8 +278,8 @@ describe('validateContentAreaConstraints', () => {
         baseType: '_page',
         displayName: 'Page',
         properties: {
-          area: { type: 'content' } as any,
-          image: { type: 'contentReference' } as any,
+          area: { type: 'content' } as never,
+          image: { type: 'contentReference' } as never,
         },
       }),
     ];
@@ -301,12 +301,12 @@ describe('validateContentAreaConstraints', () => {
             type: 'contentReference',
             contentType: 'ImageType',
             allowedTypes: ['_image'],
-          } as any,
+          } as never,
           area: {
             type: 'content',
             contentType: 'Banner',
             restrictedTypes: ['Hero'],
-          } as any,
+          } as never,
         },
       }),
     ];
@@ -333,7 +333,7 @@ describe('validateContentAreaConstraints', () => {
               contentType: 'ImageType',
               allowedTypes: ['_image'],
             },
-          } as any,
+          } as never,
         },
       }),
     ];

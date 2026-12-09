@@ -1,14 +1,16 @@
-import { PropertyGroupType } from '@optimizely/cms-sdk';
+import type { PropertyGroupType } from '@optimizely/cms-sdk';
 
 // remaining manifest fields are passed through untouched
 type Passthrough = { [prop: string]: unknown };
 
 type ScopableManifest = {
-  contentTypes: ({
-    key: string;
-    properties?: Record<string, { group?: string } & Passthrough>;
-  } & Passthrough)[];
-  displayTemplates: ({ key: string; contentType?: string } & Passthrough)[];
+  contentTypes: Array<
+    {
+      key: string;
+      properties?: Record<string, { group?: string } & Passthrough>;
+    } & Passthrough
+  >;
+  displayTemplates: Array<{ key: string; contentType?: string } & Passthrough>;
   propertyGroups: PropertyGroupType[];
 };
 
@@ -20,14 +22,14 @@ const usedGroupKeys = (contentTypes: ScopableManifest['contentTypes']) =>
   );
 
 /** Splits a comma-separated `--only` value into trimmed, non-empty keys */
-export const parseOnlyKeys = (value?: string) =>
+export const parseOnlyKeys = (value?: string): string[] | undefined =>
   value
     ?.split(',')
     .map(key => key.trim())
     .filter(Boolean);
 
 /** Returns the keys that match no content type, contract or display template in the manifest */
-export const findUnknownKeys = (manifest: ScopableManifest, keys: string[]) => {
+export const findUnknownKeys = (manifest: ScopableManifest, keys: string[]): string[] => {
   const knownKeys = new Set(
     [...manifest.contentTypes, ...manifest.displayTemplates].map(it => it.key),
   );

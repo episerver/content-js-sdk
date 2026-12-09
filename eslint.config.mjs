@@ -397,6 +397,10 @@ export default defineConfig([
       ], // §8.1
       'no-restricted-syntax': restrictedSyntax(['genericError']),
       '@typescript-eslint/explicit-module-boundary-types': 'off',
+      '@typescript-eslint/consistent-type-assertions': [
+        LEVEL,
+        { assertionStyle: 'as', objectLiteralTypeAssertions: 'allow' },
+      ], // §5.4: invalid input
       'local/no-magic-numbers': 'off',
       'jsdoc/require-jsdoc': 'off',
       'max-lines': 'off',

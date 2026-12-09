@@ -1,33 +1,17 @@
-enum IncomingErrorType {
-  DataLossWarning,
-  Unknown,
-}
-
 type PackageImportError = { section?: string | null; message?: string | null };
 
-function getErrorMessageType({
-  section,
-  message,
-}: PackageImportError): IncomingErrorType {
-  if (section === 'contentTypes' && message?.includes('ignoreDataLossWarnings'))
-    return IncomingErrorType.DataLossWarning;
-  return IncomingErrorType.Unknown;
-}
-
-const ignoreDataLossWarningsMessage =
+const IGNORE_DATA_LOSS_WARNINGS_MESSAGE =
   "Use the 'ignoreDataLossWarnings' option to apply the changes anyway.";
-const useForceFlagMessage = "Use the '--force' flag to apply the changes anyway.";
+const USE_FORCE_FLAG_MESSAGE = "Use the '--force' flag to apply the changes anyway.";
 
-function getErrorMessage(errorType: IncomingErrorType, message: string): string {
-  switch (errorType) {
-    case IncomingErrorType.DataLossWarning:
-      return message?.replace(ignoreDataLossWarningsMessage, useForceFlagMessage);
-    default:
-      return message ?? '';
-  }
-}
+const isDataLossWarning = ({ section, message }: PackageImportError): boolean =>
+  section === 'contentTypes' && Boolean(message?.includes('ignoreDataLossWarnings'));
 
-export function translateErrorMessage(importError: PackageImportError): string {
-  const errorMessageType = getErrorMessageType(importError);
-  return getErrorMessage(errorMessageType, importError.message ?? '');
-}
+/** Translates a CMS import error, pointing data loss warnings to the `--force` flag instead of the API option */
+export const translateErrorMessage = (importError: PackageImportError): string => {
+  const message = importError.message ?? '';
+
+  return isDataLossWarning(importError) ?
+      message.replace(IGNORE_DATA_LOSS_WARNINGS_MESSAGE, USE_FORCE_FLAG_MESSAGE)
+    : message;
+};

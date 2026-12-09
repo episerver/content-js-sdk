@@ -94,7 +94,7 @@ describe('Testing transformProperties', () => {
     const properties = {
       section: {
         type: 'content' as const,
-        restrictedTypes: [HeroComponentType, 'SomeOtherComponent'] as any[],
+        restrictedTypes: [HeroComponentType, 'SomeOtherComponent'] as never[],
       },
     };
     const result = transformProperties(properties, 'TestPage');

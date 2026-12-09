@@ -1,22 +1,23 @@
 import { findImportedComponents, generateArguments } from './generate.js';
-import type { JSONContent, Manifest } from './manifest.js';
+import type { JsonContent, Manifest } from './manifest.js';
 
 // TYPE DEFINITIONS
 
 export type DependencyGraph = Map<string, Set<string>>;
-export type SCC = Set<string>;
 export type CircularDependencyMap = DependencyGraph;
+
+type StronglyConnectedComponent = Set<string>;
 
 // PUBLIC API
 
 /** Detects circular dependencies between content types using Tarjan's SCC algorithm. Used with isCircular() to check if two types are circular. */
 export const buildCircularDependencyMap = (
-  contents: JSONContent[],
+  contents: JsonContent[],
   manifest: Manifest,
 ): CircularDependencyMap => {
   const graph = buildDependencyGraph(contents, manifest);
-  const sccs = findStronglyConnectedComponents(graph);
-  return sccsToMap(sccs);
+  const components = findStronglyConnectedComponents(graph);
+  return componentsToMap(components);
 };
 
 /** Checks if two content types form a circular dependency */
@@ -33,7 +34,7 @@ export const isCircular = (
 
 /** Builds a dependency graph from content types by analyzing their references */
 export const buildDependencyGraph = (
-  contents: JSONContent[],
+  contents: JsonContent[],
   manifest: Manifest,
 ): DependencyGraph =>
   contents.reduce((acc, content) => {
@@ -49,62 +50,59 @@ export const buildDependencyGraph = (
 
 // CYCLE DETECTION (TARJAN'S ALGORITHM)
 
-const findStronglyConnectedComponents = (graph: DependencyGraph): SCC[] => {
-  const sccs: SCC[] = [];
+function findStronglyConnectedComponents(
+  graph: DependencyGraph,
+): StronglyConnectedComponent[] {
+  const components: StronglyConnectedComponent[] = [];
   const indices = new Map<string, number>();
-  const lowLinks = new Map<string, number>();
   const onStack = new Set<string>();
   const stack: string[] = [];
-  let index = 0;
 
-  const strongConnect = (v: string) => {
-    indices.set(v, index);
-    lowLinks.set(v, index);
-    index++;
-    stack.push(v);
-    onStack.add(v);
+  // Returns the node's low-link: the smallest index reachable from it on the stack
+  const strongConnect = (node: string): number => {
+    const nodeIndex = indices.size;
+    let lowLink = nodeIndex;
 
-    const neighbors = graph.get(v) || new Set();
-    for (const w of neighbors) {
-      if (!indices.has(w)) {
-        strongConnect(w);
-        lowLinks.set(v, Math.min(lowLinks.get(v)!, lowLinks.get(w)!));
-      } else if (onStack.has(w)) {
-        lowLinks.set(v, Math.min(lowLinks.get(v)!, indices.get(w)!));
+    indices.set(node, nodeIndex);
+    stack.push(node);
+    onStack.add(node);
+
+    for (const neighbor of graph.get(node) ?? []) {
+      const neighborIndex = indices.get(neighbor);
+
+      if (neighborIndex === undefined) {
+        lowLink = Math.min(lowLink, strongConnect(neighbor));
+      } else if (onStack.has(neighbor)) {
+        lowLink = Math.min(lowLink, neighborIndex);
       }
     }
 
-    if (lowLinks.get(v) === indices.get(v)) {
-      const scc = new Set<string>();
-      let w: string;
-      do {
-        w = stack.pop()!;
-        onStack.delete(w);
-        scc.add(w);
-      } while (w !== v);
+    if (lowLink === nodeIndex) {
+      const component = new Set(stack.splice(stack.lastIndexOf(node)));
 
-      if (scc.size > 1) {
-        sccs.push(scc);
-      }
+      for (const member of component) onStack.delete(member);
+      if (component.size > 1) components.push(component);
     }
+
+    return lowLink;
   };
 
-  for (const v of graph.keys()) {
-    if (!indices.has(v)) {
-      strongConnect(v);
-    }
+  for (const node of graph.keys()) {
+    if (!indices.has(node)) strongConnect(node);
   }
 
-  return sccs;
-};
+  return components;
+}
 
 // MAP TRANSFORMATION
 
-const sccsToMap = (sccs: SCC[]): CircularDependencyMap =>
-  sccs.reduce((map, scc) => {
-    const members = Array.from(scc);
+const componentsToMap = (
+  components: StronglyConnectedComponent[],
+): CircularDependencyMap =>
+  components.reduce((map, component) => {
+    const members = Array.from(component);
     return members.reduce(
-      (acc, member) => acc.set(member, new Set(members.filter(m => m !== member))),
+      (acc, member) => acc.set(member, new Set(members.filter(it => it !== member))),
       map,
     );
   }, new Map<string, Set<string>>());

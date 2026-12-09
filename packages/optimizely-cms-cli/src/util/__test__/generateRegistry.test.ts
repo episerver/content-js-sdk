@@ -1,7 +1,7 @@
 import { describe, it, test, expect } from 'vitest';
 import { posix } from 'node:path';
 import { generateRegistryCode } from '../generate.js';
-import { Manifest } from '../manifest.js';
+import type { Manifest } from '../manifest.js';
 import { manifestContentType } from '../../__test__/helpers.js';
 
 const manifest: Manifest = {

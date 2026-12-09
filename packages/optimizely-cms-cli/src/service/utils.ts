@@ -272,9 +272,7 @@ export const findMetaData = async (
   };
 };
 
-/**
- * Reads and parses the Optimizely CMS configuration file.
- */
+/** Reads and parses the Optimizely CMS configuration file. */
 export const readFromPath = async (configPath: string): Promise<ConfigSettings> => {
   try {
     const { default: config } = await import(configPath);
@@ -370,14 +368,20 @@ const REQUIRED_HOST_FIELDS: Array<keyof Pick<ApplicationHostType, 'authority'>> 
   'authority',
 ];
 
-function validateApplication(app: ApplicationsType, applicationIndex: number): void {
-  for (const field of REQUIRED_APPLICATION_FIELDS) {
-    validateRequiredStringField(app[field], field, 'applications', applicationIndex);
+function validateApplication(app: ApplicationsType, index: number): void {
+  for (const fieldName of REQUIRED_APPLICATION_FIELDS) {
+    validateRequiredStringField(app[fieldName], {
+      fieldName,
+      context: 'applications',
+      index,
+    });
   }
 
   for (const [hostIndex, host] of (app.hosts ?? []).entries()) {
-    for (const field of REQUIRED_HOST_FIELDS) {
-      validateRequiredStringField(host[field], field, 'hosts', hostIndex);
+    for (const fieldName of REQUIRED_HOST_FIELDS) {
+      const location = { fieldName, context: 'hosts', index: hostIndex };
+
+      validateRequiredStringField(host[fieldName], location);
     }
   }
 }

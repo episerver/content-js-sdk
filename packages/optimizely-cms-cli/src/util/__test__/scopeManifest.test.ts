@@ -38,7 +38,7 @@ const manifest: Parameters<typeof scopeManifest>[0] = {
   ],
 };
 
-const keysOf = (items: { key: string }[]) => items.map(it => it.key);
+const keysOf = (items: Array<{ key: string }>) => items.map(it => it.key);
 
 describe('parseOnlyKeys', () => {
   it('returns undefined when the flag is not passed', () => {

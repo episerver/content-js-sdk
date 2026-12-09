@@ -5,7 +5,7 @@
  * They're based on SDK types but adapted for the generator's expectations.
  */
 
-import { ContentTypes, Properties, DisplayTemplates } from '@optimizely/cms-sdk';
+import type { ContentTypes, Properties, DisplayTemplates } from '@optimizely/cms-sdk';
 
 /** Manifest - the JSON accepted/returned by the API */
 export type Manifest = {
@@ -13,7 +13,7 @@ export type Manifest = {
   displayTemplates?: ManifestDisplayTemplate[];
 };
 
-export type JSONContent = ManifestContentType | ManifestDisplayTemplate;
+export type JsonContent = ManifestContentType | ManifestDisplayTemplate;
 export const SupportedFunctionTypes = [
   'contentType',
   'contract',
@@ -36,7 +36,7 @@ export type ManifestDisplayTemplate = DisplayTemplates.DisplayTemplateVariant & 
  * Content Type (API format)
  * Based on SDK's AnyContentType but adapted for API serialization:
  * - mayContainTypes uses string[] instead of ContentType<T>[] | string[]
- * - properties uses our adapted ContentTypeProperties.All
+ * - properties uses our adapted ManifestProperty
  * - compositionBehaviors added as optional (only on ComponentContentType in SDK, but needed at API level)
  * - contracts replaces extends and uses only the key of the contract
  */
@@ -45,109 +45,95 @@ export type ManifestContentType = Omit<
   'mayContainTypes' | 'properties' | 'extends' | 'baseType'
 > & {
   mayContainTypes?: string[];
-  properties?: Record<string, ContentTypeProperties.All>;
-  compositionBehaviors?: ('sectionEnabled' | 'elementEnabled')[];
+  properties?: Record<string, ManifestProperty>;
+  compositionBehaviors?: Array<'sectionEnabled' | 'elementEnabled'>;
   baseType?: string;
   contracts?: string[];
   isContract?: boolean;
 };
 
-/**
- * Content Type Properties namespace
- * Wraps SDK property types with generator-compatible enum structure
- */
-export namespace ContentTypeProperties {
-  // Base property type
-  export type Base = {
-    format?: string;
-    displayName?: string;
-    description?: string;
-    isRequired?: boolean;
-    isLocalized?: boolean;
-    group?: string;
-    sortOrder?: number;
-    indexingType?: string;
-    displayMode?: string;
-  };
+// PROPERTIES
+// SDK property types, with the enum and type-reference shapes the generator expects
 
-  // Enum wrapper type supporting multiple formats:
-  // 1. SDK format (direct array): [{ value, displayName }, ...]
-  // 2. Manifest format (wrapped array): { values: [{ value, displayName }, ...] }
-  // 3. OpenAPI format (object map): { values: { "key": "display name", ... } }
-  type EnumWrapper<T> =
-    | { value: T; displayName: string }[]
-    | { values: { value: T; displayName: string }[] }
-    | { values: { [key: string]: string } };
+type BaseProperty = {
+  format?: string;
+  displayName?: string;
+  description?: string;
+  isRequired?: boolean;
+  isLocalized?: boolean;
+  group?: string;
+  sortOrder?: number;
+  indexingType?: string;
+  displayMode?: string;
+};
 
-  // String property with wrapped enum
-  export type String = Omit<Properties.StringProperty, 'enum'> & {
-    enum?: EnumWrapper<string>;
-  };
+// Enum wrapper type supporting multiple formats:
+// 1. SDK format (direct array): [{ value, displayName }, ...]
+// 2. Manifest format (wrapped array): { values: [{ value, displayName }, ...] }
+// 3. OpenAPI format (object map): { values: { "key": "display name", ... } }
+type EnumWrapper<T> =
+  | Array<{ value: T; displayName: string }>
+  | { values: Array<{ value: T; displayName: string }> }
+  | { values: { [key: string]: string } };
 
-  // Integer property with wrapped enum
-  export type Integer = Omit<Properties.IntegerProperty, 'enum'> & {
-    enum?: EnumWrapper<number>;
-  };
+type StringProperty = Omit<Properties.StringProperty, 'enum'> & {
+  enum?: EnumWrapper<string>;
+};
 
-  // Float property with wrapped enum
-  export type Float = Omit<Properties.FloatProperty, 'enum'> & {
-    enum?: EnumWrapper<number>;
-  };
+type IntegerProperty = Omit<Properties.IntegerProperty, 'enum'> & {
+  enum?: EnumWrapper<number>;
+};
 
-  // Content/ContentReference properties - allowedTypes/restrictedTypes/contentType must be strings for API format
-  export type Content = Omit<
-    Properties.ContentProperty,
-    'allowedTypes' | 'restrictedTypes'
-  > & {
-    allowedTypes?: string[];
-    restrictedTypes?: string[];
-  };
+type FloatProperty = Omit<Properties.FloatProperty, 'enum'> & {
+  enum?: EnumWrapper<number>;
+};
 
-  export type ContentReference = Omit<
-    Properties.ContentReferenceProperty,
-    'allowedTypes' | 'restrictedTypes' | 'contentType'
-  > & {
-    contentType?: string;
-    allowedTypes?: string[];
-    restrictedTypes?: string[];
-  };
+// Type references (allowedTypes, restrictedTypes, contentType) are keys in the API format
+type ContentProperty = Omit<
+  Properties.ContentProperty,
+  'allowedTypes' | 'restrictedTypes'
+> & {
+  allowedTypes?: string[];
+  restrictedTypes?: string[];
+};
 
-  // Other properties can use SDK types directly
-  export type Boolean = Properties.BooleanProperty;
-  export type DateTime = Properties.DateTimeProperty;
-  export type Binary = Properties.BinaryProperty;
-  export type Url = Properties.UrlProperty;
-  export type RichText = Properties.RichTextProperty;
-  export type Json = Properties.JsonProperty;
-  export type Link = Properties.LinkProperty;
-  // Component property - contentType must be string for API format
-  export type Component = Omit<Properties.ComponentProperty<any>, 'contentType'> & {
-    contentType: string;
-  };
+type ContentReferenceProperty = Omit<
+  Properties.ContentReferenceProperty,
+  'allowedTypes' | 'restrictedTypes' | 'contentType'
+> & {
+  contentType?: string;
+  allowedTypes?: string[];
+  restrictedTypes?: string[];
+};
 
-  // Array type
-  export type Array = Base & {
-    type: 'array';
-    items: NonArray;
-    minItems?: number;
-    maxItems?: number;
-  };
+type ComponentProperty = Omit<
+  Properties.ComponentProperty<ContentTypes.AnyContentType>,
+  'contentType'
+> & {
+  contentType: string;
+};
 
-  // Union types
-  export type NonArray =
-    | String
-    | Content
-    | Binary
-    | Boolean
-    | DateTime
-    | Float
-    | Integer
-    | Url
-    | ContentReference
-    | RichText
-    | Json
-    | Link
-    | Component;
+type NonArrayProperty =
+  | StringProperty
+  | ContentProperty
+  | Properties.BinaryProperty
+  | Properties.BooleanProperty
+  | Properties.DateTimeProperty
+  | FloatProperty
+  | IntegerProperty
+  | Properties.UrlProperty
+  | ContentReferenceProperty
+  | Properties.RichTextProperty
+  | Properties.JsonProperty
+  | Properties.LinkProperty
+  | ComponentProperty;
 
-  export type All = Array | NonArray;
-}
+type ArrayProperty = BaseProperty & {
+  type: 'array';
+  items: NonArrayProperty;
+  minItems?: number;
+  maxItems?: number;
+};
+
+/** A content type property in the API format */
+export type ManifestProperty = ArrayProperty | NonArrayProperty;

@@ -8,7 +8,11 @@ import {
   generateManifestFilePath,
   generateRegistryFilePath,
 } from '../generate.js';
-import { Manifest, ManifestContentType, ManifestDisplayTemplate } from '../manifest.js';
+import type {
+  Manifest,
+  ManifestContentType,
+  ManifestDisplayTemplate,
+} from '../manifest.js';
 import { manifestContentType } from '../../__test__/helpers.js';
 
 const mockContract: ManifestContentType = {
@@ -391,17 +395,17 @@ describe('generateContentCode - edge cases', () => {
           contentType: 'ImageElement',
           allowedTypes: [],
           restrictedTypes: [],
-        } as any,
+        },
         video: {
           type: 'contentReference',
           allowedTypes: ['_video'],
           restrictedTypes: [],
-        } as any,
+        },
         unconstrained: {
           type: 'contentReference',
           allowedTypes: [],
           restrictedTypes: [],
-        } as any,
+        },
       },
     };
 
@@ -436,7 +440,7 @@ describe('generateContentCode - edge cases', () => {
           type: 'dateTime',
           displayName: 'Starttid',
           description: 'She said, "What a beautiful day!"',
-        } as any,
+        },
       },
     };
 
@@ -455,7 +459,7 @@ describe('generateContentCode - edge cases', () => {
         Info: {
           type: 'string',
           description: "it's a beautiful day",
-        } as any,
+        },
       },
     };
 

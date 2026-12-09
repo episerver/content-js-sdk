@@ -573,7 +573,9 @@ unavoidable, for example in a test double, add a comment saying why.
 Type assertions (`as`) and non-null assertions (`!`) bypass the compiler. Prefer runtime
 checks (`if`, `in`, `instanceof`, type guards). When an assertion is needed, add a comment
 explaining why it is safe. Never use `<Type>value` syntax. Annotate object literals
-(`const config: Config = {...}`) rather than asserting them (`{...} as Config`).
+(`const config: Config = {...}`) rather than asserting them (`{...} as Config`). Tests
+may assert object literals to build deliberately invalid input, preferably `as never`
+over `as any`.
 
 ```ts
 // Avoid

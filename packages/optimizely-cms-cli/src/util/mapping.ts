@@ -1,7 +1,7 @@
-import { ManifestContentType } from './manifest.js';
+import type { ManifestContentType } from './manifest.js';
 import { extractKeyName } from '../service/utils.js';
 import { isKeyInvalid } from './validate.js';
-import { ContentTypes } from '@optimizely/cms-sdk';
+import type { ContentTypes } from '@optimizely/cms-sdk';
 
 /**
  * Normalizes the `mayContainTypes` field of a content type object.
@@ -15,8 +15,9 @@ export const normalizeMayContainTypes = (
   const { mayContainTypes, key, ...rest } = contentType;
 
   if (!Array.isArray(mayContainTypes)) {
-    if (CONTAINER_BASE_TYPES.includes(contentType.baseType))
+    if (CONTAINER_BASE_TYPES.includes(contentType.baseType)) {
       return { ...rest, key, mayContainTypes: ['*'] };
+    }
     return { ...rest, key };
   }
 
@@ -28,23 +29,30 @@ export const normalizeMayContainTypes = (
   mayContainTypes.forEach((entry: any) => {
     const extractedKey = extractKeyName(entry, key);
 
-    if (shouldValidateKey(extractedKey) && allowedKeys && !allowedKeys.has(extractedKey))
+    if (
+      shouldValidateKey(extractedKey) &&
+      allowedKeys &&
+      !allowedKeys.has(extractedKey)
+    ) {
       invalid.push(extractedKey);
+    }
     if (seen.has(extractedKey)) duplicates.push(extractedKey);
     else seen.add(extractedKey);
 
     normalized.push(extractedKey);
   });
 
-  if (duplicates.length > 0)
+  if (duplicates.length > 0) {
     throw new Error(
       `❌ [optimizely-cms-cli] Duplicate entries in mayContainTypes for content type "${contentType.key}": ${duplicates.join(', ')}`,
     );
+  }
 
-  if (invalid.length > 0)
+  if (invalid.length > 0) {
     throw new Error(
       `❌ [optimizely-cms-cli] Invalid mayContainTypes for content type "${contentType.key}". Unknown content types: ${invalid.join(', ')}`,
     );
+  }
 
   return {
     ...rest,
@@ -85,10 +93,11 @@ const transformProperty = (property: any, parentKey: string): any => {
  * Throws an error if the key is invalid.
  */
 export const validateContentTypeKey = (key: string): void => {
-  if (isKeyInvalid(key))
+  if (isKeyInvalid(key)) {
     throw new Error(
       `❌ [optimizely-cms-cli] Invalid content type key: "${key}". Keys must be alphanumeric and cannot start with a special character or number.`,
     );
+  }
 };
 
 const handleComponentType = (property: any): any =>
@@ -103,14 +112,16 @@ const handleArrayType = (property: any): any => {
 
   if (itemType === 'link') return { ...property, format: 'LinkCollection' };
 
-  if (itemType === 'component' && property.items.contentType?.key)
+  if (itemType === 'component' && property.items.contentType?.key) {
     return {
       ...property,
       items: { ...property.items, contentType: property.items.contentType.key },
     };
+  }
 
-  if (itemType === 'contentReference')
+  if (itemType === 'contentReference') {
     return { ...property, items: transformContentReference(property.items) };
+  }
 
   return property;
 };
@@ -132,8 +143,9 @@ const hasContentTypeWithKey = (obj: any): boolean =>
 const mapAllowedRestrictedTypes = (updatedValue: any, parentKey: string): any => {
   const value = { ...updatedValue };
 
-  if (value.type === 'array' && value.items)
+  if (value.type === 'array' && value.items) {
     value.items = mapAllowedRestrictedTypes(value.items, parentKey);
+  }
 
   if (['contentReference', 'content'].includes(value.type)) {
     if (Array.isArray(value.allowedTypes)) {
