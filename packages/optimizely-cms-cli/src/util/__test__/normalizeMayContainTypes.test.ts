@@ -56,7 +56,7 @@ describe('normalizeMayContainTypes', () => {
       key: 'example',
       displayName: 'Example',
       baseType: '_section',
-    } as never);
+    });
 
     const result = normalizeMayContainTypes(input);
 
