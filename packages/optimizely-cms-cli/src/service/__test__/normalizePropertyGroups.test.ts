@@ -1,8 +1,9 @@
 import { describe, it, test, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { MockInstance } from 'vitest';
 import { normalizePropertyGroups } from '../utils.js';
 
 describe('normalizePropertyGroups', () => {
-  let consoleWarnSpy: any;
+  let consoleWarnSpy: MockInstance;
 
   beforeEach(() => {
     consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -138,9 +139,7 @@ describe('normalizePropertyGroups', () => {
   });
 
   it('should throw error if propertyGroups is not an array', () => {
-    expect(() => normalizePropertyGroups({} as any)).toThrow(
-      'propertyGroups must be an array',
-    );
+    expect(() => normalizePropertyGroups({})).toThrow('propertyGroups must be an array');
   });
 
   it('should handle empty array', () => {

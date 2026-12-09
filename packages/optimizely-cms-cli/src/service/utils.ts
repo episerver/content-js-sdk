@@ -15,8 +15,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import type {
   ApplicationHostType,
   ApplicationsType,
+  BuildConfig,
 } from '@optimizely/cms-sdk/buildConfig';
 import { validateRequiredStringField } from '../util/validate.js';
+import { OptimizelyCliError } from './error.js';
 
 // TYPES
 
@@ -49,16 +51,32 @@ export type FoundContentType = {
 export type ContentTypeMeta = Pick<FoundContentType, 'contentType' | 'path'>;
 export type DisplayTemplateMeta = Pick<FoundContentType, 'displayTemplates' | 'path'>;
 
+/** Settings read from the config file; unvalidated, since the file is user JavaScript */
+export type ConfigSettings = {
+  componentPaths?: BuildConfig['components'];
+  propertyGroups?: BuildConfig['propertyGroups'];
+  applications?: BuildConfig['applications'];
+  content?: BuildConfig['content'];
+  locale?: BuildConfig['locale'];
+};
+
+type FileMetaData = {
+  contentTypes: AnyContentType[];
+  displayTemplates: DisplayTemplate[];
+  contracts: ContentTypes.Contract[];
+};
+
+type RawPropertyGroup = { key?: unknown; displayName?: unknown; sortOrder?: unknown };
+
 // UTILITY FUNCTIONS
 
 const unique = <T>(array: T[]): T[] => [...new Set(array)];
 
 // METADATA EXTRACTION
 
-const cleanType = <T extends Record<string, any>>(obj: T): T => {
-  if (obj === null) return obj;
+const cleanType = <T extends object>(obj: T): T => {
+  const { __type, tag, ...cleaned } = obj as Record<string, unknown>;
 
-  const { __type, tag, ...cleaned } = obj;
   return cleaned as T;
 };
 
@@ -112,7 +130,7 @@ export const compileAndImport = async (
   inputName: string,
   cwdUrl: string,
   outDir: string,
-) => {
+): Promise<Record<string, unknown>> => {
   const cwdPath = fileURLToPath(cwdUrl);
   const outPath = path.join(outDir, `${inputName}.js`);
 
@@ -125,11 +143,10 @@ export const compileAndImport = async (
   });
 
   try {
-    const outUrl = pathToFileURL(outPath).href;
-    return import(outUrl);
-  } catch (err) {
-    throw new Error(
-      `Error when importing the file at path "${outPath}": ${(err as any).message}`,
+    return await import(pathToFileURL(outPath).href);
+  } catch (error) {
+    throw new OptimizelyCliError(
+      `Error when importing the file at path "${outPath}": ${(error as Error).message}`,
     );
   }
 };
@@ -157,7 +174,7 @@ const separatePatterns = (paths: string[]): { include: string[]; exclude: string
 
 const validatePatterns = (includePatterns: string[], excludePatterns: string[]): void => {
   if (includePatterns.length === 0 && excludePatterns.length > 0) {
-    throw new Error(
+    throw new OptimizelyCliError(
       `❌ [optimizely-cms-cli] Invalid component paths: cannot have only exclusion patterns`,
     );
   }
@@ -197,25 +214,18 @@ const printFileContent = (
 
 const processFile = async (
   file: string,
-  cwd: string,
-  tmpDir: string,
-  log: boolean,
-): Promise<{
-  contentTypes: AnyContentType[];
-  displayTemplates: DisplayTemplate[];
-  contracts: ContentTypes.Contract[];
-}> => {
+  { cwd, tmpDir, shouldLog }: { cwd: string; tmpDir: string; shouldLog: boolean },
+): Promise<FileMetaData> => {
   const loaded = await compileAndImport(file, cwd, tmpDir);
   const { contentTypeData, displayTemplateData, contractData } = extractMetaData(loaded);
+  const found = [
+    ...contentTypeData.map(it => ['Content Type', it] as const),
+    ...displayTemplateData.map(it => ['Display Template', it] as const),
+    ...contractData.map(it => ['Contract', it] as const),
+  ];
 
-  if (log) {
-    contentTypeData.forEach(contentType =>
-      printFileContent('Content Type', file, contentType),
-    );
-    displayTemplateData.forEach(template =>
-      printFileContent('Display Template', file, template),
-    );
-    contractData.forEach(contract => printFileContent('Contract', file, contract));
+  if (shouldLog) {
+    for (const [type, metaData] of found) printFileContent(type, file, metaData);
   }
 
   return {
@@ -247,37 +257,34 @@ export const findComponentFiles = async (
 export const findMetaData = async (
   componentPaths: string[],
   cwd: string,
-  { log = true } = {},
-): Promise<{
-  contentTypes: AnyContentType[];
-  displayTemplates: DisplayTemplate[];
-  contracts: ContentTypes.Contract[];
-}> => {
+  { log: shouldLog = true } = {},
+): Promise<FileMetaData> => {
   const allFiles = await findComponentFiles(componentPaths, cwd);
   const tmpDir = await mkdtemp(path.join(tmpdir(), 'optimizely-cli-'));
   const results = await Promise.all(
-    allFiles.map(file => processFile(file, cwd, tmpDir, log)),
+    allFiles.map(file => processFile(file, { cwd, tmpDir, shouldLog })),
   );
 
   return {
-    contentTypes: results.flatMap(r => r.contentTypes),
-    displayTemplates: results.flatMap(r => r.displayTemplates),
-    contracts: results.flatMap(r => r.contracts),
+    contentTypes: results.flatMap(it => it.contentTypes),
+    displayTemplates: results.flatMap(it => it.displayTemplates),
+    contracts: results.flatMap(it => it.contracts),
   };
 };
 
 /**
  * Reads and parses the Optimizely CMS configuration file.
  */
-export const readFromPath = async (configPath: string) => {
+export const readFromPath = async (configPath: string): Promise<ConfigSettings> => {
   try {
-    const config = await import(configPath);
+    const { default: config } = await import(configPath);
+
     return {
-      componentPaths: config.default['components'],
-      propertyGroups: config.default['propertyGroups'],
-      applications: config.default['applications'],
-      content: config.default['content'],
-      locale: config.default['locale'],
+      componentPaths: config.components,
+      propertyGroups: config.propertyGroups,
+      applications: config.applications,
+      content: config.content,
+      locale: config.locale,
     };
   } catch (error) {
     console.error(chalk.red('Failed to read configuration file'));
@@ -288,53 +295,46 @@ export const readFromPath = async (configPath: string) => {
 
 // PROPERTY GROUPS
 
-const isNonEmptyString = (value: any): boolean =>
+const isNonEmptyString = (value: unknown): value is string =>
   typeof value === 'string' && value.trim() !== '';
 
-const validatePropertyGroupKey = (group: any, index: number): void => {
-  if (!isNonEmptyString(group.key)) {
-    throw new Error(
+function normalizePropertyGroup(
+  group: RawPropertyGroup,
+  index: number,
+): PropertyGroupType {
+  const { key, displayName, sortOrder } = group;
+
+  if (!isNonEmptyString(key)) {
+    throw new OptimizelyCliError(
       `Error in property groups: Property group at index ${index} has an empty or missing "key" field`,
     );
   }
-};
 
-const normalizePropertyGroup = (group: any, index: number): PropertyGroupType => {
-  validatePropertyGroupKey(group, index);
+  return {
+    key,
+    displayName:
+      isNonEmptyString(displayName) ? displayName : (
+        key.charAt(0).toUpperCase() + key.slice(1)
+      ),
+    sortOrder: typeof sortOrder === 'number' ? sortOrder : index + 1,
+  };
+}
 
-  const displayName =
-    isNonEmptyString(group.displayName) ?
-      group.displayName
-    : group.key.charAt(0).toUpperCase() + group.key.slice(1);
+function deduplicatePropertyGroups(groups: PropertyGroupType[]): PropertyGroupType[] {
+  const keys = groups.map(it => it.key);
+  const isFirstOccurrence = (key: string, index: number) => keys.indexOf(key) === index;
+  const duplicates = unique(keys.filter((key, index) => !isFirstOccurrence(key, index)));
 
-  const sortOrder = typeof group.sortOrder === 'number' ? group.sortOrder : index + 1;
-
-  return { key: group.key, displayName, sortOrder };
-};
-
-const deduplicatePropertyGroups = (groups: PropertyGroupType[]): PropertyGroupType[] => {
-  const seenKeys = new Set<string>();
-  const duplicates = new Set<string>();
-  const deduplicated: PropertyGroupType[] = [];
-
-  groups.forEach(group => {
-    if (seenKeys.has(group.key)) duplicates.add(group.key);
-    else {
-      seenKeys.add(group.key);
-      deduplicated.push(group);
-    }
-  });
-
-  if (duplicates.size > 0) {
+  if (duplicates.length > 0) {
     console.warn(
       chalk.yellow(
-        `Warning: Duplicate property group keys found: ${Array.from(duplicates).join(', ')}. Keeping the first occurrence of each.`,
+        `Warning: Duplicate property group keys found: ${duplicates.join(', ')}. Keeping the first occurrence of each.`,
       ),
     );
   }
 
-  return deduplicated;
-};
+  return groups.filter((group, index) => isFirstOccurrence(group.key, index));
+}
 
 /**
  * Logs a labelled list, e.g. `Property Groups found: [SEO, Meta]`. Skips empty lists.
@@ -348,12 +348,16 @@ export const logList = (label: string, items: string[]): void => {
 /**
  * Validates and normalizes property groups, auto-generating missing fields and removing duplicates.
  */
-export const normalizePropertyGroups = (propertyGroups: any[]): PropertyGroupType[] => {
-  if (!Array.isArray(propertyGroups)) throw new Error('propertyGroups must be an array');
+export const normalizePropertyGroups = (propertyGroups: unknown): PropertyGroupType[] => {
+  if (!Array.isArray(propertyGroups)) {
+    throw new OptimizelyCliError('propertyGroups must be an array');
+  }
 
-  const normalizedGroups = propertyGroups.map(normalizePropertyGroup);
-
-  return deduplicatePropertyGroups(normalizedGroups);
+  return deduplicatePropertyGroups(
+    propertyGroups.map((group: RawPropertyGroup, index) =>
+      normalizePropertyGroup(group, index),
+    ),
+  );
 };
 
 // VALIDATORS
@@ -366,25 +370,17 @@ const REQUIRED_HOST_FIELDS: Array<keyof Pick<ApplicationHostType, 'authority'>> 
   'authority',
 ];
 
-const validateApplicationFields = (
-  app: ApplicationsType,
-  applicationIndex: number,
-): void => {
-  REQUIRED_APPLICATION_FIELDS.forEach(field => {
+function validateApplication(app: ApplicationsType, applicationIndex: number): void {
+  for (const field of REQUIRED_APPLICATION_FIELDS) {
     validateRequiredStringField(app[field], field, 'applications', applicationIndex);
-  });
-};
+  }
 
-const validateHostFields = (host: Record<string, any>, hostIndex: number): void => {
-  REQUIRED_HOST_FIELDS.forEach(field => {
-    validateRequiredStringField(host[field], field, 'hosts', hostIndex);
-  });
-};
-
-const validateApplication = (app: ApplicationsType, applicationIndex: number): void => {
-  validateApplicationFields(app, applicationIndex);
-  app.hosts?.forEach((host, hostIndex) => validateHostFields(host, hostIndex));
-};
+  for (const [hostIndex, host] of (app.hosts ?? []).entries()) {
+    for (const field of REQUIRED_HOST_FIELDS) {
+      validateRequiredStringField(host[field], field, 'hosts', hostIndex);
+    }
+  }
+}
 
 /**
  * Validates application configuration, ensuring required fields are present and properly formatted.
@@ -393,12 +389,12 @@ export const validateApplications = (
   applications: ApplicationsType[],
 ): ApplicationsType[] => {
   if (!Array.isArray(applications)) {
-    throw new Error(
+    throw new OptimizelyCliError(
       'Validation error: "applications" must be an array in the config file',
     );
   }
 
-  applications.forEach(validateApplication);
+  for (const [index, app] of applications.entries()) validateApplication(app, index);
 
   return applications;
 };
