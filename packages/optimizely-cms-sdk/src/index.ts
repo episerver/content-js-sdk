@@ -13,6 +13,14 @@ export {
   initDisplayTemplateRegistry,
 } from './model/index.js';
 
+export type {
+  ContentTypeAnnotations,
+  ComponentLabels,
+  RoleLabel,
+  IntentLabel,
+  ContentTypeLabel,
+} from './model/annotations.js';
+
 // GraphQL
 export type {
   GraphGetContentOptions,

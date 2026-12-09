@@ -1,4 +1,5 @@
 import type { AnyProperty } from './properties.js';
+import type { ContentTypeAnnotations } from './annotations.js';
 
 // Main base types
 export const MAIN_BASE_TYPES = [
@@ -32,6 +33,8 @@ type BaseContentType = {
   displayName: string;
   extends?: AnyContract | AnyContract[];
   properties?: PropertiesRecord;
+  /** Instructions and labels for AI agents. Synced to Opal, not to the CMS */
+  annotations?: ContentTypeAnnotations;
 };
 
 /** Represents the required values to be provided to make a Contract type */
