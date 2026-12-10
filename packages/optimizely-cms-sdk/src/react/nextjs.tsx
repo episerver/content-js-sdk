@@ -1,6 +1,8 @@
 'use client';
 
-// @ts-expect-error -- next/navigation (optional peer) does not resolve under this package's moduleResolution
+// next/navigation (optional peer) resolves in the CJS build but not the ESM one
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment -- see above
+// @ts-ignore
 import { useRouter } from 'next/navigation';
 import { PreviewComponent } from './client.js';
 import { useTransition, type JSX, type ReactNode } from 'react';

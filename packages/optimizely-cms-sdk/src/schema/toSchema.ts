@@ -36,11 +36,14 @@ export type ParseResult<T> = ParseSuccess<T> | ParseFailure;
  * Contains the full list of {@link ValidationError}s.
  */
 export class SchemaValidationError extends Error {
-  constructor(readonly errors: ValidationError[]) {
+  readonly errors: ValidationError[];
+
+  constructor(errors: ValidationError[]) {
     super(
       `Validation failed with ${errors.length} error(s):\n${errors.map(e => `  [${e.path.join('.')}] ${e.message}`).join('\n')}`,
     );
     this.name = 'SchemaValidationError';
+    this.errors = errors;
   }
 }
 
@@ -54,7 +57,11 @@ export class SchemaValidationError extends Error {
  * @typeParam T - The inferred data shape of the content type (via {@link ContentProps}).
  */
 export class Schema<T = unknown> {
-  constructor(private readonly validate: (data: unknown) => ValidationError[]) {}
+  private readonly validate: (data: unknown) => ValidationError[];
+
+  constructor(validate: (data: unknown) => ValidationError[]) {
+    this.validate = validate;
+  }
 
   /**
    * Validates the data and returns it as type `T`.

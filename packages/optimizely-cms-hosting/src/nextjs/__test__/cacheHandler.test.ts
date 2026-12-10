@@ -1,4 +1,4 @@
-import { IncrementalCacheKind } from 'next/dist/server/response-cache/types.js';
+import type { IncrementalCacheKind } from 'next/dist/server/response-cache/types.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CacheHandler, { invalidatePage } from '../cacheHandler.js';
 
@@ -29,7 +29,8 @@ const PAGE_TAGS =
   '_N_T_/layout,_N_T_/[...slug]/layout,_N_T_/[...slug]/page,_N_T_/en/about';
 
 const pageContext: GetContext = {
-  kind: IncrementalCacheKind.APP_PAGE,
+  // A const enum, which isolatedModules can't read at runtime
+  kind: 'APP_PAGE' as IncrementalCacheKind.APP_PAGE,
   isFallback: false,
 };
 const pageSetContext: SetContext = {
@@ -42,7 +43,7 @@ const page = (tags = PAGE_TAGS) =>
     headers: { 'x-next-cache-tags': tags },
   }) as unknown as CacheValue;
 const fetchContext = (tags: string[]): GetContext => ({
-  kind: IncrementalCacheKind.FETCH,
+  kind: 'FETCH' as IncrementalCacheKind.FETCH,
   tags,
   softTags: [],
 });

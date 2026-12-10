@@ -43,8 +43,11 @@ export const respondByPath = (
 
 /** Thrown by the mocked `process.exit` so the command flow stops where the real one would */
 export class ExitError extends Error {
-  constructor(readonly code?: string | number | null) {
+  readonly code?: string | number | null;
+
+  constructor(code?: string | number | null) {
     super(`process.exit(${code})`);
+    this.code = code;
   }
 }
 

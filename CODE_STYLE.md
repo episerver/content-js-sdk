@@ -806,7 +806,9 @@ function graphUrl(platform: Platform): string {
 
 Prefer functions and plain objects to classes. When a class is the right tool, use `private`
 rather than `#private`, `readonly` for fields assigned only in the constructor, and leave
-out `public`.
+out `public`. Declare fields in the class body, not as constructor parameter properties
+(`constructor(private readonly x)`). The `erasableSyntaxOnly` compiler option rejects them,
+along with `enum` and `namespace`.
 
 ### §6.13 Spread
 
