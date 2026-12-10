@@ -138,4 +138,11 @@ export const adsErrors = {
       this.owner = owner;
     }
   },
+  MissingAdsConnection: class MissingAdsConnection extends Errors.CLIError {
+    constructor(missing: string[]) {
+      super(
+        `Opal (ADS) connection not configured. Define the environment variables: ${missing.map(name => `\`${name}\``).join(', ')}`,
+      );
+    }
+  },
 };

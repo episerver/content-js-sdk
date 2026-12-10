@@ -73,6 +73,9 @@
       "init": "./dist/hooks/init/logo"
     },
     "topics": {
+      "annotations": {
+        "description": "Push component instructions and labels to Opal (ADS)"
+      },
       "config": {
         "description": "Manage content type definitions and sync with CMS"
       },

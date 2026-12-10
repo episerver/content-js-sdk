@@ -2,7 +2,8 @@
 
 import Conf from 'conf';
 import { z } from 'zod';
-import { credentialErrors, hostingErrors } from './error.js';
+import { adsErrors, credentialErrors, hostingErrors } from './error.js';
+import type { AdsConnection } from './ads/annotationClient.js';
 
 const CmsSettingsSchema = z.record(
   z.string(),
@@ -58,4 +59,22 @@ export function readHostingCredentials(): HostingCredentials {
   return Object.fromEntries(
     Object.entries(HOSTING_ENV_VARS).map(([key, envVar]) => [key, process.env[envVar]]),
   ) as HostingCredentials;
+}
+
+const ADS_ENV_VARS = {
+  gatewayUrl: 'OPTIMIZELY_ADS_API_URL',
+  token: 'OPTIMIZELY_ADS_TOKEN',
+  instanceId: 'OPTIMIZELY_ADS_INSTANCE_ID',
+  sourceId: 'OPTIMIZELY_ADS_SOURCE_ID',
+} as const;
+
+/** Read the Opal (ADS) connection used to push annotations from environment variables */
+export function readAdsConnection(): AdsConnection {
+  const missing = Object.values(ADS_ENV_VARS).filter(envVar => !process.env[envVar]);
+
+  if (missing.length > 0) throw new adsErrors.MissingAdsConnection(missing);
+
+  return Object.fromEntries(
+    Object.entries(ADS_ENV_VARS).map(([key, envVar]) => [key, process.env[envVar]]),
+  ) as AdsConnection;
 }
