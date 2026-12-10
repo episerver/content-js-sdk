@@ -9,8 +9,7 @@ import jsdoc from 'eslint-plugin-jsdoc';
 import preferArrowFunctions from 'eslint-plugin-prefer-arrow-functions';
 import tseslint from 'typescript-eslint';
 
-// Switch to 'error' once the existing code follows the guide
-const LEVEL = 'warn';
+const LEVEL = 'error';
 
 const SOURCE_FILES = ['packages/*/src/**/*.{ts,tsx}'];
 const UNPREFIXED_BUILTINS = builtinModules.filter(
