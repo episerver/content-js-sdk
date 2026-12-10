@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach, vi } from 'vitest';
+import { type MockInstance, describe, test, expect, beforeEach, vi } from 'vitest';
 import { GraphClient } from '../index.js';
 import { contentType, initContentTypeRegistry } from '../../model/index.js';
 import { getVariationClause, getVariationMode } from '../filters.js';
@@ -6,7 +6,7 @@ import { createMultipleContentQuery } from '../createQuery.js';
 
 describe('variation filters', () => {
   let client: GraphClient;
-  let mockRequest: any;
+  let mockRequest: MockInstance<GraphClient['request']>;
 
   beforeEach(() => {
     initContentTypeRegistry([

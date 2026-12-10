@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { contentType, contract, initContentTypeRegistry } from '../../model/index.js';
-import { createFragment } from '../createQuery.js';
+import { createFragment } from '../createFragment.js';
 
 // Mirrors the namespaced entries in templates/alloy/src/content-types/manifest.ts.
 // Namespaced keys (graph:, globalcontract:) must strip to bare GraphQL type names.
-const graphcmp_AssetLabelGroupCT = contentType({
+const AssetLabelGroupType = contentType({
   key: 'graph:cmp_AssetLabelGroup',
   displayName: 'cmp_AssetLabelGroup',
   baseType: '_component',
@@ -14,7 +14,7 @@ const graphcmp_AssetLabelGroupCT = contentType({
   },
 });
 
-const globalcontract_MetadataCT = contentType({
+const MetadataType = contentType({
   key: 'globalcontract:_Metadata',
   displayName: '_Metadata',
   baseType: '_component',
@@ -26,14 +26,14 @@ const globalcontract_MetadataCT = contentType({
   },
 });
 
-const globalcontract_ItemContract = contract({
+const ItemContract = contract({
   key: 'globalcontract:_Item',
   displayName: '_Item',
   properties: {
     _id: { type: 'string', isRequired: true, group: 'Content', displayMode: 'hidden' },
     _itemMetadata: {
       type: 'component',
-      contentType: globalcontract_MetadataCT,
+      contentType: MetadataType,
       group: 'Content',
       displayMode: 'hidden',
     },
@@ -42,7 +42,7 @@ const globalcontract_ItemContract = contract({
 
 describe('manifest namespace prefixes', () => {
   it('graph: contentType -> bare cmp_ fragment', () => {
-    initContentTypeRegistry([graphcmp_AssetLabelGroupCT]);
+    initContentTypeRegistry([AssetLabelGroupType]);
     const { fragments } = createFragment('graph:cmp_AssetLabelGroup');
     expect(fragments).toMatchInlineSnapshot(`
       [
@@ -52,7 +52,7 @@ describe('manifest namespace prefixes', () => {
   });
 
   it('globalcontract: contract -> _I interface fragment', () => {
-    initContentTypeRegistry([globalcontract_ItemContract, globalcontract_MetadataCT]);
+    initContentTypeRegistry([ItemContract, MetadataType]);
     const { fragments } = createFragment('globalcontract:_Item');
     expect(fragments).toMatchInlineSnapshot(`
       [

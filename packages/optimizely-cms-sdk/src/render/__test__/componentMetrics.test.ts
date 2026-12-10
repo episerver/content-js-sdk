@@ -3,6 +3,8 @@ import type { ObservableCallback } from '@opentelemetry/api';
 import { config, getGraphConfig } from '../../graph/index.js';
 import { ComponentRegistry } from '../componentRegistry.js';
 import { startComponentResolveSpan } from '../../telemetry/spans.js';
+import type * as meterModule from '../../telemetry/meter.js';
+import type * as spansModule from '../../telemetry/spans.js';
 
 const instruments = vi.hoisted(() => ({
   histogram: { record: vi.fn() },
@@ -11,7 +13,7 @@ const instruments = vi.hoisted(() => ({
 }));
 
 vi.mock('../../telemetry/meter.js', async importOriginal => ({
-  ...(await importOriginal<typeof import('../../telemetry/meter.js')>()),
+  ...(await importOriginal<typeof meterModule>()),
   getMeter: () => ({
     createHistogram: () => instruments.histogram,
     createCounter: () => instruments.counter,
@@ -22,7 +24,8 @@ vi.mock('../../telemetry/meter.js', async importOriginal => ({
   }),
 }));
 
-vi.mock('../../telemetry/spans.js', () => ({
+vi.mock('../../telemetry/spans.js', async importOriginal => ({
+  ...(await importOriginal<typeof spansModule>()),
   startComponentResolveSpan: vi.fn(),
 }));
 
@@ -32,7 +35,7 @@ const registry = new ComponentRegistry({ Hero: 'HeroComponent' });
 // Runs the metric reader's collection and returns the lookup observations
 const collect = () => {
   const observer = { observe: vi.fn() };
-  instruments.lookupCallbacks.forEach(callback => callback(observer));
+  for (const callback of instruments.lookupCallbacks) void callback(observer);
   return observer.observe;
 };
 
@@ -45,7 +48,7 @@ describe('component lookup metrics', () => {
   beforeEach(() => {
     collect();
     vi.clearAllMocks();
-    vi.mocked(startComponentResolveSpan).mockReturnValue(span as any);
+    vi.mocked(startComponentResolveSpan).mockReturnValue(span as never);
   });
 
   test('are recorded by default, deferred until collection', () => {

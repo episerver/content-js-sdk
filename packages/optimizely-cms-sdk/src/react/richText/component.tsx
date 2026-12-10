@@ -1,5 +1,9 @@
-import React from 'react';
-import { generateDefaultElements, generateDefaultLeafs, type RichTextProps } from './lib.js';
+import type React from 'react';
+import {
+  generateDefaultElements,
+  generateDefaultLeafs,
+  type RichTextProps,
+} from './lib.js';
 import { resolveRichTextNodes } from '../../components/richText/renderer.js';
 import { createReactRenderer } from './renderer.js';
 

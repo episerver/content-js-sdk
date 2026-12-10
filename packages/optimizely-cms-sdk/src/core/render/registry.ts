@@ -8,7 +8,8 @@
  * @module
  */
 
-import { ComponentRegistry, ComponentResolverOrObject } from '../../render/componentRegistry.js';
+import type { ComponentResolverOrObject } from '../../render/componentRegistry.js';
+import { ComponentRegistry } from '../../render/componentRegistry.js';
 import { addToContentTypeRegistry } from '../../model/contentTypeRegistry.js';
 import { FormContentTypes } from '../../model/formContentTypes.js';
 import { mapFormHandlersToContentTypes, type FormHandlers } from '../forms/setup.js';
@@ -31,7 +32,7 @@ let formComponents: Record<string, unknown> = {};
 /** Registers the application's components. */
 export function initComponentRegistry(options: {
   resolver: ComponentResolverOrObject<unknown>;
-}) {
+}): void {
   componentRegistry = new ComponentRegistry(options.resolver);
 }
 
@@ -40,7 +41,7 @@ export function initComponentRegistry(options: {
  *
  * @param handlers Form component handlers mapped by display name
  */
-export function initForms<C>(handlers: FormHandlers<C>) {
+export function initForms<TComponent>(handlers: FormHandlers<TComponent>): void {
   addToContentTypeRegistry(FormContentTypes);
   formComponents = { ...formComponents, ...mapFormHandlersToContentTypes(handlers) };
   formComponentRegistry = new ComponentRegistry(formComponents);
@@ -51,24 +52,24 @@ export const hasComponentRegistry = (): boolean =>
   !!componentRegistry || !!formComponentRegistry;
 
 /** Options for a component lookup. */
-export type ResolveComponentOptions<C> = {
+export type ResolveComponentOptions<TComponent> = {
   tag?: string;
   /** Looked up instead of both global registries, so bindings sharing a host stay apart. */
-  registry?: ComponentRegistry<C>;
+  registry?: ComponentRegistry<TComponent>;
 };
 
 /**
  * Looks a component up in `options.registry` when given, otherwise in the
  * application's registry, then in the forms one.
  */
-export function resolveComponent<C>(
+export function resolveComponent<TComponent>(
   contentType: string,
-  { registry, ...options }: ResolveComponentOptions<C> = {},
-): C | undefined {
+  { registry, ...options }: ResolveComponentOptions<TComponent> = {},
+): TComponent | undefined {
   if (registry) return registry.getComponent(contentType, options);
 
   return (componentRegistry?.getComponent(contentType, options) ??
-    formComponentRegistry?.getComponent(contentType, options)) as C | undefined;
+    formComponentRegistry?.getComponent(contentType, options)) as TComponent | undefined;
 }
 
 /**
@@ -76,7 +77,7 @@ export function resolveComponent<C>(
  *
  * @internal Exists for tests, which would otherwise leak registrations between cases.
  */
-export function resetComponentRegistry() {
+export function resetComponentRegistry(): void {
   componentRegistry = undefined;
   formComponentRegistry = undefined;
   formComponents = {};

@@ -1,23 +1,23 @@
-import { contentType, type ContentProps } from "@optimizely/cms-sdk";
+import { contentType, type ContentProps } from '@optimizely/cms-sdk';
 import { RichText } from '@optimizely/cms-sdk/react/richText';
-import { getPreviewUtils } from "@optimizely/cms-sdk/react/server";
+import { getPreviewUtils } from '@optimizely/cms-sdk/react/server';
 
 export const ArticleContentType = contentType({
-  key: "Article",
-  displayName: "Article page",
-  baseType: "_page",
+  key: 'Article',
+  displayName: 'Article page',
+  baseType: '_page',
   properties: {
     heading: {
-      displayName: "The Headline",
-      type: "string",
+      displayName: 'The Headline',
+      type: 'string',
     },
     subtitle: {
-      type: "string",
-      displayName: "Subtitle",
+      type: 'string',
+      displayName: 'Subtitle',
     },
     body: {
-      displayName: "Body",
-      type: "richText",
+      displayName: 'Body',
+      type: 'richText',
     },
   },
 });

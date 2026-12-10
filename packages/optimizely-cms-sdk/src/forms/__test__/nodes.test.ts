@@ -96,7 +96,9 @@ describe('partitionFormNodes', () => {
   });
 
   test('finds buttons nested several levels down', () => {
-    const tree = [row('r1', [row('c1', [component('submit', 'OptiFormsSubmitElement')])])];
+    const tree = [
+      row('r1', [row('c1', [component('submit', 'OptiFormsSubmitElement')])]),
+    ];
 
     const { content, buttons } = partitionFormNodes(tree);
 
@@ -119,13 +121,21 @@ describe('partitionFormNodes', () => {
   });
 
   test('keeps a node whose children are not an array as content', () => {
-    const node = { ...base, key: 'r1', nodeType: 'row', nodes: null } as unknown as ExperienceNode;
+    const node = {
+      ...base,
+      key: 'r1',
+      nodeType: 'row',
+      nodes: null,
+    } as unknown as ExperienceNode;
 
     expect(partitionFormNodes([node])).toEqual({ content: [node], buttons: [] });
   });
 
   test('keeps a component node without a component as content', () => {
-    const node = { ...component('empty', 'x'), component: null } as unknown as ExperienceNode;
+    const node = {
+      ...component('empty', 'x'),
+      component: null,
+    } as unknown as ExperienceNode;
 
     expect(isFormButtonNode(node)).toBe(false);
     expect(partitionFormNodes([node])).toEqual({ content: [node], buttons: [] });

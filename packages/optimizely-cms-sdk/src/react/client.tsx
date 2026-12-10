@@ -13,7 +13,7 @@ import {
 
 export type { NavigateCallback };
 
-export interface PreviewComponentProps {
+export type PreviewComponentProps = {
   /**
    * Custom navigation handler. If not provided, uses window.location.replace.
    * @example Next.js
@@ -54,7 +54,7 @@ export interface PreviewComponentProps {
    * @default the host the CMS communication injector script loads from
    */
   cmsUrl?: string;
-}
+};
 
 /**
  * Listens for Optimizely CMS content saved events and triggers navigation/refresh,
@@ -63,7 +63,7 @@ export interface PreviewComponentProps {
 export const PreviewComponent: FunctionComponent<
   PropsWithChildren<PreviewComponentProps>
 > = ({ onNavigate, refreshTimeout = 50, children, busy = false, cmsUrl }) => {
-  const [showMask, setShowMask] = useState<boolean>(false);
+  const [isMaskVisible, setIsMaskVisible] = useState<boolean>(false);
 
   const [listener] = useState(createContentSavedListener);
 
@@ -73,12 +73,12 @@ export const PreviewComponent: FunctionComponent<
     listener.update({
       onNavigate,
       refreshTimeout,
-      onBusyChange: setShowMask,
+      onBusyChange: setIsMaskVisible,
       cmsUrl,
     });
   });
 
   useEffect(() => listener.start(), [listener]);
 
-  return (showMask || busy) && children ? <>{children}</> : null;
+  return (isMaskVisible || busy) && children ? <>{children}</> : null;
 };

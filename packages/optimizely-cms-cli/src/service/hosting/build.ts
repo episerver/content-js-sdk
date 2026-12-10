@@ -15,11 +15,11 @@ export function buildProject(dir: string, packageManager: PackageManager): Promi
     child.stderr.on('data', chunk => output.push(chunk));
     child.on('error', reject);
     child.on('close', code =>
-      code === 0 ?
-        resolve()
-      : reject(
+      code === 0 ? resolve() : (
+        reject(
           new hostingErrors.BuildFailed(command, code, Buffer.concat(output).toString()),
-        ),
+        )
+      ),
     );
   });
 }

@@ -1,4 +1,5 @@
-import { trace, Tracer, Span, SpanStatusCode, type Context } from '@opentelemetry/api';
+import type { Tracer, Span } from '@opentelemetry/api';
+import { trace, SpanStatusCode, type Context } from '@opentelemetry/api';
 import { SDK_VERSION } from '../generated/version.js';
 
 // SDK instrumentation identity
@@ -33,9 +34,7 @@ let tracer: Tracer | null = null;
  * @returns The SDK's tracer instance
  */
 export const getTracer = (): Tracer => {
-  if (!tracer) {
-    tracer = trace.getTracer(INSTRUMENTATION_NAME, SDK_VERSION);
-  }
+  tracer ??= trace.getTracer(INSTRUMENTATION_NAME, SDK_VERSION);
   return tracer;
 };
 
@@ -90,7 +89,7 @@ export const createSpan = async <T>(
 
   // startActiveSpan makes this span current in the context
   // Any nested operations will see this as their parent
-  return tracer.startActiveSpan(name, options || {}, async span => {
+  return tracer.startActiveSpan(name, options ?? {}, async span => {
     try {
       // Execute the wrapped function
       const result = await fn(span);

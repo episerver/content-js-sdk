@@ -1,47 +1,36 @@
-import { AnyProperty } from '../model/properties.js';
+import type { AnyProperty } from '../model/properties.js';
 import { DEFAULT_MAX_FRAGMENT_THRESHOLD } from '../graph/constants.js';
 import { GraphFragmentThresholdError } from '../graph/error.js';
 
-function arePropertyConstraintsMissing(property: AnyProperty): boolean {
-  return (
-    property.type === 'content' &&
-    !(
-      ('allowedTypes' in property && property.allowedTypes?.length) ||
-      ('restrictedTypes' in property && property.restrictedTypes?.length)
-    )
+const arePropertyConstraintsMissing = (property: AnyProperty): boolean =>
+  property.type === 'content' &&
+  !(
+    ('allowedTypes' in property && property.allowedTypes?.length) ||
+    ('restrictedTypes' in property && property.restrictedTypes?.length)
   );
-}
 
-function areItemConstraintsMissing(property: AnyProperty): boolean {
-  return (
-    property.type === 'array' &&
-    !(
-      ('allowedTypes' in property.items && property.items.allowedTypes?.length) ||
-      ('restrictedTypes' in property.items && property.items.restrictedTypes?.length)
-    )
+const areItemConstraintsMissing = (property: AnyProperty): boolean =>
+  property.type === 'array' &&
+  !(
+    ('allowedTypes' in property.items && property.items.allowedTypes?.length) ||
+    ('restrictedTypes' in property.items && property.items.restrictedTypes?.length)
   );
-}
 
 /**
  * Throws if a content property has no type constraints and generated fragments exceed the threshold.
  */
 export function checkTypeConstraintIssues(
-  rootName: string,
   property: AnyProperty,
-  result: {
-    fields: string[];
-    extraFragments: string[];
-  },
-  maxThreshold: number = DEFAULT_MAX_FRAGMENT_THRESHOLD,
+  {
+    rootName,
+    extraFragments,
+    maxThreshold = DEFAULT_MAX_FRAGMENT_THRESHOLD,
+  }: { rootName: string; extraFragments: string[]; maxThreshold?: number },
 ): void {
   if (
     (arePropertyConstraintsMissing(property) || areItemConstraintsMissing(property)) &&
-    result.extraFragments.length > maxThreshold
+    extraFragments.length > maxThreshold
   ) {
-    throw new GraphFragmentThresholdError(
-      rootName,
-      result.extraFragments.length,
-      maxThreshold,
-    );
+    throw new GraphFragmentThresholdError(rootName, extraFragments.length, maxThreshold);
   }
 }

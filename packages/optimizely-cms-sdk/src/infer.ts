@@ -5,7 +5,7 @@
  */
 // Read https://zackoverflow.dev/writing/write-your-own-zod/ for an explanation of how this works
 
-import {
+import type {
   AnyProperty,
   ArrayProperty,
   BinaryProperty,
@@ -23,10 +23,19 @@ import {
   StringProperty,
   UrlProperty,
 } from './model/properties.js';
-import { AnyContentType, ExperienceContentType, MediaContentType, SectionContentType } from './model/contentTypes.js';
-import { Node } from './components/richText/renderer.js';
-import { PublicImageAsset, PublicRawFileAsset, PublicVideoAsset } from './model/assets.js';
-import { DisplayTemplate } from './model/displayTemplates.js';
+import type {
+  AnyContentType,
+  ExperienceContentType,
+  MediaContentType,
+  SectionContentType,
+} from './model/contentTypes.js';
+import type { Node } from './components/richText/renderer.js';
+import type {
+  PublicImageAsset,
+  PublicRawFileAsset,
+  PublicVideoAsset,
+} from './model/assets.js';
+import type { DisplayTemplate } from './model/displayTemplates.js';
 import type { TaxonomyTerm } from './graph/options.js';
 
 /** Forces Intellisense to resolve types */
@@ -86,7 +95,10 @@ type InferredRichText = {
 };
 
 /** Asset types that can be returned in ContentReference */
-export type ContentReferenceItem = PublicImageAsset | PublicVideoAsset | PublicRawFileAsset;
+export type ContentReferenceItem =
+  | PublicImageAsset
+  | PublicVideoAsset
+  | PublicRawFileAsset;
 
 /** CMS media returned in `item`, with its own properties left untyped. */
 export type InferredReferencedMedia = InferredBase & {
@@ -100,6 +112,7 @@ export type InferredContentReference = {
    * The referenced asset: a DAM asset, or the CMS media itself. Absent for a
    * reference that allows no media, which the query does not resolve.
    */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- public API
   item?: ((ContentReferenceItem | InferredReferencedMedia) & Record<string, any>) | null;
   key: string;
 };
@@ -118,7 +131,7 @@ export type InferFromProperty<T extends AnyProperty> =
   : T extends IntegerProperty ? number
   : T extends FloatProperty ? number
   : T extends ContentReferenceProperty ? InferredContentReference
-  : T extends ArrayProperty<infer E> ? InferFromProperty<E>[]
+  : T extends ArrayProperty<infer E> ? Array<InferFromProperty<E>>
   : T extends ContentProperty ? {__typename: string, __viewname: string}
   : T extends ComponentProperty<infer E> ? ContentProps<E>
   : unknown
@@ -166,7 +179,9 @@ type InferProps<T extends AnyContentType> =
     }
   ) ?
     {
-      [Key in EnabledKeys<T['properties']>]: InferFromProperty<T['properties'][Key]> | null;
+      [Key in EnabledKeys<T['properties']>]: InferFromProperty<
+        T['properties'][Key]
+      > | null;
     }
   : {};
 
@@ -234,7 +249,12 @@ type InferImageMetadata<T extends AnyContentType> =
 
 /** Infers the TypeScript type for a content type */
 type InferFromContentType<T extends AnyContentType> = Prettify<
-  InferredBase & InferProps<T> & InferExperience<T> & InferSection<T> & InferAssetMetadata<T> & InferImageMetadata<T>
+  InferredBase &
+    InferProps<T> &
+    InferExperience<T> &
+    InferSection<T> &
+    InferAssetMetadata<T> &
+    InferImageMetadata<T>
 >;
 
 /** Infers the TypeScript type for a display setting */
@@ -247,7 +267,7 @@ type InferFromDisplayTemplate<T extends DisplayTemplate> =
     {
       [K in keyof S]: S[K] extends (
         {
-          choices: Record<string, any>;
+          choices: Record<string, unknown>;
           editor: infer E;
         }
       ) ?
@@ -266,4 +286,9 @@ export type ContentProps<T> =
   : T extends AnyProperty ? InferFromProperty<T>
   : unknown;
 
-export type { JsonValue, JsonObject, JsonArray, JsonPrimitive } from './model/properties.js';
+export type {
+  JsonValue,
+  JsonObject,
+  JsonArray,
+  JsonPrimitive,
+} from './model/properties.js';

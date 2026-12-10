@@ -1,3 +1,4 @@
+import { OptimizelyHostingError } from '../error.js';
 import { log } from '../util/general.js';
 import { envGraphGateway, envSiteHostname } from './env.js';
 
@@ -5,6 +6,9 @@ type Webhook = {
   id: string;
   disabled?: boolean;
   request?: { url?: string; headers?: Record<string, string> };
+};
+type WebhooksRequest = Omit<RequestInit, 'headers'> & {
+  headers?: Record<string, string>;
 };
 
 /** Options for {@link registerWebhook}. */
@@ -20,12 +24,12 @@ const missingVariables = (variables: Record<string, string | undefined>) =>
     .filter(([, value]) => !value)
     .map(([name]) => name);
 
-const createWebhooksApi = (appKey: string, secret: string) => {
+function createWebhooksApi(appKey: string, secret: string) {
   const endpoint = `${envGraphGateway()}/api/webhooks`;
   // btoa rather than Buffer, so the module also loads in the Next.js Edge runtime
   const authorization = `Basic ${btoa(`${appKey}:${secret}`)}`;
 
-  const request = async (path: string, init: RequestInit = {}) => {
+  async function request(path: string, init: WebhooksRequest = {}) {
     const requestName = `${init.method ?? 'GET'} /api/webhooks${path}`;
     const response = await fetch(`${endpoint}${path}`, {
       ...init,
@@ -33,9 +37,11 @@ const createWebhooksApi = (appKey: string, secret: string) => {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
 
-    if (!response.ok) throw new Error(`${requestName} failed (${response.status})`);
+    if (!response.ok) {
+      throw new OptimizelyHostingError(`${requestName} failed (${response.status})`);
+    }
     return response;
-  };
+  }
 
   return {
     list: async () => (await (await request('')).json()) as Webhook[],
@@ -52,17 +58,18 @@ const createWebhooksApi = (appKey: string, secret: string) => {
         }),
       }),
   };
-};
+}
 
 /**
  * Registers the Optimizely Graph webhook that calls the site on publish, unless
  * it already exists, and removes duplicates left by instances starting at the
- * same time, as well as disabled ones and ones with an outdated API key. Logs and does nothing when the platform variables are missing, and
- * logs instead of throwing when Graph cannot be reached.
+ * same time, as well as disabled ones and ones with an outdated API key. Logs
+ * and does nothing when the platform variables are missing, and logs instead of
+ * throwing when Graph cannot be reached.
  */
 export async function registerWebhook({
   callbackPath = '/hooks/graph',
-}: RegisterWebhookOptions = {}) {
+}: RegisterWebhookOptions = {}): Promise<void> {
   const appKey = process.env.OPTIMIZELY_GRAPH_APP_KEY;
   const secret = process.env.OPTIMIZELY_GRAPH_SECRET;
   const callbackApiKey = process.env.OPTIMIZELY_GRAPH_CALLBACK_APIKEY;

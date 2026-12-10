@@ -1,22 +1,22 @@
-import { contentType, type ContentProps } from "@optimizely/cms-sdk";
-import { getPreviewUtils } from "@optimizely/cms-sdk/react/server";
+import { contentType, type ContentProps } from '@optimizely/cms-sdk';
+import { getPreviewUtils } from '@optimizely/cms-sdk/react/server';
 
 export const BannerContentType = contentType({
-  key: "Banner",
-  displayName: "Banner",
-  baseType: "_component",
+  key: 'Banner',
+  displayName: 'Banner',
+  baseType: '_component',
   properties: {
     title: {
-      type: "string",
+      type: 'string',
     },
     subtitle: {
-      type: "string",
+      type: 'string',
     },
     submit: {
-      type: "link",
+      type: 'link',
     },
   },
-  compositionBehaviors: ["sectionEnabled"],
+  compositionBehaviors: ['sectionEnabled'],
 });
 
 type Props = {
@@ -26,19 +26,19 @@ type Props = {
 export default function Banner({ content }: Props) {
   const { pa } = getPreviewUtils(content);
   return (
-    <div className="banner">
-      <div className="banner-content">
-        <h1 className="banner-title" {...pa("title")}>
+    <div className='banner'>
+      <div className='banner-content'>
+        <h1 className='banner-title' {...pa('title')}>
           {content.title}
         </h1>
-        <p className="banner-subtitle" {...pa("subtitle")}>
+        <p className='banner-subtitle' {...pa('subtitle')}>
           {content.subtitle}
         </p>
         {content.submit && (
           <a
-            {...pa("submit")}
-            href={content.submit.url.default ?? ""}
-            className="banner-btn"
+            {...pa('submit')}
+            href={content.submit.url.default ?? ''}
+            className='banner-btn'
           >
             Submit
           </a>

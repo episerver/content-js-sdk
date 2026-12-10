@@ -27,7 +27,7 @@ const originCache: OriginCache = {
  */
 export const createWebhookRoute =
   (options: WebhookOptions = {}) =>
-  (request: Request) =>
+  (request: Request): Promise<Response> =>
     handleGraphWebhook(request, originCache, options);
 
 /**

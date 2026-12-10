@@ -13,17 +13,30 @@
  * if Graph ever moves off MD5 — {@linkcode md5} has one caller.
  */
 
+/* eslint-disable local/no-magic-numbers -- RFC 1321 constants */
+
 /** Per-round left-rotation amounts. */
 const SHIFTS = [
-  7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9,
-  14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
-  4, 11, 16, 23, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
+  7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20,
+  5, 9, 14, 20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+  6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
 ];
 
 /** Round constants: the integer parts of `abs(sin(i + 1)) * 2^32`. */
 const SINES = Array.from({ length: 64 }, (_, i) =>
   Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32),
 );
+
+/** Each round's mixing function and the message word it reads at a step; a round is 16 steps. */
+const ROUNDS: Array<{
+  mix: (b: number, c: number, d: number) => number;
+  wordAt: (step: number) => number;
+}> = [
+  { mix: (b, c, d) => (b & c) | (~b & d), wordAt: step => step },
+  { mix: (b, c, d) => (d & b) | (~d & c), wordAt: step => (5 * step + 1) % 16 },
+  { mix: (b, c, d) => b ^ c ^ d, wordAt: step => (3 * step + 5) % 16 },
+  { mix: (b, c, d) => c ^ (b | ~d), wordAt: step => (7 * step) % 16 },
+];
 
 const rotateLeft = (value: number, count: number): number =>
   (value << count) | (value >>> (32 - count));
@@ -55,14 +68,9 @@ export function md5(text: string): Uint8Array<ArrayBuffer> {
     let [a, b, c, d] = [a0, b0, c0, d0];
 
     for (let step = 0; step < 64; step++) {
-      const [mixed, word] =
-        step < 16 ? [(b & c) | (~b & d), step]
-        : step < 32 ? [(d & b) | (~d & c), (5 * step + 1) % 16]
-        : step < 48 ? [b ^ c ^ d, (3 * step + 5) % 16]
-        : [c ^ (b | ~d), (7 * step) % 16];
-
-      const sum =
-        (a + mixed + SINES[step] + input.getUint32(offset + word * 4, true)) | 0;
+      const { mix, wordAt } = ROUNDS[step >> 4];
+      const word = input.getUint32(offset + wordAt(step) * 4, true);
+      const sum = (a + mix(b, c, d) + SINES[step] + word) | 0;
 
       [a, b, c, d] = [d, (b + rotateLeft(sum, SHIFTS[step])) | 0, b, c];
     }
@@ -72,7 +80,9 @@ export function md5(text: string): Uint8Array<ArrayBuffer> {
 
   const digest = new Uint8Array(16);
   const output = new DataView(digest.buffer);
-  [a0, b0, c0, d0].forEach((word, i) => output.setUint32(i * 4, word >>> 0, true));
+  for (const [index, word] of [a0, b0, c0, d0].entries()) {
+    output.setUint32(index * 4, word >>> 0, true);
+  }
 
   return digest;
 }

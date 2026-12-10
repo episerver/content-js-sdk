@@ -1,4 +1,8 @@
-import { config, initContentTypeRegistry, initDisplayTemplateRegistry } from '@optimizely/cms-sdk';
+import {
+  config,
+  initContentTypeRegistry,
+  initDisplayTemplateRegistry,
+} from '@optimizely/cms-sdk';
 import { initReactComponentRegistry } from '@optimizely/cms-sdk/react/server';
 
 config({

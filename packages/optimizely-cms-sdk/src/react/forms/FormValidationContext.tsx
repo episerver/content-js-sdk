@@ -1,27 +1,25 @@
 'use client';
 
-import {
-  createContext,
-  useContext,
-  useState,
-  useSyncExternalStore,
-  ReactNode,
-} from 'react';
+import type { JSX, ReactNode } from 'react';
+import { createContext, useContext, useState, useSyncExternalStore } from 'react';
 import {
   createFormController,
   createSubmissionStore,
   type FormController,
 } from '../../core/forms/controller.js';
+import { OptimizelyReactError } from '../error.js';
 
 export type FormValidationContextType = {
   attemptedSubmit: boolean;
   setAttemptedSubmit: (value: boolean) => void;
+  /* eslint-disable @typescript-eslint/max-params -- public API */
   registerField: (
     name: string,
     ref: HTMLElement | null,
     validate: () => boolean,
     stepIndex?: number,
   ) => void;
+  /* eslint-enable @typescript-eslint/max-params */
   unregisterField: (name: string) => void;
   setFieldError: (name: string, hasError: boolean) => void;
   getFieldRef: (name: string) => HTMLElement | null;
@@ -56,14 +54,16 @@ export const FormControllerProvider = FormControllerContext.Provider;
  *
  * `FormWrapper` provides its own, so this is for fields mounted outside one.
  */
-export function FormValidationProvider({ children }: { children: ReactNode }) {
+export function FormValidationProvider({
+  children,
+}: {
+  children: ReactNode;
+}): JSX.Element {
   const [controller] = useState(() =>
     createFormController({ submission: createSubmissionStore() }),
   );
 
-  return (
-    <FormControllerProvider value={controller}>{children}</FormControllerProvider>
-  );
+  return <FormControllerProvider value={controller}>{children}</FormControllerProvider>;
 }
 
 function useControllerValue<T>(
@@ -74,19 +74,25 @@ function useControllerValue<T>(
   return useSyncExternalStore(controller.subscribe, read, read);
 }
 
+/** Returns the validation state and field registration of the enclosing form. */
 export function useFormValidation(): FormValidationContextType {
   const controller = useContext(FormControllerContext);
   if (!controller) {
-    throw new Error('useFormValidation must be used within a FormValidationProvider');
+    throw new OptimizelyReactError(
+      'useFormValidation must be used within a FormValidationProvider',
+    );
   }
 
   // One subscription per value, so step changes and reveals don't re-render every field
-  const attemptedSubmit = useControllerValue(controller, state => state.attemptedSubmit);
+  const hasAttemptedSubmit = useControllerValue(
+    controller,
+    state => state.attemptedSubmit,
+  );
   const hasAnyErrors = useControllerValue(controller, state => state.hasAnyErrors);
   const resetToken = useControllerValue(controller, state => state.resetToken);
 
   return {
-    attemptedSubmit,
+    attemptedSubmit: hasAttemptedSubmit,
     hasAnyErrors,
     resetToken,
     setAttemptedSubmit: controller.setAttemptedSubmit,

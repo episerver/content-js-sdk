@@ -1,6 +1,7 @@
 'use client';
 
-import { createContext, useContext, useState, ReactNode, useCallback, useMemo } from 'react';
+import type { JSX, ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useMemo } from 'react';
 import {
   getJumpTarget,
   isElementVisible,
@@ -31,7 +32,11 @@ type FormRulesProviderProps = {
 // A stable default, so the memoised context value survives a render without rules
 const NO_RULES_ARRAY: DependencyRule[] = [];
 
-export function FormRulesProvider({ children, rules = NO_RULES_ARRAY }: FormRulesProviderProps) {
+/** Tracks field values and evaluates the form's dependency rules against them. */
+export function FormRulesProvider({
+  children,
+  rules = NO_RULES_ARRAY,
+}: FormRulesProviderProps): JSX.Element {
   const [fieldValues, setFieldValuesMap] = useState(() => new Map<string, unknown>());
 
   const setFieldValue = useCallback((fieldId: ElementId, value: unknown) => {
@@ -43,7 +48,7 @@ export function FormRulesProvider({ children, rules = NO_RULES_ARRAY }: FormRule
       if (ids.every(id => prev.get(id) === value)) return prev;
 
       const next = new Map(prev);
-      ids.forEach(id => next.set(id, value));
+      for (const id of ids) next.set(id, value);
       return next;
     });
   }, []);
@@ -76,6 +81,6 @@ const NO_RULES: FormRulesContextType = {
   isStepVisible: () => true,
 };
 
-export function useFormRules() {
-  return useContext(FormRulesContext) ?? NO_RULES;
-}
+/** Returns the dependency rule state, or an always-visible default outside a provider. */
+export const useFormRules = (): FormRulesContextType =>
+  useContext(FormRulesContext) ?? NO_RULES;

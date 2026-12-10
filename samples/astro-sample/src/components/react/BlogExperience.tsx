@@ -29,7 +29,10 @@ export default function BlogExperience({ content }: Props) {
           <OptimizelyComponent key={index} content={article} />
         ))}
       </section>
-      <OptimizelyComposition nodes={content.composition.nodes ?? []} ComponentWrapper={ComponentWrapper} />
+      <OptimizelyComposition
+        nodes={content.composition.nodes ?? []}
+        ComponentWrapper={ComponentWrapper}
+      />
     </main>
   );
 }

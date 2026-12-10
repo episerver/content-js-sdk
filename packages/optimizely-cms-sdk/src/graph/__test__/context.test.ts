@@ -1,6 +1,10 @@
 import { describe, expect, test, beforeEach } from 'vitest';
 import { GraphClient } from '../index.js';
-import { configureAdapter, getContext, initializeRequestContext } from '../../context/config.js';
+import {
+  configureAdapter,
+  getContext,
+  initializeRequestContext,
+} from '../../context/config.js';
 import type { ContextAdapter } from '../../context/baseContext.js';
 import { MemoryAdapter } from '../../core/context/memoryAdapter.js';
 import { contentType, initContentTypeRegistry } from '../../index.js';
@@ -27,7 +31,9 @@ describe('GraphClient - Context Integration', () => {
   const stubPreview = (client: GraphClient) =>
     stubGraph(client, {
       metadata: metadataResponse(['TestPage']),
-      content: { _Content: { item: { __typename: 'TestPage', TestPage__title: 'Test' } } },
+      content: {
+        _Content: { item: { __typename: 'TestPage', TestPage__title: 'Test' } },
+      },
     });
 
   beforeEach(() => {
@@ -79,7 +85,9 @@ describe('GraphClient - Context Integration', () => {
       const client = new GraphClient('test-key');
       stubPreview(client);
 
-      await expect(client.getPreviewContent(previewParams)).rejects.toThrow('Adapter error');
+      await expect(client.getPreviewContent(previewParams)).rejects.toThrow(
+        'Adapter error',
+      );
     });
   });
 });

@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  */
-import { describe, expect, test, vi, beforeEach } from 'vitest';
+import { type MockInstance, describe, expect, test, vi, beforeEach } from 'vitest';
 import { GraphClient } from '../index.js';
 import { referenceScalarFilter } from '../filters.js';
 import { parseGraphReference } from '../options.js';
@@ -158,13 +158,16 @@ describe('parseGraphReference()', () => {
   });
 
   test('omits locale and version given as empty parameters', () => {
-    expect(parseGraphReference('graph://Page/abc?loc=&ver=')).toEqual({ type: 'Page', key: 'abc' });
+    expect(parseGraphReference('graph://Page/abc?loc=&ver=')).toEqual({
+      type: 'Page',
+      key: 'abc',
+    });
   });
 });
 
 describe('GraphClient.getContent() with GraphReference', () => {
   let client: GraphClient;
-  let mockRequest: any;
+  let mockRequest: MockInstance<GraphClient['request']>;
 
   beforeEach(() => {
     // Initialize content type registry with a test Page type
@@ -709,7 +712,7 @@ describe('GraphClient.getContent() with GraphReference', () => {
 
 describe('GraphClient.getPath() with GraphReference', () => {
   let client: GraphClient;
-  let mockRequest: any;
+  let mockRequest: MockInstance<GraphClient['request']>;
 
   beforeEach(() => {
     client = new GraphClient('test-key');
@@ -873,7 +876,7 @@ describe('GraphClient.getPath() with GraphReference', () => {
 
 describe('GraphClient.getItems() with GraphReference', () => {
   let client: GraphClient;
-  let mockRequest: any;
+  let mockRequest: MockInstance<GraphClient['request']>;
 
   beforeEach(() => {
     client = new GraphClient('test-key');
@@ -1062,7 +1065,7 @@ describe('GraphClient.getItems() with GraphReference', () => {
 
 describe('GraphClient.getItems() orderBy', () => {
   let client: GraphClient;
-  let mockRequest: any;
+  let mockRequest: MockInstance<GraphClient['request']>;
 
   const itemsResponse = (items: object[] = []) => ({
     _Content: { item: { _id: 'test-id', _link: { _Page: { items } } } },
@@ -1081,7 +1084,10 @@ describe('GraphClient.getItems() orderBy', () => {
       ]),
     );
 
-    await client.getItems({ key: 'parent-key' }, { orderBy: { _metadata: { sortOrder: 'ASC' } } });
+    await client.getItems(
+      { key: 'parent-key' },
+      { orderBy: { _metadata: { sortOrder: 'ASC' } } },
+    );
 
     const query = mockRequest.mock.calls[0][0] as string;
     expect(query).toContain('orderBy: { _metadata: { sortOrder: ASC } }');
@@ -1095,7 +1101,10 @@ describe('GraphClient.getItems() orderBy', () => {
       ]),
     );
 
-    await client.getItems({ key: 'parent-key' }, { orderBy: { _metadata: { sortOrder: 'DESC' } } });
+    await client.getItems(
+      { key: 'parent-key' },
+      { orderBy: { _metadata: { sortOrder: 'DESC' } } },
+    );
 
     const query = mockRequest.mock.calls[0][0] as string;
     expect(query).toContain('orderBy: { _metadata: { sortOrder: DESC } }');
@@ -1113,9 +1122,12 @@ describe('GraphClient.getItems() orderBy', () => {
   test('supports multiple metadata fields', async () => {
     mockRequest.mockResolvedValueOnce(itemsResponse([{ _metadata: { key: 'a' } }]));
 
-    await client.getItems({ key: 'parent-key' }, {
-      orderBy: { _metadata: { published: 'DESC', displayName: 'ASC' } },
-    });
+    await client.getItems(
+      { key: 'parent-key' },
+      {
+        orderBy: { _metadata: { published: 'DESC', displayName: 'ASC' } },
+      },
+    );
 
     const query = mockRequest.mock.calls[0][0] as string;
     expect(query).toContain('_metadata: { published: DESC, displayName: ASC }');
@@ -1124,9 +1136,12 @@ describe('GraphClient.getItems() orderBy', () => {
   test('supports content-type property fields at top level', async () => {
     mockRequest.mockResolvedValueOnce(itemsResponse([{ _metadata: { key: 'a' } }]));
 
-    await client.getItems({ key: 'parent-key' }, {
-      orderBy: { heading: 'DESC', _metadata: { published: 'ASC' } },
-    });
+    await client.getItems(
+      { key: 'parent-key' },
+      {
+        orderBy: { heading: 'DESC', _metadata: { published: 'ASC' } },
+      },
+    );
 
     const query = mockRequest.mock.calls[0][0] as string;
     expect(query).toContain('heading: DESC');
@@ -1149,10 +1164,7 @@ describe('GraphClient.getItems() orderBy', () => {
     );
 
     expect(result).toHaveLength(4);
-    expect(result![0]._metadata?.key).toBe('b');
-    expect(result![1]._metadata?.key).toBe('c');
-    expect(result![2]._metadata?.key).toBe('a');
-    expect(result![3]._metadata?.key).toBe('d');
+    expect(result?.map(item => item._metadata?.key)).toEqual(['b', 'c', 'a', 'd']);
   });
 
   test('includes published orderBy in query', async () => {
@@ -1160,7 +1172,10 @@ describe('GraphClient.getItems() orderBy', () => {
       itemsResponse([{ _metadata: { key: 'a', published: '2026-01-01' } }]),
     );
 
-    await client.getItems({ key: 'parent-key' }, { orderBy: { _metadata: { published: 'DESC' } } });
+    await client.getItems(
+      { key: 'parent-key' },
+      { orderBy: { _metadata: { published: 'DESC' } } },
+    );
 
     const query = mockRequest.mock.calls[0][0] as string;
     expect(query).toContain('orderBy: { _metadata: { published: DESC } }');
@@ -1176,7 +1191,7 @@ describe('GraphClient.getItems() orderBy', () => {
   });
 
   test('rejects a direction that is not ASC or DESC', async () => {
-    const orderBy = { _metadata: { published: 'DESC } } x: _Content {' } } as any;
+    const orderBy = { _metadata: { published: 'DESC } } x: _Content {' } } as never;
 
     await expect(client.getItems({ key: 'parent-key' }, { orderBy })).rejects.toThrow(
       `Invalid orderBy direction for "published"`,
@@ -1185,7 +1200,7 @@ describe('GraphClient.getItems() orderBy', () => {
   });
 
   test('rejects a field name that is not a GraphQL name', async () => {
-    const orderBy = { 'heading: ASC } x': 'ASC' } as any;
+    const orderBy = { 'heading: ASC } x': 'ASC' } as never;
 
     await expect(client.getItems({ key: 'parent-key' }, { orderBy })).rejects.toThrow(
       'Invalid orderBy field',
@@ -1208,7 +1223,7 @@ describe('GraphClient.getItems() orderBy', () => {
 
 describe('GraphClient.getPreviewContent() query options', () => {
   let client: GraphClient;
-  let mockRequest: any;
+  let mockRequest: MockInstance<GraphClient['request']>;
 
   const previewParams = {
     preview_token: 'test-token',

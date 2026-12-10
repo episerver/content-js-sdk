@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TEMPLATES, PACKAGES } from '../src/registry.js';
-import { toPackedName } from '../src/packed-names.js';
+import { toPackedName } from '../src/packedNames.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -47,7 +47,10 @@ const WORKSPACE_PACKAGES: Record<string, keyof typeof PACKAGES> = {
   [PACKAGES.cli.name]: 'cli',
 };
 
-function replaceWorkspaceVersions(pkgPath: string, versions: Record<string, string>): void {
+function replaceWorkspaceVersions(
+  pkgPath: string,
+  versions: Record<string, string>,
+): void {
   const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
 
   for (const depKey of ['dependencies', 'devDependencies'] as const) {
@@ -81,7 +84,11 @@ function main(): void {
     versions[pkg.name] = readVersion(path.join(MONOREPO_ROOT, pkg.pkgDir));
   }
 
-  console.log(`Package versions: ${Object.entries(versions).map(([n, v]) => `${n}@${v}`).join(', ')}`);
+  console.log(
+    `Package versions: ${Object.entries(versions)
+      .map(([n, v]) => `${n}@${v}`)
+      .join(', ')}`,
+  );
 
   const templatesDir = path.join(ROOT, 'templates');
 

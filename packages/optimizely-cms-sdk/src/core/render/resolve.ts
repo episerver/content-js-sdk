@@ -36,9 +36,9 @@ export type OptimizelyContent = {
   };
 };
 
-export type ResolvedContentComponent<C> = {
+export type ResolvedContentComponent<TComponent> = {
   /** The component to render, or `undefined` when nothing is registered for it. */
-  component: C | undefined;
+  component: TComponent | undefined;
 
   /** The content type the lookup finally matched, for the fallback message. */
   typename: string | undefined;
@@ -57,14 +57,11 @@ export type ResolvedContentComponent<C> = {
 };
 
 /** Gets the display template key from content, checking multiple sources. */
-function getDisplayTemplateKey(content: OptimizelyContent): string | null | undefined {
-  return (
-    content._metadata?.displayOption ??
-    content.composition?.displayTemplateKey ??
-    content.__composition?.displayTemplateKey ??
-    content.displayTemplateKey
-  );
-}
+const getDisplayTemplateKey = (content: OptimizelyContent): string | null | undefined =>
+  content._metadata?.displayOption ??
+  content.composition?.displayTemplateKey ??
+  content.__composition?.displayTemplateKey ??
+  content.displayTemplateKey;
 
 /**
  * Resolves the tag to use for component lookup.
@@ -88,13 +85,13 @@ export function resolveTag(
  * Finds a component by trying each type in `_metadata.types`, falling back to `__typename`.
  * Returns both the matched component and the typename that resolved.
  */
-function findComponent<C>(
+function findComponent<TComponent>(
   content: OptimizelyContent,
-  options: ResolveComponentOptions<C>,
-): { component: C | undefined; typename: string | undefined } {
+  options: ResolveComponentOptions<TComponent>,
+): { component: TComponent | undefined; typename: string | undefined } {
   const lookup = (typename: string | undefined) => ({
     typename,
-    component: typename ? resolveComponent<C>(typename, options) : undefined,
+    component: typename ? resolveComponent<TComponent>(typename, options) : undefined,
   });
   const types = content._metadata?.types ?? [];
 
@@ -128,12 +125,12 @@ export function splitPreviewAttrs(
  * @param options.props Extra props from the caller. `data-epi-*` entries are separated out.
  * @param options.registry Looked up instead of the global registries.
  */
-export function resolveContentComponent<C>(
+export function resolveContentComponent<TComponent>(
   content: OptimizelyContent,
-  options: ResolveComponentOptions<C> & { props?: Record<string, unknown> } = {},
-): ResolvedContentComponent<C> {
+  options: ResolveComponentOptions<TComponent> & { props?: Record<string, unknown> } = {},
+): ResolvedContentComponent<TComponent> {
   const tag = resolveTag(content, options.tag);
-  const { component, typename } = findComponent<C>(content, {
+  const { component, typename } = findComponent<TComponent>(content, {
     tag,
     registry: options.registry,
   });

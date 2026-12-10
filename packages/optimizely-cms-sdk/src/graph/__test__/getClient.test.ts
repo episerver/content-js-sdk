@@ -1,4 +1,12 @@
-import { describe, expect, test, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
+import {
+  describe,
+  expect,
+  test,
+  beforeEach,
+  afterEach,
+  vi,
+  type MockInstance,
+} from 'vitest';
 import { config, getClient, GraphClient } from '../index.js';
 import { contentType, initContentTypeRegistry } from '../../model/index.js';
 import { refreshCache } from '../../util/queryUtils.js';
@@ -75,7 +83,9 @@ describe('getClient - Critical Edge Cases', () => {
 
     test('should throw error for undefined key in config (runtime behavior)', () => {
       // @ts-expect-error - Testing runtime behavior
-      expect(() => config({ apiKey: undefined })).toThrow('Invalid Optimizely Graph API key');
+      expect(() => config({ apiKey: undefined })).toThrow(
+        'Invalid Optimizely Graph API key',
+      );
     });
 
     test('should throw error for null key in config (runtime behavior)', () => {
@@ -85,7 +95,9 @@ describe('getClient - Critical Edge Cases', () => {
 
     test('should throw error with helpful message mentioning environment variables', () => {
       // @ts-expect-error - Testing runtime behavior
-      expect(() => config({ apiKey: undefined })).toThrow('process.env.OPTIMIZELY_GRAPH_SINGLE_KEY');
+      expect(() => config({ apiKey: undefined })).toThrow(
+        'process.env.OPTIMIZELY_GRAPH_SINGLE_KEY',
+      );
     });
   });
 
@@ -292,7 +304,8 @@ describe('getClient - Critical Edge Cases', () => {
     let mockFetch: MockInstance<typeof fetch>;
 
     const requestUrl = (index = 0) => new URL(mockFetch.mock.calls[index][0].toString());
-    const requestHeaders = (index = 0) => mockFetch.mock.calls[index][1]?.headers as Record<string, string>;
+    const requestHeaders = (index = 0) =>
+      mockFetch.mock.calls[index][1]?.headers as Record<string, string>;
 
     beforeEach(() => {
       config({ apiKey: 'test-key' });
@@ -328,7 +341,7 @@ describe('getClient - Critical Edge Cases', () => {
       initContentTypeRegistry([Categorizable, HomePage]);
       refreshCache();
       configureAdapter(new MemoryAdapter());
-      mockFetch.mockImplementation(async (_url, init) => {
+      mockFetch.mockImplementation(async (_, init) => {
         const data =
           String(init?.body).includes('GetContentMetadata') ?
             metadataResponse(['HomePage'])
@@ -345,10 +358,10 @@ describe('getClient - Critical Edge Cases', () => {
       });
 
       expect(mockFetch).toHaveBeenCalledTimes(2);
-      [0, 1].forEach(index => {
+      for (const index of [0, 1]) {
         expect(requestUrl(index).searchParams.get('cache')).toBe('false');
         expect(requestUrl(index).searchParams.get('stored')).toBe('true');
-      });
+      }
     });
 
     test('should send cg-stored-query header when stored is true', async () => {

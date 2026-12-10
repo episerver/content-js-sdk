@@ -9,13 +9,13 @@ import { checkApplications } from '../../service/applicationService.js';
 import { syncLocales } from '../../service/localeService.js';
 import { buildManifest, uploadManifest } from '../../service/manifestService.js';
 import { recordState } from '../../service/patchState.js';
-import { reportImportResult } from '../../utils/errors.js';
-import { hashApplications, hashManifest } from '../../utils/normalizeManifest.js';
+import { reportImportResult } from '../../util/errors.js';
+import { hashApplications, hashManifest } from '../../util/normalizeManifest.js';
 import {
   findUnknownKeys,
   parseOnlyKeys,
   scopeManifest,
-} from '../../utils/scopeManifest.js';
+} from '../../util/scopeManifest.js';
 
 const exitWithOnlyError = (message: string): never => {
   console.error(chalk.red(message));
@@ -27,7 +27,7 @@ const exitWithOnlyError = (message: string): never => {
   return process.exit(1);
 };
 
-const keysOf = (items: { key: string }[]) => items.map(it => it.key);
+const keysOf = (items: Array<{ key: string }>) => items.map(it => it.key);
 
 export default class ConfigPush extends BaseCommand<typeof ConfigPush> {
   static override args = {
@@ -59,7 +59,7 @@ export default class ConfigPush extends BaseCommand<typeof ConfigPush> {
     '<%= config.bin %> <%= command.id %> --only Hero,LandingPage',
   ];
 
-  public async run(): Promise<void> {
+  async run(): Promise<void> {
     const { args, flags } = await this.parse(ConfigPush);
     const configFilePath = path.resolve(process.cwd(), args.file);
     const onlyKeys = parseOnlyKeys(flags.only);
@@ -74,8 +74,9 @@ export default class ConfigPush extends BaseCommand<typeof ConfigPush> {
 
     const unknownKeys = findUnknownKeys(manifest, onlyKeys ?? []);
 
-    if (unknownKeys.length > 0)
+    if (unknownKeys.length > 0) {
       exitWithOnlyError(`Unknown keys in --only: ${unknownKeys.join(', ')}`);
+    }
 
     const metaData = onlyKeys ? scopeManifest(manifest, onlyKeys) : manifest;
 
@@ -126,10 +127,13 @@ export default class ConfigPush extends BaseCommand<typeof ConfigPush> {
 
     reportImportResult(result);
 
-    await recordState(configFilePath, flags.host, restClient, {
-      local: localHashes,
-      record: Object.keys(localHashes),
-      ...(onlyKeys ? {} : { applications: applicationHashes }),
-    });
+    await recordState(
+      { configFilePath, host: flags.host, restClient },
+      {
+        local: localHashes,
+        record: Object.keys(localHashes),
+        ...(onlyKeys ? {} : { applications: applicationHashes }),
+      },
+    );
   }
 }

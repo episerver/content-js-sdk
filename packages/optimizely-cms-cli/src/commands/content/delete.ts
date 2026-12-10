@@ -4,9 +4,9 @@ import chalk from 'chalk';
 import { BaseCommand } from '../../baseCommand.js';
 import { createApiClient } from '../../service/cmsRestClient.js';
 import { deleteItems } from '../../service/deleteService.js';
-import { itemId } from '../../utils/normalizeManifest.js';
+import { itemId } from '../../util/normalizeManifest.js';
 
-const confirmMessage = (keys: string[]) =>
+const confirmMessage = (keys: string[]): string =>
   keys.length === 1 ?
     `Are you sure you want to delete the content type "${chalk.yellow(keys[0])}"? This action cannot be undone.`
   : `Are you sure you want to delete ${keys.length} content types (${keys.map(key => chalk.yellow(key)).join(', ')})? This action cannot be undone.`;
@@ -27,11 +27,13 @@ export default class ContentDelete extends BaseCommand<typeof ContentDelete> {
     '<%= config.bin %> <%= command.id %> Article ProductPage',
   ];
 
-  public async run(): Promise<void> {
+  async run(): Promise<void> {
     const { argv, flags } = await this.parse(ContentDelete);
     const keys = [...new Set(argv as string[])];
 
-    if (!(await confirm({ message: confirmMessage(keys), default: false }))) {
+    const isConfirmed = await confirm({ message: confirmMessage(keys), default: false });
+
+    if (!isConfirmed) {
       console.log(chalk.dim('Deletion cancelled.'));
       return;
     }

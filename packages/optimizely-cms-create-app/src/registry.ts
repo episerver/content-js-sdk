@@ -1,17 +1,17 @@
-export interface FrameworkConfig {
+export type FrameworkConfig = {
   key: string;
   label: string;
   detectPackage: string;
   createCommand: string;
-}
+};
 
-export interface TemplateConfig {
+export type TemplateConfig = {
   name: string;
   label: string;
   hint: string;
   framework: string;
   source: string;
-}
+};
 
 export const FRAMEWORKS: FrameworkConfig[] = [
   {
@@ -64,8 +64,8 @@ export const PACKAGES = {
   cli: { name: '@optimizely/cms-cli', pkgDir: 'packages/optimizely-cms-cli' },
 } as const;
 
-export const TEMPLATE_NAMES = TEMPLATES.map(t => t.name);
+export const TEMPLATE_NAMES = TEMPLATES.map(it => it.name);
 
-export function getFrameworkLabel(key: string): string {
-  return FRAMEWORKS.find(f => f.key === key)?.label ?? key;
-}
+/** The display name of a framework key, or the key itself when unknown. */
+export const getFrameworkLabel = (key: string): string =>
+  FRAMEWORKS.find(it => it.key === key)?.label ?? key;

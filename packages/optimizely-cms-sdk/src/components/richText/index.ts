@@ -24,7 +24,7 @@ export {
   getTextMarks,
   extractTextContent,
   createElementData,
-  decodeHTML,
+  decodeHtml,
   defaultElementTypeMap,
   defaultMarkTypeMap,
   RESERVED_PROPS,

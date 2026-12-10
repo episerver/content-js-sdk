@@ -1,4 +1,5 @@
 // Content type and display template
+export type { PropertyGroupType } from './model/index.js';
 export {
   buildConfig,
   contentType,
@@ -10,25 +11,26 @@ export {
   isContentTypeRegistered,
   initContentTypeRegistry,
   initDisplayTemplateRegistry,
-  PropertyGroupType,
 } from './model/index.js';
 
 // GraphQL
-export {
-  GraphClient,
+export type {
   GraphGetContentOptions,
   GraphGetItemsOptions,
   GraphGetLinksOptions,
   GraphVariationInput,
-  getClient,
-  config,
-  createTypedClient,
-  createTypedClientFromRegistry,
   OrderBy,
   OrderDirection,
   ContentMetadataOrderByInput,
   ItemMetadataOrderByInput,
   ChangesetMetadataOrderByInput,
+} from './graph/index.js';
+export {
+  GraphClient,
+  getClient,
+  config,
+  createTypedClient,
+  createTypedClientFromRegistry,
 } from './graph/index.js';
 export { getHost } from './util/host.js';
 export type { GetHostOptions } from './util/host.js';
@@ -68,6 +70,7 @@ export {
 } from './model/internalContentTypes.js';
 
 // Optimizely Forms content types
+export type { OptiFormsContainerContentType } from './model/formContentTypes.js';
 export {
   OptiFormsContainerDataContentType,
   OptiFormsTextboxElementContentType,
@@ -81,18 +84,17 @@ export {
   OptiFormsResetElementContentType,
   OptiFormsDependencyRuleContentType,
   OptiFormsConditionContentType,
-  OptiFormsContainerContentType,
 } from './model/formContentTypes.js';
 
 // Namespaces for errors, types, and utilities
 export * as GraphErrors from './graph/error.js';
 export * as ContentTypes from './model/contentTypes.js';
-export * as BuildConfig from './model/buildConfig.js';
+export type * as BuildConfig from './model/buildConfig.js';
 export * as DisplayTemplates from './model/displayTemplates.js';
-export * as Properties from './model/properties.js';
+export type * as Properties from './model/properties.js';
 
 // Type inference and asset utilities
-export { ContentProps } from './infer.js';
+export type { ContentProps } from './infer.js';
 export type { JsonValue, JsonObject, JsonArray, JsonPrimitive } from './infer.js';
 
 // Dam assets

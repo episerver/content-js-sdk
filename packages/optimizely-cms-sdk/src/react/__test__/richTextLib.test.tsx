@@ -18,14 +18,18 @@ import {
   defaultMarkTypeMap,
 } from '../../components/richText/renderer.js';
 
-const element = (type: string, attributes: Record<string, unknown> = {}) => createElementData(type, attributes);
+const element = (type: string, attributes: Record<string, unknown> = {}) =>
+  createElementData(type, attributes);
 
 describe('createHtmlComponent', () => {
   test('renders the tag with converted attributes and children', () => {
     const Paragraph = createHtmlComponent('p');
 
     const { container } = render(
-      <Paragraph element={element('paragraph')} attributes={{ class: 'lead', 'text-align': 'center' }}>
+      <Paragraph
+        element={element('paragraph')}
+        attributes={{ class: 'lead', 'text-align': 'center' }}
+      >
         Text
       </Paragraph>,
     );
@@ -45,15 +49,22 @@ describe('createHtmlComponent', () => {
   test('appends the config className to the element class', () => {
     const Div = createHtmlComponent('div', { className: 'from-config' });
 
-    const { container } = render(<Div element={element('div')} attributes={{ class: 'from-cms' }} />);
+    const { container } = render(
+      <Div element={element('div')} attributes={{ class: 'from-cms' }} />,
+    );
 
-    expect(container.querySelector('div')).toHaveAttribute('class', 'from-cms from-config');
+    expect(container.querySelector('div')).toHaveAttribute(
+      'class',
+      'from-cms from-config',
+    );
   });
 
   test('lets config attributes override element attributes', () => {
     const Div = createHtmlComponent('div', { attributes: { title: 'from config' } });
 
-    const { container } = render(<Div element={element('div')} attributes={{ title: 'from cms', id: 'kept' }} />);
+    const { container } = render(
+      <Div element={element('div')} attributes={{ title: 'from cms', id: 'kept' }} />,
+    );
 
     expect(container.querySelector('div')).toHaveAttribute('title', 'from config');
     expect(container.querySelector('div')).toHaveAttribute('id', 'kept');
@@ -63,7 +74,12 @@ describe('createHtmlComponent', () => {
 describe('specialised element components', () => {
   test('a link takes its href, target, rel and title from the element', () => {
     const Link = createLinkComponent('a', { className: 'link' });
-    const link = element('link', { href: 'https://example.com', target: '_blank', rel: 'noopener', title: 'Go' });
+    const link = element('link', {
+      href: 'https://example.com',
+      target: '_blank',
+      rel: 'noopener',
+      title: 'Go',
+    });
 
     const { container } = render(<Link element={link as never}>Go</Link>);
     const anchor = container.querySelector('a');
@@ -95,7 +111,10 @@ describe('specialised element components', () => {
       <table>
         <tbody>
           <tr>
-            <Cell element={element('td') as never} attributes={{ colspan: 2, width: '50%', height: '10px' }}>
+            <Cell
+              element={element('td') as never}
+              attributes={{ colspan: 2, width: '50%', height: '10px' }}
+            >
               Cell
             </Cell>
           </tr>
@@ -134,22 +153,36 @@ const parentTags: Record<string, string> = {
 };
 
 const renderInParent = (tag: string, ui: React.ReactElement) =>
-  render(ui, { container: document.body.appendChild(document.createElement(parentTags[tag] ?? 'div')) }).container;
+  render(ui, {
+    container: document.body.appendChild(
+      document.createElement(parentTags[tag] ?? 'div'),
+    ),
+  }).container;
 
 describe('generateDefaultElements', () => {
   const elements = generateDefaultElements();
 
   test('covers every default element type', () => {
-    expect(Object.keys(elements).sort()).toEqual(Object.keys(defaultElementTypeMap).sort());
+    expect(Object.keys(elements).sort()).toEqual(
+      Object.keys(defaultElementTypeMap).sort(),
+    );
   });
 
-  test.each(Object.entries(defaultElementTypeMap))('renders %s as its tag', (type, { tag }) => {
-    const Element = elements[type];
-    // An image without a source renders src="", which React warns about.
-    const data = element(type, { src: '/a.png' });
+  test.each(Object.entries(defaultElementTypeMap))(
+    'renders %s as its tag',
+    (type, { tag }) => {
+      const Element = elements[type];
+      // An image without a source renders src="", which React warns about.
+      const data = element(type, { src: '/a.png' });
 
-    expect(renderInParent(tag, <Element element={data} />).firstElementChild?.tagName.toLowerCase()).toBe(tag);
-  });
+      expect(
+        renderInParent(
+          tag,
+          <Element element={data} />,
+        ).firstElementChild?.tagName.toLowerCase(),
+      ).toBe(tag);
+    },
+  );
 
   test('gives the rich text root its class', () => {
     const Root = elements.richText;
@@ -163,11 +196,17 @@ describe('generateDefaultElements', () => {
 describe('generateDefaultLeafs', () => {
   const leafs = generateDefaultLeafs();
 
-  test.each(Object.entries(defaultMarkTypeMap))('renders the %s mark as %s', (mark, tag) => {
-    const Leaf = leafs[mark];
+  test.each(Object.entries(defaultMarkTypeMap))(
+    'renders the %s mark as %s',
+    (mark, tag) => {
+      const Leaf = leafs[mark];
 
-    expect(renderInParent('div', <Leaf leaf={{ text: 'x', [mark]: true }}>x</Leaf>).innerHTML).toBe(`<${tag}>x</${tag}>`);
-  });
+      expect(
+        renderInParent('div', <Leaf leaf={{ text: 'x', [mark]: true }}>x</Leaf>)
+          .innerHTML,
+      ).toBe(`<${tag}>x</${tag}>`);
+    },
+  );
 
   test('covers every default mark', () => {
     expect(Object.keys(leafs).sort()).toEqual(Object.keys(defaultMarkTypeMap).sort());

@@ -1,120 +1,107 @@
-import createClient, { type Client } from 'openapi-fetch';
+import createClient from 'openapi-fetch';
+import type { Client } from 'openapi-fetch';
 import { readEnvCredentials } from './config.js';
-import { credentialErrors } from './error.js';
-import { OAuthPaths } from './apiSchema/gateway-auth-types.js';
-import { paths } from './apiSchema/openapi-schema-types.js';
+import { credentialErrors, OptimizelyCliError } from './error.js';
+import type { OauthPaths } from './apiSchema/gatewayAuthTypes.js';
+import type { paths } from './apiSchema/openapi-schema-types.js';
 
 const DEFAULT_GATEWAY_URL = 'https://api.cms.optimizely.com';
 
 /** CMS REST API version, used in request URLs and versioned media types */
 export const API_VERSION = 'v1';
 
-/** Typed client for the CMS REST API */
-export type ApiClient = Client<paths>;
+type Credentials = { clientId: string; clientSecret: string };
 
-/**
- * Determines if the provided URL matches the pattern of a SaaS API gateway.
- * @param url - The URL to check
- * @returns True if the URL is a SaaS API gateway, false otherwise
- */
-function isSaasApiGateway(url: string): boolean {
-  // Matches: api.cms.optimizely.com, api.cmstest.optimizely.com, api-<tenant>.cms*.optimizely.com
-  return /^https:\/\/api(-[^.]+)?\.cms[^.]*\.optimizely\.com$/.test(url);
-}
+/** CMS REST API client */
+export type RestApiClient = Client<paths>;
 
-/**
- * Resolves the effective CMS host, falling back to the environment variable and
- * then the default SaaS gateway URL. Trailing slashes are stripped.
- */
-export function resolveHost(host?: string): string {
-  return (host || process.env.OPTIMIZELY_CMS_API_URL || DEFAULT_GATEWAY_URL).replace(
-    /\/$/,
-    '',
-  );
-}
+// Matches: api.cms.optimizely.com, api.cmstest.optimizely.com, api-<tenant>.cms*.optimizely.com
+const isSaasApiGateway = (url: string): boolean =>
+  /^https:\/\/api(-[^.]+)?\.cms[^.]*\.optimizely\.com$/.test(url);
 
-/**
- * Constructs the root URL for the CMS API, optionally omitting the version segment.
- * @param options - Configuration options for constructing the URL
- * @param options.host - An optional host URL to use as the base for the API
- * @param options.omitVersion - A boolean flag indicating whether to omit the version segment from the URL
- * @returns The constructed root URL for the CMS API
- */
-function rootUrl(options?: { host?: string; omitVersion?: boolean }): string {
-  const omitVersion = options?.omitVersion ?? false;
+/** Resolves the CMS host from the flag, the environment or the SaaS default, without a trailing slash. */
+// An empty flag or environment variable falls back too, so `||` is deliberate
+export const resolveHost = (host?: string): string =>
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
+  (host || process.env.OPTIMIZELY_CMS_API_URL || DEFAULT_GATEWAY_URL).replace(/\/$/, '');
 
-  const baseUrl = resolveHost(options?.host);
+function rootUrl({
+  host,
+  shouldOmitVersion = false,
+}: { host?: string; shouldOmitVersion?: boolean } = {}): string {
+  const baseUrl = resolveHost(host);
 
   // PaaS instances always require /_cms prefix and version
-  if (!isSaasApiGateway(baseUrl)) {
-    return `${baseUrl}/_cms/${API_VERSION}`;
-  }
+  if (!isSaasApiGateway(baseUrl)) return `${baseUrl}/_cms/${API_VERSION}`;
 
-  // SaaS gateways: omitVersion is 'true' when used for the token endpoint
-  if (omitVersion) return baseUrl;
+  // SaaS gateways: the token endpoint has no version segment
+  if (shouldOmitVersion) return baseUrl;
 
   return `${baseUrl}/${API_VERSION}`;
 }
 
-export async function getToken(clientId: string, clientSecret: string, host?: string) {
-  const client = createClient<OAuthPaths>({
-    baseUrl: rootUrl({ host, omitVersion: true }),
+const toConnectionError = (error: unknown): unknown =>
+  (
+    error instanceof Error &&
+    (error.cause as { code?: string } | undefined)?.code === 'DEPTH_ZERO_SELF_SIGNED_CERT'
+  ) ?
+    new OptimizelyCliError(
+      'Node is not accepting the self-signed certificates by default. Please set NODE_TLS_REJECT_UNAUTHORIZED=0 in your environment variables and try again.',
+    )
+  : error;
+
+/** Exchange client credentials for a CMS access token */
+export async function getToken(
+  { clientId, clientSecret }: Credentials,
+  host?: string,
+): Promise<string> {
+  const client = createClient<OauthPaths>({
+    baseUrl: rootUrl({ host, shouldOmitVersion: true }),
   });
 
-  return client
-    .POST('/oauth/token', {
+  try {
+    const { response, data, error } = await client.POST('/oauth/token', {
       body: {
         grant_type: 'client_credentials',
         client_id: clientId,
         client_secret: clientSecret,
       },
-    })
-    .then(({ response, data, error }) => {
-      if (!response.ok) {
-        // In CMS production:
-        if (error?.error === 'invalid_client' || error?.code === 'invalid_client') {
-          throw new credentialErrors.InvalidCredentials();
-        }
-
-        // In CMS test:
-        if (error?.code === 'AUTHENTICATION_ERROR') {
-          throw new credentialErrors.InvalidCredentials();
-        }
-
-        // Generic error message:
-        throw new Error(
-          'Something went wrong when trying to fetch token. Please try again',
-        );
-      }
-
-      if (!data) {
-        throw new Error('The endpoint `/oauth/token` did not respond with data');
-      }
-      return data.access_token;
-    })
-    .catch(err => {
-      const cause = err instanceof Error ? (err.cause as any) : undefined;
-      if (cause?.code === 'DEPTH_ZERO_SELF_SIGNED_CERT') {
-        throw new Error(
-          'Node is not accepting the self-signed certificates by default. Please set NODE_TLS_REJECT_UNAUTHORIZED=0 in your environment variables and try again.',
-        );
-      }
-
-      throw err;
     });
+
+    if (!response.ok) {
+      const isInvalidClient =
+        // In CMS production
+        error?.error === 'invalid_client' ||
+        error?.code === 'invalid_client' ||
+        // In CMS test
+        error?.code === 'AUTHENTICATION_ERROR';
+
+      if (isInvalidClient) throw new credentialErrors.InvalidCredentials();
+
+      throw new OptimizelyCliError(
+        'Something went wrong when trying to fetch token. Please try again',
+      );
+    }
+
+    if (!data) {
+      throw new OptimizelyCliError(
+        'The endpoint `/oauth/token` did not respond with data',
+      );
+    }
+
+    return data.access_token;
+  } catch (error) {
+    throw toConnectionError(error);
+  }
 }
 
+/** Create a CMS REST API client authenticated with the given credentials */
 export async function createRestApiClient({
-  clientId,
-  clientSecret,
   host,
-}: {
-  clientId: string;
-  clientSecret: string;
-  host?: string;
-}) {
+  ...credentials
+}: Credentials & { host?: string }): Promise<RestApiClient> {
   const baseUrl = rootUrl({ host });
-  const accessToken = await getToken(clientId, clientSecret, host);
+  const accessToken = await getToken(credentials, host);
 
   return createClient<paths>({
     baseUrl,
@@ -124,8 +111,6 @@ export async function createRestApiClient({
   });
 }
 
-export async function createApiClient(host?: string) {
-  const cred = readEnvCredentials();
-  const client = await createRestApiClient({ ...cred, host });
-  return client;
-}
+/** Create a CMS REST API client using the credentials from environment variables */
+export const createApiClient = async (host?: string): Promise<RestApiClient> =>
+  createRestApiClient({ ...readEnvCredentials(), host });

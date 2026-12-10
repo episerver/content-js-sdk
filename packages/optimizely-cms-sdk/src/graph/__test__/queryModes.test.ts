@@ -28,7 +28,9 @@ const modes = [
     flag: 'dam',
     probe: '__type(name: "cmp_Asset")',
     marker: 'PublicImageAsset',
-    schema: (present: boolean) => ({ damAssetType: present ? { __typename: '__Type' } : null }),
+    schema: (present: boolean) => ({
+      damAssetType: present ? { __typename: '__Type' } : null,
+    }),
     fragment: (mode: Mode) => ({ dam: mode }),
   },
   {
@@ -113,7 +115,9 @@ describe('ItemMetadata fragment', () => {
   });
 
   test('ItemMetadata fragment omits categories when taxonomy disabled', async () => {
-    const fields = itemMetadataFields(contentQuery(await fetchItem({}, { taxonomy: 'off' })));
+    const fields = itemMetadataFields(
+      contentQuery(await fetchItem({}, { taxonomy: 'off' })),
+    );
 
     expect(fields).toContain('changeset');
     expect(fields).toContain('displayOption');

@@ -5,17 +5,15 @@ export class OptimizelyCliError extends Error {
   //
 }
 
-const CLIError = Errors.CLIError;
-
 export const credentialErrors = {
-  InvalidCredentials: class InvalidCredentials extends CLIError {
+  InvalidCredentials: class InvalidCredentials extends Errors.CLIError {
     constructor() {
       super('The client credentials are invalid', {
         exit: 1,
       });
     }
   },
-  MissingCredentials: class MissingCredentials extends CLIError {
+  MissingCredentials: class MissingCredentials extends Errors.CLIError {
     constructor() {
       super(
         'Credentials not provided. Get the Client ID and Secret from the CMS and define the environment variables `OPTIMIZELY_CMS_CLIENT_ID` and `OPTIMIZELY_CMS_CLIENT_SECRET`',
@@ -28,19 +26,19 @@ const withDetails = (message: string, details: string[] = []) =>
   [message, ...details.map(detail => `  - ${detail}`)].join('\n');
 
 export const hostingErrors = {
-  BuildFailed: class BuildFailed extends CLIError {
+  BuildFailed: class BuildFailed extends Errors.CLIError {
     constructor(command: string, code: number | null, output: string) {
       super(
         `\`${command}\` failed with exit code ${code}. Fix the build, or deploy without building locally with --no-build\n\n${output.trim()}`,
       );
     }
   },
-  DeploymentApiError: class DeploymentApiError extends CLIError {
+  DeploymentApiError: class DeploymentApiError extends Errors.CLIError {
     constructor(action: string, status: number, errors?: string[]) {
       super(withDetails(`Failed to ${action} (HTTP ${status})`, errors));
     }
   },
-  DeploymentFailed: class DeploymentFailed extends CLIError {
+  DeploymentFailed: class DeploymentFailed extends Errors.CLIError {
     constructor(id: string, errors?: string[]) {
       super(
         withDetails(
@@ -50,14 +48,14 @@ export const hostingErrors = {
       );
     }
   },
-  DeploymentTimeout: class DeploymentTimeout extends CLIError {
+  DeploymentTimeout: class DeploymentTimeout extends Errors.CLIError {
     constructor(id: string, minutes: number) {
       super(
         `Deployment ${id} did not finish within ${minutes} minutes. It may still be running; check the DXP management portal or raise --timeout`,
       );
     }
   },
-  ForbiddenHostingCredentials: class ForbiddenHostingCredentials extends CLIError {
+  ForbiddenHostingCredentials: class ForbiddenHostingCredentials extends Errors.CLIError {
     constructor(errors?: string[]) {
       super(
         withDetails(
@@ -67,26 +65,28 @@ export const hostingErrors = {
       );
     }
   },
-  InvalidPackageName: class InvalidPackageName extends CLIError {
+  InvalidPackageName: class InvalidPackageName extends Errors.CLIError {
     constructor(name: string) {
       super(
         `Invalid package name "${name}". Use only letters, numbers and hyphens, or set it with --name`,
       );
     }
   },
-  InvalidPackageVersion: class InvalidPackageVersion extends CLIError {
+  InvalidPackageVersion: class InvalidPackageVersion extends Errors.CLIError {
     constructor(version: string) {
       super(
         `Invalid package version "${version}". Use only letters, numbers, dots and hyphens, or set it with --version`,
       );
     }
   },
-  InvalidProject: class InvalidProject extends CLIError {
+  InvalidProject: class InvalidProject extends Errors.CLIError {
     constructor(problems: string[]) {
-      super(withDetails('The project cannot be deployed to front-end hosting:', problems));
+      super(
+        withDetails('The project cannot be deployed to front-end hosting:', problems),
+      );
     }
   },
-  InvalidHostingCredentials: class InvalidHostingCredentials extends CLIError {
+  InvalidHostingCredentials: class InvalidHostingCredentials extends Errors.CLIError {
     constructor() {
       super(
         'The front-end hosting credentials were rejected. Check `OPTIMIZELY_DXP_CLIENT_KEY` and `OPTIMIZELY_DXP_CLIENT_SECRET` against the API tab of the DXP management portal. If the portal is not on paasportal.episerver.net, set `OPTIMIZELY_DXP_API_URL` to its Deployment API URL',
@@ -94,21 +94,23 @@ export const hostingErrors = {
       );
     }
   },
-  MissingHostingCredentials: class MissingHostingCredentials extends CLIError {
+  MissingHostingCredentials: class MissingHostingCredentials extends Errors.CLIError {
     constructor(missing: string[]) {
       super(
-        `Front-end hosting credentials not provided. Define ${missing.map((name) => `\`${name}\``).join(', ')} with the values from the API tab of the DXP management portal. These are not the CMS credentials (\`OPTIMIZELY_CMS_CLIENT_ID\` / \`OPTIMIZELY_CMS_CLIENT_SECRET\`)`,
+        `Front-end hosting credentials not provided. Define ${missing.map(name => `\`${name}\``).join(', ')} with the values from the API tab of the DXP management portal. These are not the CMS credentials (\`OPTIMIZELY_CMS_CLIENT_ID\` / \`OPTIMIZELY_CMS_CLIENT_SECRET\`)`,
       );
     }
   },
-  RequestTimeout: class RequestTimeout extends CLIError {
+  RequestTimeout: class RequestTimeout extends Errors.CLIError {
     constructor(action: string, seconds: number) {
       super(`Timed out after ${seconds} s while trying to ${action}`);
     }
   },
-  PackageExists: class PackageExists extends CLIError {
+  PackageExists: class PackageExists extends Errors.CLIError {
     constructor(name: string) {
-      super(`A package named ${name} was already uploaded. Deploy again with a different --version`);
+      super(
+        `A package named ${name} was already uploaded. Deploy again with a different --version`,
+      );
     }
   },
 };

@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, test, vi, type MockInstance } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+  type MockInstance,
+} from 'vitest';
 import { GraphClient } from '../index.js';
 import {
   GraphContentResponseError,
@@ -18,8 +26,12 @@ type FakeResponse = {
   json?: () => Promise<unknown>;
 };
 
-const fakeResponse = ({ ok = true, status = 200, statusText = 'OK', ...rest }: FakeResponse) =>
-  ({ ok, status, statusText, ...rest }) as Response;
+const fakeResponse = ({
+  ok = true,
+  status = 200,
+  statusText = 'OK',
+  ...rest
+}: FakeResponse) => ({ ok, status, statusText, ...rest }) as Response;
 
 const httpError = (status: number, statusText: string, body: string) =>
   fakeResponse({ ok: false, status, statusText, text: async () => body });
@@ -58,7 +70,9 @@ afterEach(() => {
 describe('a non-ok response', () => {
   test('with GraphQL errors in a JSON body throws GraphContentResponseError', async () => {
     const errors = [{ message: 'Field "x" is not allowed' }];
-    fetchMock.mockResolvedValue(httpError(400, 'Bad Request', JSON.stringify({ errors })));
+    fetchMock.mockResolvedValue(
+      httpError(400, 'Bad Request', JSON.stringify({ errors })),
+    );
 
     const error = await rejection();
 
@@ -73,13 +87,18 @@ describe('a non-ok response', () => {
   });
 
   test('with a body that is not JSON throws GraphHttpResponseError carrying the body', async () => {
-    fetchMock.mockResolvedValue(httpError(502, 'Bad Gateway', '<html>upstream down</html>'));
+    fetchMock.mockResolvedValue(
+      httpError(502, 'Bad Gateway', '<html>upstream down</html>'),
+    );
 
     const error = await rejection();
 
     expect(error).toBeInstanceOf(GraphHttpResponseError);
     expect(error).not.toBeInstanceOf(GraphContentResponseError);
-    expect(error).toMatchObject({ message: 'HTTP 502: <html>upstream down</html>', status: 502 });
+    expect(error).toMatchObject({
+      message: 'HTTP 502: <html>upstream down</html>',
+      status: 502,
+    });
   });
 
   test('with a JSON body but no errors falls back to the status text', async () => {
@@ -142,7 +161,9 @@ describe('an HTTP 200 response', () => {
   });
 
   test('with errors and no data throws GraphContentResponseError', async () => {
-    fetchMock.mockResolvedValue(jsonBody({ errors: [{ message: 'Not authorized' }], data: null }));
+    fetchMock.mockResolvedValue(
+      jsonBody({ errors: [{ message: 'Not authorized' }], data: null }),
+    );
 
     const error = await rejection();
 
@@ -152,7 +173,10 @@ describe('an HTTP 200 response', () => {
 
   test('with errors alongside partial data returns the data and warns', async () => {
     fetchMock.mockResolvedValue(
-      jsonBody({ data: { _Content: null }, errors: [{ message: 'first' }, { message: 'second' }] }),
+      jsonBody({
+        data: { _Content: null },
+        errors: [{ message: 'first' }, { message: 'second' }],
+      }),
     );
 
     await expect(send()).resolves.toEqual({ _Content: null });
@@ -171,9 +195,11 @@ describe('an HTTP 200 response', () => {
 });
 
 describe('GraphContentResponseError message', () => {
-  const messageFor = (errors: { message: string }[]) =>
-    new GraphContentResponseError(errors, { status: 400, request: { query: QUERY, variables: {} } })
-      .message;
+  const messageFor = (errors: Array<{ message: string }>) =>
+    new GraphContentResponseError(errors, {
+      status: 400,
+      request: { query: QUERY, variables: {} },
+    }).message;
 
   test.each(['Unknown type "Foo".', 'Cannot query field "bar" on type "Foo".'])(
     'points at a schema mismatch for "%s"',

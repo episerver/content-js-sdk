@@ -23,7 +23,7 @@ export type Store<T> = ReadableStore<T> & {
 };
 
 const shallowEqual = <T extends object>(a: T, b: T): boolean => {
-  const keys = Object.keys(a) as (keyof T)[];
+  const keys = Object.keys(a) as Array<keyof T>;
   return (
     keys.length === Object.keys(b).length && keys.every(key => Object.is(a[key], b[key]))
   );
@@ -52,7 +52,7 @@ export function createStore<T extends object>(initial: T): Store<T> {
       if (shallowEqual(state, next)) return;
 
       state = next;
-      listeners.forEach(listener => listener());
+      for (const listener of listeners) listener();
     },
   };
 }

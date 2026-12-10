@@ -40,7 +40,9 @@ describe('evaluateCondition', () => {
   });
 
   test('an unparseable regex is not a match rather than a crash', () => {
-    expect(evaluateCondition(condition('MatchRegularExpression', '['), values)).toBe(false);
+    expect(evaluateCondition(condition('MatchRegularExpression', '['), values)).toBe(
+      false,
+    );
   });
 
   test('an unknown operator never matches', () => {
@@ -48,7 +50,11 @@ describe('evaluateCondition', () => {
   });
 
   test('an incomplete condition never matches', () => {
-    const incomplete = { DependsOnField: null, ComparisonOperator: 'Equals', ComparisonValue: 'x' };
+    const incomplete = {
+      DependsOnField: null,
+      ComparisonOperator: 'Equals',
+      ComparisonValue: 'x',
+    };
     expect(evaluateCondition(incomplete, values)).toBe(false);
   });
 });
@@ -59,7 +65,10 @@ describe('isRuleSatisfied', () => {
     ['b', 'no'],
   ]);
 
-  const two = [condition('Equals', 'yes'), { ...condition('Equals', 'yes'), DependsOnField: 'b' }];
+  const two = [
+    condition('Equals', 'yes'),
+    { ...condition('Equals', 'yes'), DependsOnField: 'b' },
+  ];
 
   test('a rule with no conditions is satisfied', () => {
     expect(isRuleSatisfied(rule({ Conditions: [] }), values)).toBe(true);
@@ -73,15 +82,15 @@ describe('isRuleSatisfied', () => {
   });
 
   test('All requires every condition', () => {
-    expect(isRuleSatisfied(rule({ ConditionCombination: 'All', Conditions: two }), values)).toBe(
-      false,
-    );
+    expect(
+      isRuleSatisfied(rule({ ConditionCombination: 'All', Conditions: two }), values),
+    ).toBe(false);
   });
 
   test('anything other than All requires only one', () => {
-    expect(isRuleSatisfied(rule({ ConditionCombination: 'Any', Conditions: two }), values)).toBe(
-      true,
-    );
+    expect(
+      isRuleSatisfied(rule({ ConditionCombination: 'Any', Conditions: two }), values),
+    ).toBe(true);
   });
 });
 
@@ -127,7 +136,9 @@ describe('isStepVisible', () => {
   });
 
   test('element rules do not affect steps', () => {
-    expect(isStepVisible([rule({ TargetElement: 'step' })], unsatisfied, 'step')).toBe(true);
+    expect(isStepVisible([rule({ TargetElement: 'step' })], unsatisfied, 'step')).toBe(
+      true,
+    );
   });
 });
 

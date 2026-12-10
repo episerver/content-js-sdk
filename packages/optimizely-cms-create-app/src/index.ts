@@ -6,18 +6,22 @@ import { createProject, createFreshProject } from './scaffold.js';
 import { augmentProject } from './augment.js';
 import { detectPackageManager } from './detect.js';
 import { TEMPLATE_NAMES } from './registry.js';
-import { isValidProjectName } from './utils.js';
-import { CI_PROVIDERS, type ParsedArgs, type TemplateName, type PackageManager } from './types.js';
+import { isValidProjectName } from './util/general.js';
+import {
+  CI_PROVIDERS,
+  type ParsedArgs,
+  type TemplateName,
+  type PackageManager,
+} from './types.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PACKAGE_MANAGERS = ['npm', 'pnpm', 'yarn'];
 
 function getVersion(): string {
-  const pkgPath = path.resolve(__dirname, '..', 'package.json');
-  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
-  return pkg.version;
+  const packageJsonPath = path.join(PACKAGE_ROOT, 'package.json');
+  const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf-8'));
+  return packageJson.version;
 }
-
-const PACKAGE_MANAGERS = ['npm', 'pnpm', 'yarn'];
 
 function parseArgs(argv: string[]): ParsedArgs {
   const args: ParsedArgs = {
@@ -41,24 +45,28 @@ function parseArgs(argv: string[]): ParsedArgs {
         args.skipInstall = true;
         break;
       case '--template': {
-        const val = argv[++i];
-        if (TEMPLATE_NAMES.includes(val)) args.template = val as TemplateName;
+        const value = argv[++i];
+        if (TEMPLATE_NAMES.includes(value)) args.template = value as TemplateName;
         break;
       }
       case '--pm': {
-        const val = argv[++i];
-        if (PACKAGE_MANAGERS.includes(val)) args.packageManager = val as PackageManager;
+        const value = argv[++i];
+        if (PACKAGE_MANAGERS.includes(value)) {
+          args.packageManager = value as PackageManager;
+        }
         break;
       }
       case '--ci': {
-        const val = argv[++i];
-        args.ci = CI_PROVIDERS.find(provider => provider === val) ?? args.ci;
+        const value = argv[++i];
+        args.ci = CI_PROVIDERS.find(provider => provider === value) ?? args.ci;
         break;
       }
       default:
         if (!arg.startsWith('-') && !args.projectName) {
           if (!isValidProjectName(arg)) {
-            console.error(`Invalid project name "${arg}". Only lowercase letters, numbers and hyphens are allowed.`);
+            console.error(
+              `Invalid project name "${arg}". Only lowercase letters, numbers and hyphens are allowed.`,
+            );
             process.exit(1);
           }
           args.projectName = arg;
@@ -114,7 +122,9 @@ async function main(): Promise<void> {
   } else if (options.mode === 'fresh') {
     const targetDir = await createFreshProject(options);
     if (!fs.existsSync(targetDir)) {
-      console.error(`Project directory "${targetDir}" was not created. Please try again.`);
+      console.error(
+        `Project directory "${targetDir}" was not created. Please try again.`,
+      );
       process.exit(1);
     }
     process.chdir(targetDir);
@@ -131,7 +141,7 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((error) => {
+main().catch((error: unknown) => {
   console.error(error);
   process.exit(1);
 });

@@ -1,4 +1,4 @@
-import { ContentProps, ExperienceNode } from '../infer.js';
+import type { ContentProps, ExperienceNode } from '../infer.js';
 import { contentType } from './index.js';
 
 export const OptiFormsTextboxElementContentType = contentType({

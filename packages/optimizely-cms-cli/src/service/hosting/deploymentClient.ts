@@ -4,6 +4,7 @@ import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import type { HostingCredentials } from '../config.js';
 import { hostingErrors } from '../error.js';
+import { HTTP_STATUS } from '../../util/general.js';
 
 /** Expected deployment statuses; the API documents `status` as a plain string, so others may still arrive */
 export type DeploymentStatus =
@@ -38,22 +39,39 @@ type SignRequestInput = {
 
 type ClientOptions = { apiUrl?: string; userAgent: string };
 
+type RequestOptions = { method?: 'GET' | 'POST'; payload?: unknown };
+
+/** Deployment API client for one front-end hosting project */
+export type DeploymentClient = {
+  /** Fail fast on credentials or an environment that cannot be used, before anything is uploaded */
+  checkEnvironmentAccess: (environment: string) => Promise<void>;
+  /** Upload to the SAS container URL; `If-None-Match` stops an existing package from being overwritten */
+  uploadPackage: (packageName: string, path: string) => Promise<void>;
+  startDeployment: (
+    targetEnvironment: string,
+    packageName: string,
+  ) => Promise<Deployment>;
+  getDeployment: (id: string) => Promise<Deployment>;
+  completeDeployment: (id: string) => Promise<Deployment>;
+};
+
 const DEFAULT_API_URL = 'https://paasportal.episerver.net/api/v1.0';
 const BLOB_API_VERSION = '2021-08-06';
-const API_TIMEOUT_MS = 60_000;
-const UPLOAD_TIMEOUT_MS = 10 * 60_000;
+const SECOND_MS = 1000;
+const API_TIMEOUT_MS = 60 * SECOND_MS;
+const UPLOAD_TIMEOUT_MS = 10 * 60 * SECOND_MS;
 
 const fetchWithTimeout = async (
-  action: string,
   url: URL,
   init: RequestInit,
-  timeoutMs: number,
+  { action, timeoutMs }: { action: string; timeoutMs: number },
 ): Promise<Response> => {
   try {
     return await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
   } catch (error) {
-    if ((error as Error).name === 'TimeoutError')
-      throw new hostingErrors.RequestTimeout(action, timeoutMs / 1000);
+    if ((error as Error).name === 'TimeoutError') {
+      throw new hostingErrors.RequestTimeout(action, timeoutMs / SECOND_MS);
+    }
     throw error;
   }
 };
@@ -94,11 +112,17 @@ export function toLiveSiteUrl(slotUrl: string): string | undefined {
   return liveUrl.toString();
 }
 
-const parseApiResponse = <T>(action: string, status: number, text: string): ApiResponse<T> => {
+const parseApiResponse = <T>(
+  action: string,
+  status: number,
+  text: string,
+): ApiResponse<T> => {
   try {
     return JSON.parse(text) as ApiResponse<T>;
   } catch {
-    throw new hostingErrors.DeploymentApiError(action, status, ['The response was not valid JSON']);
+    throw new hostingErrors.DeploymentApiError(action, status, [
+      'The response was not valid JSON',
+    ]);
   }
 };
 
@@ -119,12 +143,11 @@ export function createDeploymentClient(
     apiUrl = process.env.OPTIMIZELY_DXP_API_URL ?? DEFAULT_API_URL,
     userAgent,
   }: ClientOptions,
-) {
+): DeploymentClient {
   const request = async <T>(
     action: string,
-    method: 'GET' | 'POST',
     path: string,
-    payload?: unknown,
+    { method = 'GET', payload }: RequestOptions = {},
   ): Promise<T> => {
     const url = new URL(`${apiUrl.replace(/\/$/, '')}/projects/${projectId}${path}`);
     const body = payload === undefined ? '' : JSON.stringify(payload);
@@ -138,7 +161,6 @@ export function createDeploymentClient(
       nonce: randomUUID().replaceAll('-', ''),
     });
     const response = await fetchWithTimeout(
-      action,
       url,
       {
         method,
@@ -150,18 +172,22 @@ export function createDeploymentClient(
         },
         body: body || undefined,
       },
-      API_TIMEOUT_MS,
+      { action, timeoutMs: API_TIMEOUT_MS },
     );
 
-    if (response.status === 401) throw new hostingErrors.InvalidHostingCredentials();
-    if (response.status === 403)
+    if (response.status === HTTP_STATUS.UNAUTHORIZED) {
+      throw new hostingErrors.InvalidHostingCredentials();
+    }
+    if (response.status === HTTP_STATUS.FORBIDDEN) {
       throw new hostingErrors.ForbiddenHostingCredentials(await readErrors(response));
-    if (!response.ok)
+    }
+    if (!response.ok) {
       throw new hostingErrors.DeploymentApiError(
         action,
         response.status,
         await readErrors(response),
       );
+    }
 
     const text = await response.text();
 
@@ -170,20 +196,19 @@ export function createDeploymentClient(
 
     const json = parseApiResponse<T>(action, response.status, text);
 
-    if (json.success === false)
+    if (json.success === false) {
       throw new hostingErrors.DeploymentApiError(action, response.status, json.errors);
+    }
 
     return json.result as T;
   };
 
   return {
-    /** Fail fast on credentials or an environment that cannot be used, before anything is uploaded */
-    checkEnvironmentAccess: async (environment: string) => {
+    checkEnvironmentAccess: async environment => {
       try {
         // The cheapest read-only call scoped to an environment
         await request(
           'check access to the environment',
-          'GET',
           `/environments/${encodeURIComponent(environment)}/storagecontainers`,
         );
       } catch (error) {
@@ -191,16 +216,15 @@ export function createDeploymentClient(
         if (
           error instanceof hostingErrors.InvalidHostingCredentials ||
           error instanceof hostingErrors.ForbiddenHostingCredentials
-        )
+        ) {
           throw error;
+        }
       }
     },
 
-    /** Upload to the SAS container URL; `If-None-Match` stops an existing package from being overwritten */
-    uploadPackage: async (packageName: string, path: string) => {
+    uploadPackage: async (packageName, path) => {
       const { location } = await request<{ location: string }>(
         'get the package upload location',
-        'GET',
         '/packages/location',
       );
       const url = new URL(location);
@@ -208,7 +232,6 @@ export function createDeploymentClient(
       url.pathname = `${url.pathname.replace(/\/$/, '')}/${encodeURIComponent(packageName)}`;
 
       const response = await fetchWithTimeout(
-        'upload the package',
         url,
         {
           method: 'PUT',
@@ -220,37 +243,36 @@ export function createDeploymentClient(
           },
           body: await readFile(path),
         },
-        UPLOAD_TIMEOUT_MS,
+        { action: 'upload the package', timeoutMs: UPLOAD_TIMEOUT_MS },
       );
+      const isExistingPackage =
+        response.status === HTTP_STATUS.CONFLICT ||
+        response.status === HTTP_STATUS.PRECONDITION_FAILED;
 
-      if ([409, 412].includes(response.status))
+      if (isExistingPackage) {
         throw new hostingErrors.PackageExists(packageName);
-      if (!response.ok)
+      }
+      if (!response.ok) {
         throw new hostingErrors.DeploymentApiError(
           'upload the package',
           response.status,
           [await response.text()],
         );
+      }
     },
 
-    startDeployment: (targetEnvironment: string, packageName: string) =>
-      request<Deployment>('start the deployment', 'POST', '/deployments', {
-        targetEnvironment,
-        packages: [packageName],
+    startDeployment: (targetEnvironment, packageName) =>
+      request<Deployment>('start the deployment', '/deployments', {
+        method: 'POST',
+        payload: { targetEnvironment, packages: [packageName] },
       }),
 
-    getDeployment: (id: string) =>
-      request<Deployment>('get the deployment status', 'GET', `/deployments/${id}`),
+    getDeployment: id =>
+      request<Deployment>('get the deployment status', `/deployments/${id}`),
 
-    completeDeployment: (id: string) =>
-      request<Deployment>(
-        'complete the deployment',
-        'POST',
-        `/deployments/${id}/complete`,
-      ),
+    completeDeployment: id =>
+      request<Deployment>('complete the deployment', `/deployments/${id}/complete`, {
+        method: 'POST',
+      }),
   };
 }
-
-/** Deployment API client created by `createDeploymentClient` */
-export type DeploymentClient = ReturnType<typeof createDeploymentClient>;
-

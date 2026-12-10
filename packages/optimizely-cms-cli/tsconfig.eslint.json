@@ -1,0 +1,7 @@
+{
+  // Lint only: tsconfig.json is the build config and leaves out the tests
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": true },
+  "include": ["src/**/*"],
+  "exclude": []
+}

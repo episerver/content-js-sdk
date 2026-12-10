@@ -18,7 +18,11 @@ export default function VideoFeature({ content }: Props) {
         <a href={content.video_link ?? '#'} {...pa('video_link')}>
           {imageUrl ?
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={imageUrl} alt={getAlt(content.thumbnail_image, 'image')} {...pa('thumbnail_image')} />
+            <img
+              src={imageUrl}
+              alt={getAlt(content.thumbnail_image, 'image')}
+              {...pa('thumbnail_image')}
+            />
           : null}
           <span>▶︎</span>
           <p {...pa('thumbnail_caption')}>{content.thumbnail_caption}</p>

@@ -18,64 +18,70 @@ const store = createCacheStore('nextjs');
 
 const tagKey = (tag: string) => `tags/${tag}`;
 
-const headerTags = (value: CacheHandlerValue['value']) => {
+function headerTags(value: CacheHandlerValue['value']) {
   const header = value && 'headers' in value ? value.headers?.[TAGS_HEADER] : undefined;
   return typeof header === 'string' ? header.split(',') : [];
-};
+}
 
-const contextTags = (ctx: GetContext) =>
-  'tags' in ctx ? [...(ctx.tags ?? []), ...(ctx.softTags ?? [])] : [];
+const contextTags = (context: GetContext) =>
+  'tags' in context ? [...(context.tags ?? []), ...(context.softTags ?? [])] : [];
 
 // Entry keys can change between Next.js versions, so invalidation stamps tags instead of deleting keys
-const markRevalidated = (tags: string[]) => {
+async function markRevalidated(tags: string[]) {
   const now = Date.now();
-  return Promise.all(
+  await Promise.all(
     unique(tags).map(tag => store.setOrThrow(tagKey(tag), now, DEFAULT_TTL_SECONDS)),
   );
-};
+}
 
-const lastRevalidated = async (tags: string[]) => {
+async function lastRevalidated(tags: string[]) {
   const stamps = await Promise.all(
     unique(tags).map(tag => store.get<number>(tagKey(tag))),
   );
   return Math.max(0, ...stamps.map(it => it ?? 0));
-};
+}
 
 /** Marks the cached page of a path as out of date, on every instance. */
-export const invalidatePage = (path: string) => markRevalidated([`_N_T_${path}`]);
+export const invalidatePage = (path: string): Promise<void> =>
+  markRevalidated([`_N_T_${path}`]);
 
 /** Deletes every cached page of this deployment. */
-export const clearPages = () => store.clear();
+export const clearPages = (): Promise<void> => store.clear();
 
-const ttlFor = (ctx: SetContext) => {
+function ttlFor(context: SetContext) {
   // `expire` rather than `revalidate`, so stale pages stay available for stale-while-revalidate
-  if (!ctx.fetchCache) return ctx.cacheControl?.expire ?? DEFAULT_TTL_SECONDS;
+  if (!context.fetchCache) return context.cacheControl?.expire ?? DEFAULT_TTL_SECONDS;
   // Shared between workers during `next build` but never read at runtime
-  if (ctx.isImplicitBuildTimeCache) return BUILD_FETCH_TTL_SECONDS;
+  if (context.isImplicitBuildTimeCache) return BUILD_FETCH_TTL_SECONDS;
   return DEFAULT_TTL_SECONDS;
-};
+}
 
+// Next.js loads the handler from the module's default export
 /**
  * Next.js `cacheHandler` that keeps ISR pages in the platform's Redis, so every
  * instance serves and revalidates the same entries.
  */
 export default class CacheHandler implements NextCacheHandler {
-  async get(key: string, ctx: GetContext) {
+  async get(key: string, context: GetContext): Promise<CacheHandlerValue | null> {
     const entry = await store.get<CacheHandlerValue>(key);
     if (!entry) return null;
 
-    const tags = [...headerTags(entry.value), ...contextTags(ctx)];
+    const tags = [...headerTags(entry.value), ...contextTags(context)];
     return (await lastRevalidated(tags)) > entry.lastModified ? null : entry;
   }
 
-  async set(key: string, value: CacheHandlerValue['value'], ctx: SetContext) {
-    await store.set(key, { value, lastModified: Date.now() }, ttlFor(ctx));
+  async set(
+    key: string,
+    value: CacheHandlerValue['value'],
+    context: SetContext,
+  ): Promise<void> {
+    await store.set(key, { value, lastModified: Date.now() }, ttlFor(context));
   }
 
   // Expires at once, also for revalidateTag(tag, profile), where Next.js would serve stale first
-  async revalidateTag(tags: string | string[]) {
+  async revalidateTag(tags: string | string[]): Promise<void> {
     await markRevalidated([tags].flat());
   }
 
-  resetRequestCache() {}
+  resetRequestCache(): void {}
 }

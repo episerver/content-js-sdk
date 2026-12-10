@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { contract, contentType, initContentTypeRegistry } from '../../model/index.js';
-import { createFragment } from '../createQuery.js';
+import { createFragment } from '../createFragment.js';
 
 const TeaserContract = contract({
   key: 'TeaserContract',
@@ -8,7 +8,7 @@ const TeaserContract = contract({
   properties: { heading: { type: 'string' } },
 });
 
-const TeaserCT = contentType({
+const TeaserType = contentType({
   baseType: '_component',
   key: 'Teaser',
   displayName: 'Teaser',
@@ -20,12 +20,12 @@ const TeaserPage = contentType({
   baseType: '_page',
   key: 'TeaserPage',
   displayName: 'Teaser Page',
-  properties: { main: { type: 'content', allowedTypes: [TeaserCT] } },
+  properties: { main: { type: 'content', allowedTypes: [TeaserType] } },
 });
 
 describe('contracts an app did not register itself', () => {
   it('resolves the contract fragment of an extended, unregistered contract', () => {
-    initContentTypeRegistry([TeaserCT, TeaserPage]);
+    initContentTypeRegistry([TeaserType, TeaserPage]);
 
     const fragments = createFragment('TeaserPage').fragments;
 
@@ -35,7 +35,7 @@ describe('contracts an app did not register itself', () => {
   });
 
   it('keeps the registered contract when the app lists it explicitly', () => {
-    initContentTypeRegistry([TeaserContract, TeaserCT, TeaserPage]);
+    initContentTypeRegistry([TeaserContract, TeaserType, TeaserPage]);
 
     const fragments = createFragment('TeaserPage').fragments;
 

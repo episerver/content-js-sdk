@@ -12,35 +12,35 @@ export const CI_PROVIDERS = ['github', 'none'] as const;
 
 export type CiProvider = (typeof CI_PROVIDERS)[number];
 
-export interface CreateOptions {
+export type CreateOptions = {
   mode: 'create';
   projectName: string;
   template: TemplateName;
   packageManager: PackageManager;
   skipInstall: boolean;
   ci: CiProvider;
-}
+};
 
-export interface ScaffoldOptions {
+export type ScaffoldOptions = {
   mode: 'scaffold';
   framework: Framework;
   addSdk: boolean;
   addCli: boolean;
   packageManager: PackageManager;
   skipInstall: boolean;
-}
+};
 
-export interface FreshCreateOptions {
+export type FreshCreateOptions = {
   mode: 'fresh';
   projectName: string;
   framework: Framework;
   packageManager: PackageManager;
   skipInstall: boolean;
-}
+};
 
 export type Options = CreateOptions | ScaffoldOptions | FreshCreateOptions;
 
-export interface ParsedArgs {
+export type ParsedArgs = {
   projectName?: string;
   template?: TemplateName;
   packageManager?: PackageManager;
@@ -48,4 +48,4 @@ export interface ParsedArgs {
   ci?: CiProvider;
   help: boolean;
   version: boolean;
-}
+};

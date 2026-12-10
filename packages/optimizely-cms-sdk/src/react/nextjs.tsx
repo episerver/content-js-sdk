@@ -1,11 +1,13 @@
 'use client';
 
-// @ts-ignore - next/navigation is optional peer dependency
+// next/navigation (optional peer) resolves in the CJS build but not the ESM one
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment -- see above
+// @ts-ignore
 import { useRouter } from 'next/navigation';
 import { PreviewComponent } from './client.js';
-import { useTransition, type ReactNode } from 'react';
+import { useTransition, type JSX, type ReactNode } from 'react';
 
-export interface NextPreviewComponentProps {
+export type NextPreviewComponentProps = {
   /**
    * Delay in ms between the CMS reporting a save as ready and navigating. False to
    * disable. Merges back-to-back saves into one refresh.
@@ -20,7 +22,7 @@ export interface NextPreviewComponentProps {
 
   /** The CMS URL for retrying media with the preview token. See `PreviewComponentProps.cmsUrl`. */
   cmsUrl?: string;
-}
+};
 
 /**
  * Next.js-specific PreviewComponent with automatic router integration.
@@ -39,7 +41,7 @@ export function NextPreviewComponent({
   refreshTimeout = 50,
   children,
   cmsUrl,
-}: NextPreviewComponentProps = {}) {
+}: NextPreviewComponentProps = {}): JSX.Element {
   const router = useRouter();
 
   // `router.refresh()` and `router.push()` return void, so the loading indicator would

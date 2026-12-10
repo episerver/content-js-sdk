@@ -268,12 +268,24 @@ export const tableWithSpansContent = {
           children: [
             {
               type: 'tr',
-              children: [{ type: 'th', colspan: 2, width: '50%', children: [{ text: 'Wide header' }] }],
+              children: [
+                {
+                  type: 'th',
+                  colspan: 2,
+                  width: '50%',
+                  children: [{ text: 'Wide header' }],
+                },
+              ],
             },
             {
               type: 'tr',
               children: [
-                { type: 'td', rowspan: 2, height: '40px', children: [{ text: 'Tall cell' }] },
+                {
+                  type: 'td',
+                  rowspan: 2,
+                  height: '40px',
+                  children: [{ text: 'Tall cell' }],
+                },
                 { type: 'td', children: [{ text: 'Plain cell' }] },
               ],
             },

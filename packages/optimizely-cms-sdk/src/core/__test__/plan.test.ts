@@ -62,9 +62,9 @@ afterEach(() => {
 
 describe('planComposition', () => {
   test('a component node offers the component data, with the resolved tag', () => {
-    const [item] = planComposition(
-      [componentNode({ displayTemplateKey: 'heroTemplate' })],
-    ) as ComponentRenderItem[];
+    const [item] = planComposition([
+      componentNode({ displayTemplateKey: 'heroTemplate' }),
+    ]) as ComponentRenderItem[];
 
     expect(item).toMatchObject({
       kind: 'component',
@@ -96,12 +96,20 @@ describe('planComposition', () => {
   });
 
   test('a section node without a component still plans its own fields as content', () => {
-    const section = structureNode({ type: 'PlainSection', nodeType: 'section', key: 'section-key' });
+    const section = structureNode({
+      type: 'PlainSection',
+      nodeType: 'section',
+      key: 'section-key',
+    });
 
     const [item] = planComposition([section]) as ComponentRenderItem[];
 
     expect(item).toMatchObject({ kind: 'component', source: 'section' });
-    expect(item.content).toEqual({ ...section, __typename: 'PlainSection', __tag: undefined });
+    expect(item.content).toEqual({
+      ...section,
+      __typename: 'PlainSection',
+      __tag: undefined,
+    });
   });
 
   test('a node the CMS could not type is planned as unknown', () => {
@@ -167,8 +175,8 @@ describe('planGridSection', () => {
       nodes: [structureNode({ key: 'column', nodeType: 'column', nodes: [leaf] })],
     });
 
-    const [row] = planGridSection([grid]) as StructureRenderItem<string>[];
-    const [column] = row.children as StructureRenderItem<string>[];
+    const [row] = planGridSection([grid]) as Array<StructureRenderItem<string>>;
+    const [column] = row.children as Array<StructureRenderItem<string>>;
 
     expect(row).toMatchObject({ kind: 'structure', nodeType: 'row', index: 0 });
     expect(column).toMatchObject({ kind: 'structure', nodeType: 'column', index: 0 });
@@ -176,14 +184,16 @@ describe('planGridSection', () => {
   });
 
   test('rows and columns pick up the globally registered components', () => {
-    initComponentRegistry({ resolver: { _Row: 'RowComponent', _Column: 'ColumnComponent' } });
+    initComponentRegistry({
+      resolver: { _Row: 'RowComponent', _Column: 'ColumnComponent' },
+    });
 
     const grid = structureNode({
       nodeType: 'row',
       nodes: [structureNode({ key: 'column', nodeType: 'column' })],
     });
 
-    const [row] = planGridSection<string>([grid]) as StructureRenderItem<string>[];
+    const [row] = planGridSection<string>([grid]) as Array<StructureRenderItem<string>>;
 
     expect(row.globalComponent).toBe('RowComponent');
     expect((row.children[0] as StructureRenderItem<string>).globalComponent).toBe(
@@ -200,10 +210,14 @@ describe('planGridSection', () => {
       nodes: [structureNode({ key: 'column', nodeType: 'column' })],
     });
 
-    const [row] = planGridSection<string>([grid], { registry }) as StructureRenderItem<string>[];
+    const [row] = planGridSection<string>([grid], {
+      registry,
+    }) as Array<StructureRenderItem<string>>;
 
     expect(row.globalComponent).toBe('LocalRow');
-    expect((row.children[0] as StructureRenderItem<string>).globalComponent).toBeUndefined();
+    expect(
+      (row.children[0] as StructureRenderItem<string>).globalComponent,
+    ).toBeUndefined();
   });
 
   test('a structure node that is neither row nor column has no global component', () => {
@@ -211,7 +225,7 @@ describe('planGridSection', () => {
 
     const [item] = planGridSection<string>([
       structureNode({ nodeType: 'step' }),
-    ]) as StructureRenderItem<string>[];
+    ]) as Array<StructureRenderItem<string>>;
 
     expect(item.globalComponent).toBeUndefined();
     expect(item.children).toEqual([]);
@@ -221,7 +235,7 @@ describe('planGridSection', () => {
     const items = planGridSection([
       structureNode({ key: 'a', nodes: [structureNode({ key: 'a1' })] }),
       structureNode({ key: 'b' }),
-    ]) as StructureRenderItem<string>[];
+    ]) as Array<StructureRenderItem<string>>;
 
     expect(items.map(it => it.index)).toEqual([0, 1]);
     expect((items[0].children[0] as StructureRenderItem<string>).index).toBe(0);
@@ -229,25 +243,33 @@ describe('planGridSection', () => {
 });
 
 describe('getStructureContainer', () => {
-  const planRow = () => planGridSection<string>([structureNode()])[0] as StructureRenderItem<string>;
+  const planRow = () =>
+    planGridSection<string>([structureNode()])[0] as StructureRenderItem<string>;
 
   test('an override wins over the registered component and the fallback', () => {
     initComponentRegistry({ resolver: { _Row: 'GlobalRow' } });
 
     expect(
-      getStructureContainer(planRow(), { overrides: { row: 'OwnRow' }, fallbacks: { row: 'FallbackRow' } }),
+      getStructureContainer(planRow(), {
+        overrides: { row: 'OwnRow' },
+        fallbacks: { row: 'FallbackRow' },
+      }),
     ).toBe('OwnRow');
   });
 
   test('the registered component wins over the fallback', () => {
     initComponentRegistry({ resolver: { _Row: 'GlobalRow' } });
 
-    expect(getStructureContainer(planRow(), { fallbacks: { row: 'FallbackRow' } })).toBe('GlobalRow');
+    expect(getStructureContainer(planRow(), { fallbacks: { row: 'FallbackRow' } })).toBe(
+      'GlobalRow',
+    );
   });
 
   test('an override skips the registry lookup', () => {
     const lookups: string[] = [];
-    initComponentRegistry({ resolver: (contentType: string) => (lookups.push(contentType), 'GlobalRow') });
+    initComponentRegistry({
+      resolver: (contentType: string) => (lookups.push(contentType), 'GlobalRow'),
+    });
 
     getStructureContainer(planRow(), { overrides: { row: 'OwnRow' } });
 
@@ -255,7 +277,9 @@ describe('getStructureContainer', () => {
   });
 
   test('the fallback is used when nothing else is given, and nothing when it is absent', () => {
-    expect(getStructureContainer(planRow(), { fallbacks: { row: 'FallbackRow' } })).toBe('FallbackRow');
+    expect(getStructureContainer(planRow(), { fallbacks: { row: 'FallbackRow' } })).toBe(
+      'FallbackRow',
+    );
     expect(getStructureContainer(planRow())).toBeUndefined();
   });
 });

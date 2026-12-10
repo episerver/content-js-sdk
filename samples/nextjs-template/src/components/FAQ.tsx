@@ -28,7 +28,10 @@ export default function FAQ({ content }: FAQProps) {
       <h2>{content.heading}</h2>
       <div className='about-us-content'>
         <div className='about-us-text'>
-          <div {...pa('body')} dangerouslySetInnerHTML={{ __html: content.body?.html ?? '' }} />
+          <div
+            {...pa('body')}
+            dangerouslySetInnerHTML={{ __html: content.body?.html ?? '' }}
+          />
         </div>
       </div>
     </section>

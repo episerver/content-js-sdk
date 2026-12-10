@@ -1,9 +1,10 @@
-import { AnyContentType } from '../service/utils.js';
+import type { AnyContentType } from '../service/utils.js';
+import type { ManifestContentType } from '../util/manifest.js';
 import {
   transformProperties,
   validateContentTypeKey,
   normalizeMayContainTypes,
-} from '../utils/mapping.js';
+} from '../util/mapping.js';
 import chalk from 'chalk';
 
 function convertExtendsToContracts(contentType: AnyContentType): string[] | undefined {
@@ -25,7 +26,7 @@ function convertExtendsToContracts(contentType: AnyContentType): string[] | unde
 function transformContentType(
   contentType: AnyContentType,
   allowedKeys?: Set<string>,
-): any {
+): ManifestContentType {
   validateContentTypeKey(contentType.key);
 
   const { key, properties = {} } = contentType;
@@ -51,18 +52,20 @@ function transformContentType(
  * @param contentTypes - Array of content types to transform.
  * @returns An array of transformed content types.
  */
-export function mapContentToManifest(contentTypes: AnyContentType[]): any[] {
+export function mapContentToManifest(
+  contentTypes: AnyContentType[],
+): ManifestContentType[] {
   // Deduplicate by key, keeping the first occurrence
   const seenKeys = new Set<string>();
   const duplicateKeys = new Set<string>();
   const deduplicatedContentTypes: AnyContentType[] = [];
 
-  for (const ct of contentTypes) {
-    if (seenKeys.has(ct.key)) {
-      duplicateKeys.add(ct.key);
+  for (const contentType of contentTypes) {
+    if (seenKeys.has(contentType.key)) {
+      duplicateKeys.add(contentType.key);
     } else {
-      seenKeys.add(ct.key);
-      deduplicatedContentTypes.push(ct);
+      seenKeys.add(contentType.key);
+      deduplicatedContentTypes.push(contentType);
     }
   }
 
@@ -75,6 +78,6 @@ export function mapContentToManifest(contentTypes: AnyContentType[]): any[] {
     );
   }
 
-  const allowedKeys = new Set(deduplicatedContentTypes.map(ct => ct.key));
-  return deduplicatedContentTypes.map(ct => transformContentType(ct, allowedKeys));
+  const allowedKeys = new Set(deduplicatedContentTypes.map(it => it.key));
+  return deduplicatedContentTypes.map(it => transformContentType(it, allowedKeys));
 }

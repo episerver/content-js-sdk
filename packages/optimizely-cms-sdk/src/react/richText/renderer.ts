@@ -1,6 +1,13 @@
 import React, { type ReactNode } from 'react';
-import { BaseRichTextRenderer, type BaseRendererConfig } from '../../components/richText/base.js';
-import { type RenderNode, type Node, createElementData } from '../../components/richText/renderer.js';
+import {
+  BaseRichTextRenderer,
+  type BaseRendererConfig,
+} from '../../components/richText/base.js';
+import {
+  type RenderNode,
+  type Node,
+  createElementData,
+} from '../../components/richText/renderer.js';
 import {
   generateDefaultElements,
   generateDefaultLeafs,
@@ -9,21 +16,26 @@ import {
   type ElementMap,
   type LeafMap,
 } from './lib.js';
+import { OptimizelyReactError } from '../error.js';
 
 /**
  * React-specific renderer configuration
  */
-export interface ReactRendererConfig extends BaseRendererConfig {
+export type ReactRendererConfig = {
   elements?: ElementMap;
   leafs?: LeafMap;
-}
+} & BaseRendererConfig;
 
 /**
  * React implementation of the rich text renderer using the base class
  */
-export class ReactRichTextRenderer extends BaseRichTextRenderer<ElementRenderer, LeafRenderer, ReactNode> {
-  private elements: ElementMap;
-  private leafs: LeafMap;
+export class ReactRichTextRenderer extends BaseRichTextRenderer<
+  ElementRenderer,
+  LeafRenderer,
+  ReactNode
+> {
+  private readonly elements: ElementMap;
+  private readonly leafs: LeafMap;
 
   constructor(config: Partial<ReactRendererConfig> = {}) {
     super(config);
@@ -31,7 +43,12 @@ export class ReactRichTextRenderer extends BaseRichTextRenderer<ElementRenderer,
     // Convert custom element keys to lowercase for consistent lookup
     const lowercaseElements =
       config.elements ?
-        Object.fromEntries(Object.entries(config.elements).map(([key, value]) => [key.toLowerCase(), value]))
+        Object.fromEntries(
+          Object.entries(config.elements).map(([key, value]) => [
+            key.toLowerCase(),
+            value,
+          ]),
+        )
       : {};
 
     this.elements = {
@@ -42,7 +59,9 @@ export class ReactRichTextRenderer extends BaseRichTextRenderer<ElementRenderer,
     // Convert custom leaf keys to lowercase for consistent lookup
     const lowercaseLeafs =
       config.leafs ?
-        Object.fromEntries(Object.entries(config.leafs).map(([key, value]) => [key.toLowerCase(), value]))
+        Object.fromEntries(
+          Object.entries(config.leafs).map(([key, value]) => [key.toLowerCase(), value]),
+        )
       : {};
 
     this.leafs = {
@@ -62,16 +81,27 @@ export class ReactRichTextRenderer extends BaseRichTextRenderer<ElementRenderer,
   /**
    * Create a React element from a render node
    */
-  protected createElement(node: RenderNode, children: ReactNode[], index: number): ReactNode {
-    // Normalize element type to lowercase for consistent lookup
-    const normalizedElementType = node.elementType!.toLowerCase();
+  protected createElement(
+    node: RenderNode,
+    children: ReactNode[],
+    index: number,
+  ): ReactNode {
+    if (node.elementType === undefined) {
+      throw new OptimizelyReactError('Rich text element node has no elementType');
+    }
 
-    const ElementComponent = this.elements[normalizedElementType] || this.getDefaultElement(normalizedElementType);
+    // Normalize element type to lowercase for consistent lookup
+    const normalizedElementType = node.elementType.toLowerCase();
+
+    const ElementComponent =
+      this.elements[normalizedElementType] ||
+      this.getDefaultElement(normalizedElementType);
 
     const elementData = createElementData(normalizedElementType, node.attributes);
 
     // Extract text content from render nodes
-    const textContent = node.children ? this.extractTextFromRenderNodes(node.children) : '';
+    const textContent =
+      node.children ? this.extractTextFromRenderNodes(node.children) : '';
 
     // Create the React element with enhanced props
     return React.createElement(
@@ -90,7 +120,7 @@ export class ReactRichTextRenderer extends BaseRichTextRenderer<ElementRenderer,
    * Create a React text node with marks
    */
   protected createTextNode(node: RenderNode, index: number): ReactNode {
-    const decodedText = this.decodeEntities(node.content || ''); // Using base class method
+    const decodedText = this.decodeEntities(node.content ?? ''); // Using base class method
 
     // If no marks, return plain text
     if (!node.marks || node.marks.length === 0) {
@@ -105,7 +135,8 @@ export class ReactRichTextRenderer extends BaseRichTextRenderer<ElementRenderer,
       const mark = node.marks[markIndex];
       // Normalize mark to lowercase for consistent lookup
       const normalizedMark = mark.toLowerCase();
-      const LeafComponent = this.leafs[normalizedMark] || this.getDefaultLeaf(normalizedMark);
+      const LeafComponent =
+        this.leafs[normalizedMark] || this.getDefaultLeaf(normalizedMark);
 
       // Create leaf data
       const leafData = {
@@ -135,7 +166,7 @@ export class ReactRichTextRenderer extends BaseRichTextRenderer<ElementRenderer,
     return nodes
       .map(node => {
         if (node.type === 'text') {
-          return this.decodeEntities(node.content || '');
+          return this.decodeEntities(node.content ?? '');
         } else if (node.children) {
           return this.extractTextFromRenderNodes(node.children);
         }
@@ -150,9 +181,7 @@ export class ReactRichTextRenderer extends BaseRichTextRenderer<ElementRenderer,
    */
   private getDefaultElement(elementType: string): ElementRenderer {
     // Always use span for all unknown elements - safe everywhere
-    return ({ children }) => {
-      return React.createElement('span', {}, children);
-    };
+    return ({ children }) => React.createElement('span', {}, children);
   }
 
   /**
@@ -160,15 +189,13 @@ export class ReactRichTextRenderer extends BaseRichTextRenderer<ElementRenderer,
    * Always uses span for safe rendering
    */
   private getDefaultLeaf(mark: string): LeafRenderer {
-    return ({ children }) => {
-      return React.createElement('span', {}, children);
-    };
+    return ({ children }) => React.createElement('span', {}, children);
   }
 }
 
 /**
  * Factory function to create a React renderer
  */
-export function createReactRenderer(config?: Partial<ReactRendererConfig>): ReactRichTextRenderer {
-  return new ReactRichTextRenderer(config);
-}
+export const createReactRenderer = (
+  config?: Partial<ReactRendererConfig>,
+): ReactRichTextRenderer => new ReactRichTextRenderer(config);

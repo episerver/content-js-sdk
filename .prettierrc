@@ -2,7 +2,7 @@
   "arrowParens": "avoid",
   "bracketSpacing": true,
   "embeddedLanguageFormatting": "auto",
-  "endOfLine": "auto",
+  "endOfLine": "lf",
   "experimentalTernaries": true,
   "jsxSingleQuote": true,
   "printWidth": 90,

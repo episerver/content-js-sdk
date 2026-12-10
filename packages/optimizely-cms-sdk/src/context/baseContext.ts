@@ -2,7 +2,7 @@
  * Context data shape stored per request.
  * Used for preview mode, localization, and other request-specific data.
  */
-export interface ContextData {
+export type ContextData = {
   version?: string;
   type?: string;
   currentContent?: unknown;
@@ -12,7 +12,7 @@ export interface ContextData {
   mode?: string;
   locale?: string;
   key?: string;
-}
+};
 
 /**
  * Context Adapter interface defining the contract for framework-specific context storage.
@@ -23,7 +23,7 @@ export interface ContextData {
  * - Vue: Can use Composition API or AsyncLocalStorage-based solution
  * - Svelte: Can use context API or other Svelte-specific mechanism
  */
-export interface ContextAdapter {
+export type ContextAdapter = {
   /**
    * Initialize a new request context.
    * Should generate and store a unique identifier for this request internally,
@@ -52,7 +52,7 @@ export interface ContextAdapter {
    * @param key - The key to set in the context
    * @param value - The value to set for the specified key
    */
-  set<K extends keyof ContextData>(key: K, value: ContextData[K]): void;
+  set<TKey extends keyof ContextData>(key: TKey, value: ContextData[TKey]): void;
 
   /**
    * Get a specific piece of context data by key.
@@ -60,11 +60,11 @@ export interface ContextAdapter {
    * @param key - The key to retrieve from the context
    * @returns The value for the specified key, or undefined if not found
    */
-  get<K extends keyof ContextData>(key: K): ContextData[K] | undefined;
+  get<TKey extends keyof ContextData>(key: TKey): ContextData[TKey] | undefined;
 
   /**
    * Clear context data for the current request.
    * Optional method for explicit cleanup.
    */
   clear?(): void;
-}
+};

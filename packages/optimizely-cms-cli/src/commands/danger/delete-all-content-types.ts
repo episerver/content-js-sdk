@@ -3,6 +3,8 @@ import chalk from 'chalk';
 import { BaseCommand } from '../../baseCommand.js';
 import ora from 'ora';
 import { createApiClient } from '../../service/cmsRestClient.js';
+import { deleteContentTypes } from '../../service/contentTypeDeletion.js';
+import { hasKey } from '../../util/general.js';
 
 export default class DangerDeleteAllContentTypes extends BaseCommand<
   typeof DangerDeleteAllContentTypes
@@ -15,7 +17,7 @@ export default class DangerDeleteAllContentTypes extends BaseCommand<
     '<%= config.bin %> <%= command.id %> --host https://example.com',
   ];
 
-  public async run(): Promise<void> {
+  async run(): Promise<void> {
     const { flags } = await this.parse(DangerDeleteAllContentTypes);
     const spinner = ora('Fetching content types from CMS...').start();
 
@@ -42,22 +44,21 @@ export default class DangerDeleteAllContentTypes extends BaseCommand<
       process.exit(1);
     }
 
-    const deletableTypes = contentTypes.filter(t => !Boolean(t.source));
+    const deletableTypes = contentTypes.filter(hasKey).filter(it => !it.source);
 
     if (deletableTypes.length === 0) {
       console.log(chalk.yellow('There are no user-defined content types in the CMS'));
       return;
     }
 
-    // First confirmation
-    const answer = await confirm({
+    const isConfirmed = await confirm({
       message: chalk.red.bold(
         `⚠️  This will delete ALL ${deletableTypes.length} user-defined content types. Are you sure?`,
       ),
       default: false,
     });
 
-    if (!answer) {
+    if (!isConfirmed) {
       console.log(chalk.dim('Operation cancelled.'));
       return;
     }
@@ -77,58 +78,22 @@ export default class DangerDeleteAllContentTypes extends BaseCommand<
       console.log(chalk.dim('  -'), chalk.yellow(`${type.displayName} (${type.key})`));
     }
 
-    // Second confirmation
-    const answer2 = await confirm({
+    const isConfirmedAgain = await confirm({
       message: chalk.red.bold(
         '\n⚠️  This action cannot be undone. Proceed with deletion?',
       ),
       default: false,
     });
 
-    if (!answer2) {
+    if (!isConfirmedAgain) {
       console.log(chalk.dim('Operation cancelled.'));
       return;
     }
 
     console.log(); // Empty line before deletion starts
-
-    let successCount = 0;
-    let failureCount = 0;
-
-    for (const type of deletableTypes) {
-      const deleteSpinner = ora(`Deleting ${type.key}...`).start();
-      const r = await client.DELETE('/contenttypes/{key}', {
-        params: { path: { key: type.key! } },
-      });
-
-      if (!r.response.ok) {
-        deleteSpinner.fail(chalk.red(`'${type.key}' cannot be deleted`));
-        if (r.error) {
-          console.error(chalk.dim(`  Error: ${r.error.title || 'Unknown error'}`));
-          if (r.response.status === 409 && r.error.code === 'DependencyConflict') {
-            console.error(
-              chalk.dim(
-                '  This type cannot be deleted because content instances of this type exist.',
-              ),
-            );
-            console.error(chalk.dim('  Delete the content items first, then retry.'));
-          } else if (r.error.detail) {
-            console.error(chalk.dim(`  Details: ${r.error.detail}`));
-          }
-        }
-        failureCount++;
-      } else {
-        deleteSpinner.succeed(chalk.green(`'${type.key}' deleted`));
-        successCount++;
-      }
-    }
-
-    // Summary
-    console.log();
-    console.log(chalk.cyan.bold('Summary:'));
-    console.log(chalk.green(`  ✓ Successfully deleted: ${successCount}`));
-    if (failureCount > 0) {
-      console.log(chalk.red(`  ✗ Failed to delete: ${failureCount}`));
-    }
+    await deleteContentTypes(
+      client,
+      deletableTypes.map(it => it.key),
+    );
   }
 }

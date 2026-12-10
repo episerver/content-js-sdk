@@ -56,7 +56,6 @@ export default function FormUrl({ content }: FormUrlProps) {
             ))}
           </div>
         )}
-
       </div>
     </FormElement>
   );

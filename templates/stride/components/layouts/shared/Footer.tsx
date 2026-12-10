@@ -13,15 +13,19 @@ const findByPattern = (items: NavigationItem[], patterns: string[]) =>
 const filterChildren = (
   items: NavigationItem[] | null | undefined,
   excludeKey?: string,
-) => items?.filter(item => (!excludeKey || item.key !== excludeKey) && excludeOverview(item)) ?? [];
+) =>
+  items?.filter(
+    item => (!excludeKey || item.key !== excludeKey) && excludeOverview(item),
+  ) ?? [];
 
 export const Footer = async () => {
   const navigationItems = await getNavigationItems();
 
   const products = navigationItems.filter(item => !item.items?.length);
   const aboutSection = findByPattern(navigationItems, ['about']);
-  const newsEventsSection = aboutSection?.items
-    ? findByPattern(aboutSection.items, ['news', 'events'])
+  const newsEventsSection =
+    aboutSection?.items ?
+      findByPattern(aboutSection.items, ['news', 'events'])
     : undefined;
 
   const companyItems = filterChildren(aboutSection?.items, newsEventsSection?.key);

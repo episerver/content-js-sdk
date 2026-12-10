@@ -6,11 +6,11 @@
  */
 
 /** A component, or a default plus tagged variants, as the registry accepts them. */
-export type FormComponentEntry<C> =
-  | C
+export type FormComponentEntry<TComponent> =
+  | TComponent
   | {
-      default?: C;
-      tags: Record<string, C>;
+      default?: TComponent;
+      tags: Record<string, TComponent>;
     };
 
 type FormHandlerKey =
@@ -25,7 +25,9 @@ type FormHandlerKey =
   | 'submit'
   | 'reset';
 
-export type FormHandlers<C> = Partial<Record<FormHandlerKey, FormComponentEntry<C>>>;
+export type FormHandlers<TComponent> = Partial<
+  Record<FormHandlerKey, FormComponentEntry<TComponent>>
+>;
 
 export const FORM_HANDLER_TO_CONTENT_TYPE: Record<FormHandlerKey, string> = {
   container: 'OptiFormsContainerData',
@@ -40,15 +42,17 @@ export const FORM_HANDLER_TO_CONTENT_TYPE: Record<FormHandlerKey, string> = {
   reset: 'OptiFormsResetElement',
 };
 
-export const mapFormHandlersToContentTypes = <C>(
-  handlers: FormHandlers<C>,
-): Record<string, FormComponentEntry<C>> =>
-  Object.entries(handlers)
-    .filter(([, component]) => component)
-    .reduce(
-      (acc, [handlerKey, component]) => ({
-        ...acc,
-        [FORM_HANDLER_TO_CONTENT_TYPE[handlerKey as FormHandlerKey]]: component,
-      }),
-      {} as Record<string, FormComponentEntry<C>>,
-    );
+/** Re-keys the handlers an application passes to `initForms` by Forms content type key */
+export const mapFormHandlersToContentTypes = <TComponent>(
+  handlers: FormHandlers<TComponent>,
+): Record<string, FormComponentEntry<TComponent>> =>
+  Object.fromEntries(
+    Object.entries(handlers)
+      .filter((entry): entry is [string, FormComponentEntry<TComponent>] =>
+        Boolean(entry[1]),
+      )
+      .map(([handlerKey, component]) => [
+        FORM_HANDLER_TO_CONTENT_TYPE[handlerKey as FormHandlerKey],
+        component,
+      ]),
+  );

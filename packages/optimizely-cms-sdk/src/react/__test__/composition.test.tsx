@@ -2,13 +2,21 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import React from 'react';
 import '@testing-library/jest-dom/vitest';
 
-import { initReactComponentRegistry, withEditableRoot, OptimizelyComposition, type ComponentContainerProps } from '../server.js';
+import {
+  initReactComponentRegistry,
+  withEditableRoot,
+  OptimizelyComposition,
+  type ComponentContainerProps,
+} from '../server.js';
 import type { ExperienceNode } from '../../infer.js';
 import { renderServer } from './renderServer.js';
 
 const editContext = { edit: true, preview_token: 'token' };
 
-const componentNode = (key: string, extra: Record<string, unknown> = {}): ExperienceNode =>
+const componentNode = (
+  key: string,
+  extra: Record<string, unknown> = {},
+): ExperienceNode =>
   ({
     __typename: 'CompositionComponentNode',
     key,
@@ -22,13 +30,17 @@ const componentNode = (key: string, extra: Record<string, unknown> = {}): Experi
     ...extra,
   }) as ExperienceNode;
 
-function CardView({ content, displaySettings }: { content: { title: string }; displaySettings?: object }) {
-  return (
-    <p data-testid='card' data-settings={JSON.stringify(displaySettings ?? null)}>
-      {content.title}
-    </p>
-  );
-}
+const CardView = ({
+  content,
+  displaySettings,
+}: {
+  content: { title: string };
+  displaySettings?: object;
+}) => (
+  <p data-testid='card' data-settings={JSON.stringify(displaySettings ?? null)}>
+    {content.title}
+  </p>
+);
 const Card = withEditableRoot(CardView);
 
 beforeEach(() => initReactComponentRegistry({ resolver: { Card } }));
@@ -46,13 +58,17 @@ describe('OptimizelyComposition', () => {
       displaySettings: null,
     };
 
-    const { container } = await renderServer(<OptimizelyComposition nodes={[unknownNode]} />);
+    const { container } = await renderServer(
+      <OptimizelyComposition nodes={[unknownNode]} />,
+    );
 
     expect(container).toHaveTextContent('???');
   });
 
   test('renders a component node with its display settings', async () => {
-    const { getByTestId } = await renderServer(<OptimizelyComposition nodes={[componentNode('card-1')]} />);
+    const { getByTestId } = await renderServer(
+      <OptimizelyComposition nodes={[componentNode('card-1')]} />,
+    );
     const card = getByTestId('card');
 
     expect(card).toHaveTextContent('card-1');
@@ -73,18 +89,24 @@ describe('OptimizelyComposition', () => {
   });
 
   test('puts the marker on a plain component root without any opt-in', async () => {
-    const Plain = ({ content }: { content: { title: string } }) => <p data-testid='card'>{content.title}</p>;
+    const Plain = ({ content }: { content: { title: string } }) => (
+      <p data-testid='card'>{content.title}</p>
+    );
     initReactComponentRegistry({ resolver: { Card: Plain } });
     const node = componentNode('card-1', { __context: editContext });
 
-    const { container, getByTestId } = await renderServer(<OptimizelyComposition nodes={[node]} />);
+    const { container, getByTestId } = await renderServer(
+      <OptimizelyComposition nodes={[node]} />,
+    );
 
     expect(getByTestId('card')).toHaveAttribute('data-epi-block-id', 'card-1');
     expect(container.querySelectorAll('[data-epi-block-id]')).toHaveLength(1);
   });
 
   test('puts the marker on an async component root', async () => {
-    const Async = async ({ content }: { content: { title: string } }) => <p data-testid='card'>{content.title}</p>;
+    const Async = async ({ content }: { content: { title: string } }) => (
+      <p data-testid='card'>{content.title}</p>
+    );
     initReactComponentRegistry({ resolver: { Card: Async } });
     const node = componentNode('card-1', { __context: editContext });
 
@@ -105,7 +127,10 @@ describe('OptimizelyComposition', () => {
     const { getByTestId } = await renderServer(<OptimizelyComposition nodes={[node]} />);
 
     expect(getByTestId('card')).not.toHaveAttribute('data-epi-block-id');
-    expect(getByTestId('card').parentElement).toHaveAttribute('data-epi-block-id', 'card-1');
+    expect(getByTestId('card').parentElement).toHaveAttribute(
+      'data-epi-block-id',
+      'card-1',
+    );
   });
 
   test('wraps a fragment root and a root with a conflicting attribute', async () => {
@@ -116,22 +141,32 @@ describe('OptimizelyComposition', () => {
         <p data-testid='b' />
       </>
     ));
-    const Conflicting = withEditableRoot(() => <p data-testid='card' data-epi-block-id='other' />);
+    const Conflicting = withEditableRoot(() => (
+      <p data-testid='card' data-epi-block-id='other' />
+    ));
 
     initReactComponentRegistry({ resolver: { Card: Fragmented } });
     const first = await renderServer(<OptimizelyComposition nodes={[node]} />);
-    expect(first.getByTestId('a').parentElement).toHaveAttribute('data-epi-block-id', 'card-1');
+    expect(first.getByTestId('a').parentElement).toHaveAttribute(
+      'data-epi-block-id',
+      'card-1',
+    );
     first.unmount();
 
     initReactComponentRegistry({ resolver: { Card: Conflicting } });
     const second = await renderServer(<OptimizelyComposition nodes={[node]} />);
     expect(second.getByTestId('card')).toHaveAttribute('data-epi-block-id', 'other');
-    expect(second.getByTestId('card').parentElement).toHaveAttribute('data-epi-block-id', 'card-1');
+    expect(second.getByTestId('card').parentElement).toHaveAttribute(
+      'data-epi-block-id',
+      'card-1',
+    );
   });
 
   test('wraps a client reference without reading other properties from it', async () => {
     const clientRef = new Proxy(
-      ({ content }: { content: { title: string } }) => <p data-testid='card'>{content.title}</p>,
+      ({ content }: { content: { title: string } }) => (
+        <p data-testid='card'>{content.title}</p>
+      ),
       {
         get(target, key) {
           if (key === '$$typeof') return Symbol.for('react.client.reference');
@@ -145,7 +180,10 @@ describe('OptimizelyComposition', () => {
 
     const { getByTestId } = await renderServer(<OptimizelyComposition nodes={[node]} />);
 
-    expect(getByTestId('card').parentElement).toHaveAttribute('data-epi-block-id', 'card-1');
+    expect(getByTestId('card').parentElement).toHaveAttribute(
+      'data-epi-block-id',
+      'card-1',
+    );
   });
 
   test('keeps the editor marker for a node with no registered component', async () => {
@@ -158,22 +196,27 @@ describe('OptimizelyComposition', () => {
   });
 
   test('names the wrapped component after the original', () => {
-    function Named() {
-      return <p />;
-    }
+    const Named = () => <p />;
 
     expect(withEditableRoot(Named).displayName).toBe('withEditableRoot(Named)');
   });
 
   test('uses a custom ComponentWrapper with the node and display settings', async () => {
     const Wrapper = ({ node, displaySettings, children }: ComponentContainerProps) => (
-      <article data-testid='wrapper' data-node={node.key} data-settings={JSON.stringify(displaySettings)}>
+      <article
+        data-testid='wrapper'
+        data-node={node.key}
+        data-settings={JSON.stringify(displaySettings)}
+      >
         {children}
       </article>
     );
 
     const { getByTestId } = await renderServer(
-      <OptimizelyComposition nodes={[componentNode('card-1')]} ComponentWrapper={Wrapper} />,
+      <OptimizelyComposition
+        nodes={[componentNode('card-1')]}
+        ComponentWrapper={Wrapper}
+      />,
     );
 
     expect(getByTestId('wrapper')).toHaveAttribute('data-node', 'card-1');

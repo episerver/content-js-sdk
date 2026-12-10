@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createQueryContext } from '../../util/queryUtils.js';
 import { contract, contentType, initContentTypeRegistry } from '../../model/index.js';
-import { createFragment } from '../createQuery.js';
+import { createFragment } from '../createFragment.js';
 
 describe('Fragment generation for single contract', () => {
   it('should create TestContract with Category and Tags properties', () => {
@@ -467,18 +467,15 @@ describe('Contract expansion in allowedTypes', () => {
       LandingPageContentType,
     ]);
 
-    const result = createFragment(
-      'LandingPage',
-      undefined,
-      undefined,
-      createQueryContext({
+    const result = createFragment('LandingPage', {
+      ctx: createQueryContext({
         damEnabled: false,
         maxThreshold: 100,
         expandContracts: true,
         formsEnabled: false,
       }),
-      { includeBaseFragments: true },
-    );
+      includeBaseFragments: true,
+    });
 
     const fragmentString = result.fragments.join('\n');
 
@@ -562,18 +559,15 @@ describe('Contract expansion in allowedTypes', () => {
       LandingPageContentType,
     ]);
 
-    const result = createFragment(
-      'LandingPage',
-      undefined,
-      undefined,
-      createQueryContext({
+    const result = createFragment('LandingPage', {
+      ctx: createQueryContext({
         damEnabled: false,
         maxThreshold: 100,
         expandContracts: false,
         formsEnabled: false,
       }),
-      { includeBaseFragments: true },
-    );
+      includeBaseFragments: true,
+    });
 
     const fragmentString = result.fragments.join('\n');
 
@@ -667,18 +661,15 @@ describe('Contract expansion in allowedTypes', () => {
 
     initContentTypeRegistry([EmptyContract, PageWithEmptyContract]);
 
-    const result = createFragment(
-      'PageWithEmptyContract',
-      undefined,
-      undefined,
-      createQueryContext({
+    const result = createFragment('PageWithEmptyContract', {
+      ctx: createQueryContext({
         damEnabled: false,
         maxThreshold: 100,
         expandContracts: true,
         formsEnabled: false,
       }),
-      { includeBaseFragments: true },
-    );
+      includeBaseFragments: true,
+    });
 
     const fragmentString = result.fragments.join('\n');
 

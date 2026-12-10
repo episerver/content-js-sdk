@@ -46,7 +46,7 @@ const listen = (options: ContentSavedListenerOptions) => {
   return listener;
 };
 
-let cleanups: (() => void)[] = [];
+let cleanups: Array<() => void> = [];
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -54,7 +54,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  cleanups.forEach(stop => stop());
+  for (const stop of cleanups) stop();
   cleanups = [];
   vi.useRealTimers();
 });
@@ -352,7 +352,7 @@ describe('busy reporting', () => {
 
   test('an earlier navigation settling leaves busy raised for a later one', async () => {
     const onBusyChange = vi.fn();
-    const settle: (() => void)[] = [];
+    const settle: Array<() => void> = [];
     listen({
       onNavigate: () => new Promise<void>(resolve => settle.push(resolve)),
       onBusyChange,
@@ -451,13 +451,13 @@ describe('lifecycle', () => {
 });
 
 describe('media token retry', () => {
-  const CMS = 'https://cms.example.com';
-  const IMAGE = `${CMS}/globalassets/cat.jpg`;
+  const cmsUrl = 'https://cms.example.com';
+  const imageUrl = `${cmsUrl}/globalassets/cat.jpg`;
 
   const failedImage = () => {
-    document.body.innerHTML = `<img src="${IMAGE}">`;
-    const image = document.querySelector('img')!;
-    image.dispatchEvent(new Event('error'));
+    document.body.innerHTML = `<img src="${imageUrl}">`;
+    const image = document.querySelector('img');
+    image?.dispatchEvent(new Event('error'));
     return image;
   };
 
@@ -466,34 +466,38 @@ describe('media token retry', () => {
   });
 
   test('retries failed media with the token of the latest save', () => {
-    listen({ onNavigate: vi.fn(), cmsUrl: CMS });
+    listen({ onNavigate: vi.fn(), cmsUrl });
 
     save({ previewToken: 'saved-token' });
 
-    expect(failedImage().getAttribute('src')).toBe(`${IMAGE}?preview_token=saved-token`);
+    expect(failedImage()?.getAttribute('src')).toBe(
+      `${imageUrl}?preview_token=saved-token`,
+    );
   });
 
   test('uses the token in the page URL before the first save', () => {
     window.history.replaceState({}, '', '/?preview_token=page-token');
-    listen({ onNavigate: vi.fn(), cmsUrl: CMS });
+    listen({ onNavigate: vi.fn(), cmsUrl });
 
-    expect(failedImage().getAttribute('src')).toBe(`${IMAGE}?preview_token=page-token`);
+    expect(failedImage()?.getAttribute('src')).toBe(
+      `${imageUrl}?preview_token=page-token`,
+    );
   });
 
   test('can be turned off', () => {
-    listen({ onNavigate: vi.fn(), cmsUrl: CMS, mediaTokenRetry: false });
+    listen({ onNavigate: vi.fn(), cmsUrl, mediaTokenRetry: false });
 
     save({ previewToken: 'saved-token' });
 
-    expect(failedImage().getAttribute('src')).toBe(IMAGE);
+    expect(failedImage()?.getAttribute('src')).toBe(imageUrl);
   });
 
   test('stops with the listener', () => {
-    const stop = createContentSavedListener({ onNavigate: vi.fn(), cmsUrl: CMS }).start();
+    const stop = createContentSavedListener({ onNavigate: vi.fn(), cmsUrl }).start();
 
     save({ previewToken: 'saved-token' });
     stop();
 
-    expect(failedImage().getAttribute('src')).toBe(IMAGE);
+    expect(failedImage()?.getAttribute('src')).toBe(imageUrl);
   });
 });

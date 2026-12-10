@@ -1,4 +1,5 @@
-import { metrics, Meter } from '@opentelemetry/api';
+import type { Meter } from '@opentelemetry/api';
+import { metrics } from '@opentelemetry/api';
 import { SDK_VERSION } from '../generated/version.js';
 
 // SDK instrumentation identity
@@ -17,8 +18,6 @@ let meter: Meter | null = null;
  * @returns The SDK's meter instance
  */
 export const getMeter = (): Meter => {
-  if (!meter) {
-    meter = metrics.getMeter(METER_NAME, METER_VERSION);
-  }
+  meter ??= metrics.getMeter(METER_NAME, METER_VERSION);
   return meter;
 };

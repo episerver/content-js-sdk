@@ -10,6 +10,7 @@
 
 import { createStore, type ReadableStore, type Store } from '../store.js';
 import { dropShadowedBlanks } from './formData.js';
+import { OptimizelyCoreError } from '../error.js';
 
 export type FormStatus = 'idle' | 'submitting' | 'success' | 'error';
 
@@ -62,7 +63,9 @@ export function createSubmissionStore(): SubmissionStore {
     // Status and error move together, so a retry cannot leave the previous
     // attempt's message on screen next to a 'submitting' or 'success' state.
     setStatus: (status, error) =>
-      store.setState(() => submissionState(status, status === 'error' ? error : undefined)),
+      store.setState(() =>
+        submissionState(status, status === 'error' ? error : undefined),
+      ),
   };
 }
 
@@ -95,7 +98,9 @@ export type FormEffects = {
 const domEffects: FormEffects = {
   scrollToElementId(elementId) {
     if (typeof document === 'undefined') return;
-    document.getElementById(elementId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document
+      .getElementById(elementId)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   },
   revealField(element) {
     element.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -199,6 +204,7 @@ export type FormController = ReadableStore<FormState> & {
   submit(formData: FormData, form?: { reset(): void }): Promise<void>;
 };
 
+/** Creates the framework-agnostic state machine behind a multi-step form */
 export function createFormController(options: FormControllerOptions): FormController {
   const { submission } = options;
   const effects: FormEffects = { ...domEffects, ...options.effects };
@@ -241,6 +247,7 @@ export function createFormController(options: FormControllerOptions): FormContro
     getSnapshot: store.getSnapshot,
     subscribe: store.subscribe,
 
+    // eslint-disable-next-line @typescript-eslint/max-params -- public API
     registerField(name, ref, validate, stepIndex) {
       if (!fieldOrder.has(name)) fieldOrder.set(name, nextOrder++);
       fields.set(name, { ref, validate, stepIndex });
@@ -301,7 +308,11 @@ export function createFormController(options: FormControllerOptions): FormContro
 
     prevStep() {
       const previous = stepHistory.pop() ?? 0;
-      store.setState(state => ({ ...state, attemptedSubmit: false, currentStepIndex: previous }));
+      store.setState(state => ({
+        ...state,
+        attemptedSubmit: false,
+        currentStepIndex: previous,
+      }));
     },
 
     revealPendingField() {
@@ -359,7 +370,9 @@ export function createFormController(options: FormControllerOptions): FormContro
 
           // Thrown rather than branched, so both routes share one failure path.
           if (!response.ok) {
-            throw new Error(`Submission failed with status ${response.status}`);
+            throw new OptimizelyCoreError(
+              `Submission failed with status ${response.status}`,
+            );
           }
         }
 
@@ -386,10 +399,12 @@ export function createFormController(options: FormControllerOptions): FormContro
 
     const currentIds = stepIds[current] ?? [];
     const jumpTarget = currentIds.length ? stepRules?.getJumpTarget(currentIds) : null;
-    const jumpIndex = jumpTarget ? stepIds.findIndex(ids => ids.includes(jumpTarget)) : -1;
+    const jumpIndex =
+      jumpTarget ? stepIds.findIndex(ids => ids.includes(jumpTarget)) : -1;
     if (jumpIndex >= 0) return jumpIndex;
 
-    const isVisible = (index: number) => stepRules?.isStepVisible(stepIds[index] ?? []) ?? true;
+    const isVisible = (index: number) =>
+      stepRules?.isStepVisible(stepIds[index] ?? []) ?? true;
     const candidates = Array.from(
       { length: Math.max(0, last - current - 1) },
       (_, offset) => current + 1 + offset,

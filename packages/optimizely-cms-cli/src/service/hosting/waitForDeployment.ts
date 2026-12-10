@@ -24,13 +24,22 @@ const isCredentialError = (error: unknown) =>
 /** Poll a deployment until its status is one of `until`; throws when it fails, times out or the status cannot be read repeatedly */
 export async function waitForDeployment(
   fetchDeployment: () => Promise<Deployment>,
-  { until, timeoutMinutes, onUpdate, onRetry, sleep = delay, now = Date.now }: WaitOptions,
+  {
+    until,
+    timeoutMinutes,
+    onUpdate,
+    onRetry,
+    sleep = delay,
+    now = Date.now,
+  }: WaitOptions,
 ): Promise<Deployment> {
   const deadline = now() + timeoutMinutes * 60_000;
 
   const poll = async (failures = 0): Promise<Deployment> => {
     const deployment = await fetchDeployment().catch((error: unknown) => {
-      if (isCredentialError(error) || failures + 1 >= MAX_CONSECUTIVE_FAILURES) throw error;
+      if (isCredentialError(error) || failures + 1 >= MAX_CONSECUTIVE_FAILURES) {
+        throw error;
+      }
 
       onRetry?.(error);
     });
@@ -43,11 +52,16 @@ export async function waitForDeployment(
 
     onUpdate?.(deployment);
 
-    if (FAILED_STATUSES.includes(deployment.status))
-      throw new hostingErrors.DeploymentFailed(deployment.id, deployment.deploymentErrors);
+    if (FAILED_STATUSES.includes(deployment.status)) {
+      throw new hostingErrors.DeploymentFailed(
+        deployment.id,
+        deployment.deploymentErrors,
+      );
+    }
     if (until.includes(deployment.status)) return deployment;
-    if (now() >= deadline)
+    if (now() >= deadline) {
       throw new hostingErrors.DeploymentTimeout(deployment.id, timeoutMinutes);
+    }
 
     await sleep(POLL_INTERVAL_MS);
 

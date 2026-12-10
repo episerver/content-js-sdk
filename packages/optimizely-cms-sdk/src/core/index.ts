@@ -79,11 +79,7 @@ export type {
   SubmissionState,
   SubmissionStore,
 } from './forms/controller.js';
-export {
-  defineFormField,
-  computeFieldState,
-  buildFieldProps,
-} from './forms/field.js';
+export { defineFormField, computeFieldState, buildFieldProps } from './forms/field.js';
 export type {
   FormFieldContent,
   FormFieldDefinition,

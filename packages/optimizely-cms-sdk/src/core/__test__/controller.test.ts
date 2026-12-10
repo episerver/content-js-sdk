@@ -14,17 +14,16 @@ const effects = () => ({
 const addField = (
   controller: FormController,
   name: string,
-  valid: boolean,
-  stepIndex?: number,
-) => controller.registerField(name, null, () => valid, stepIndex);
+  { isValid, stepIndex }: { isValid: boolean; stepIndex?: number },
+) => controller.registerField(name, null, () => isValid, stepIndex);
 
 describe('validation', () => {
   test('validateAllFields reports the failures in page order', () => {
     const controller = createFormController({ submission: createSubmissionStore() });
 
-    addField(controller, 'first', false);
-    addField(controller, 'second', true);
-    addField(controller, 'third', false);
+    addField(controller, 'first', { isValid: false });
+    addField(controller, 'second', { isValid: true });
+    addField(controller, 'third', { isValid: false });
 
     expect(controller.validateAllFields()).toEqual(['first', 'third']);
   });
@@ -32,12 +31,12 @@ describe('validation', () => {
   test('re-registering a field does not move it in page order', () => {
     const controller = createFormController({ submission: createSubmissionStore() });
 
-    addField(controller, 'first', false);
-    addField(controller, 'second', false);
+    addField(controller, 'first', { isValid: false });
+    addField(controller, 'second', { isValid: false });
 
     // What a field does on every validity flip: unregister, then register again.
     controller.unregisterField('first');
-    addField(controller, 'first', false);
+    addField(controller, 'first', { isValid: false });
 
     expect(controller.validateAllFields()).toEqual(['first', 'second']);
   });
@@ -45,8 +44,8 @@ describe('validation', () => {
   test('a stepIndex restricts validation to that step', () => {
     const controller = createFormController({ submission: createSubmissionStore() });
 
-    addField(controller, 'onFirst', false, 0);
-    addField(controller, 'onSecond', false, 1);
+    addField(controller, 'onFirst', { isValid: false, stepIndex: 0 });
+    addField(controller, 'onSecond', { isValid: false, stepIndex: 1 });
 
     expect(controller.validateAllFields({ stepIndex: 0 })).toEqual(['onFirst']);
     expect(controller.validateAllFields()).toEqual(['onFirst', 'onSecond']);
@@ -80,8 +79,8 @@ describe('steps', () => {
       effects: effects(),
     });
 
-    addField(controller, 'onFirst', true, 0);
-    addField(controller, 'onSecond', false, 1);
+    addField(controller, 'onFirst', { isValid: true, stepIndex: 0 });
+    addField(controller, 'onSecond', { isValid: false, stepIndex: 1 });
 
     controller.nextStep();
 
@@ -96,7 +95,7 @@ describe('steps', () => {
       effects: effects(),
     });
 
-    addField(controller, 'onFirst', false, 0);
+    addField(controller, 'onFirst', { isValid: false, stepIndex: 0 });
     controller.nextStep();
 
     expect(controller.getSnapshot().currentStepIndex).toBe(0);
@@ -166,7 +165,10 @@ describe('steps', () => {
     const controller = createFormController({
       submission: createSubmissionStore(),
       stepIds: [['a'], ['b'], ['c'], ['d'], ['e']],
-      stepRules: { getJumpTarget: () => null, isStepVisible: ids => !['b', 'd'].includes(ids[0]) },
+      stepRules: {
+        getJumpTarget: () => null,
+        isStepVisible: ids => !['b', 'd'].includes(ids[0]),
+      },
       effects: effects(),
     });
 
@@ -181,7 +183,10 @@ describe('steps', () => {
   });
 
   test('a form without steps stays on its only step', () => {
-    const controller = createFormController({ submission: createSubmissionStore(), effects: effects() });
+    const controller = createFormController({
+      submission: createSubmissionStore(),
+      effects: effects(),
+    });
 
     controller.nextStep();
 
@@ -261,7 +266,11 @@ describe('submit', () => {
 
     await controller.submit(new FormData());
 
-    expect(submission.getSnapshot()).toMatchObject({ status: 'error', error: undefined, errorMessage: undefined });
+    expect(submission.getSnapshot()).toMatchObject({
+      status: 'error',
+      error: undefined,
+      errorMessage: undefined,
+    });
     expect(controller.getSnapshot().resetToken).toBe(0);
     expect(formEffects.scrollToElementId).not.toHaveBeenCalled();
   });
@@ -270,12 +279,20 @@ describe('submit', () => {
     fetchMock.mockResolvedValue({ ok: true });
     const submitHandler = vi.fn(async () => {});
 
-    await createFormController({ submission: createSubmissionStore(), effects: effects() }).submit(new FormData());
-    await createFormController({ submission: createSubmissionStore(), submitHandler, effects: effects() }).submit(
-      new FormData(),
-    );
+    await createFormController({
+      submission: createSubmissionStore(),
+      effects: effects(),
+    }).submit(new FormData());
+    await createFormController({
+      submission: createSubmissionStore(),
+      submitHandler,
+      effects: effects(),
+    }).submit(new FormData());
 
-    expect(fetchMock).toHaveBeenCalledWith('', { method: 'POST', body: expect.any(FormData) });
+    expect(fetchMock).toHaveBeenCalledWith('', {
+      method: 'POST',
+      body: expect.any(FormData),
+    });
     expect(submitHandler).toHaveBeenCalledWith(expect.any(FormData), { action: '' });
   });
 
@@ -284,7 +301,11 @@ describe('submit', () => {
 
     const formEffects = effects();
     const submission = createSubmissionStore();
-    const controller = createFormController({ submission, scrollToOnSuccess: false, effects: formEffects });
+    const controller = createFormController({
+      submission,
+      scrollToOnSuccess: false,
+      effects: formEffects,
+    });
 
     await controller.submit(new FormData());
 
@@ -294,7 +315,10 @@ describe('submit', () => {
 
   test('a field revealed after it unregistered is skipped, and the reveal still clears', async () => {
     const formEffects = effects();
-    const controller = createFormController({ submission: createSubmissionStore(), effects: formEffects });
+    const controller = createFormController({
+      submission: createSubmissionStore(),
+      effects: formEffects,
+    });
 
     controller.registerField('email', {} as HTMLElement, () => false);
     await controller.submit(new FormData());
@@ -315,7 +339,7 @@ describe('submit', () => {
       effects: effects(),
     });
 
-    addField(controller, 'onSecond', false, 1);
+    addField(controller, 'onSecond', { isValid: false, stepIndex: 1 });
     await controller.submit(new FormData());
 
     expect(fetchMock).not.toHaveBeenCalled();
@@ -379,6 +403,7 @@ describe('submit', () => {
     const controller = createFormController({
       submission,
       submitHandler: async () => {
+        // eslint-disable-next-line @typescript-eslint/only-throw-error -- the case under test
         throw 'The service is down';
       },
       effects: effects(),
@@ -397,7 +422,11 @@ describe('submit', () => {
     let finish = () => {};
     const submitHandler = vi.fn(() => new Promise<void>(resolve => (finish = resolve)));
     const submission = createSubmissionStore();
-    const controller = createFormController({ submission, submitHandler, effects: effects() });
+    const controller = createFormController({
+      submission,
+      submitHandler,
+      effects: effects(),
+    });
 
     const first = controller.submit(new FormData());
     expect(submission.getSnapshot().isSubmitting).toBe(true);
@@ -458,7 +487,10 @@ describe('submit', () => {
     controller.update({ scrollToOnError: 'form-top' });
     await controller.submit(new FormData());
 
-    expect(fetchMock).toHaveBeenCalledWith('https://example.com/submit', expect.anything());
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://example.com/submit',
+      expect.anything(),
+    );
   });
 
   test('scrollToOnSuccess defaults to the alert, and errors scroll where asked', async () => {
@@ -474,7 +506,7 @@ describe('submit', () => {
     await controller.submit(new FormData());
     expect(formEffects.scrollToElementId).toHaveBeenCalledWith('form-alert');
 
-    addField(controller, 'email', false);
+    addField(controller, 'email', { isValid: false });
     await controller.submit(new FormData());
     expect(formEffects.scrollToElementId).toHaveBeenCalledWith('form-top');
   });

@@ -1,10 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { createQueryContext } from '../../util/queryUtils.js';
-import {
-  createFragment,
-  createSingleContentQuery,
-  createMultipleContentQuery,
-} from '../createQuery.js';
+import { createFragment } from '../createFragment.js';
+import { createSingleContentQuery, createMultipleContentQuery } from '../createQuery.js';
 import { contentType, initContentTypeRegistry } from '../../model/index.js';
 
 describe('createFragment() with damEnabled for contentReference properties', () => {
@@ -20,18 +17,15 @@ describe('createFragment() with damEnabled for contentReference properties', () 
     initContentTypeRegistry([ct1]);
 
     // DAM disabled
-    const result = createFragment(
-      'ct1',
-      new Set(),
-      '',
-      createQueryContext({
+    const result = createFragment('ct1', {
+      ctx: createQueryContext({
         damEnabled: false,
         maxThreshold: 100,
         expandContracts: false,
         formsEnabled: false,
       }),
-      { includeBaseFragments: true },
-    );
+      includeBaseFragments: true,
+    });
 
     // Should not include DAM asset fragments
     expect(result.fragments.some(line => line.includes('PublicImageAsset'))).toBe(false);
@@ -66,18 +60,15 @@ describe('createFragment() with damEnabled for contentReference properties', () 
     initContentTypeRegistry([ct1]);
 
     // DAM enabled
-    const result = createFragment(
-      'ct1',
-      new Set(),
-      '',
-      createQueryContext({
+    const result = createFragment('ct1', {
+      ctx: createQueryContext({
         damEnabled: true,
         maxThreshold: 100,
         expandContracts: false,
         formsEnabled: false,
       }),
-      { includeBaseFragments: true },
-    );
+      includeBaseFragments: true,
+    });
 
     // Should include all DAM asset fragments
     expect(result.fragments.some(line => line.includes('PublicImageAsset'))).toBe(true);
@@ -115,18 +106,15 @@ describe('createFragment() with damEnabled for contentReference properties', () 
     initContentTypeRegistry([ct1]);
 
     // DAM disabled
-    const result = createFragment(
-      'ct1',
-      new Set(),
-      '',
-      createQueryContext({
+    const result = createFragment('ct1', {
+      ctx: createQueryContext({
         damEnabled: false,
         maxThreshold: 100,
         expandContracts: false,
         formsEnabled: false,
       }),
-      { includeBaseFragments: true },
-    );
+      includeBaseFragments: true,
+    });
 
     expect(result.fragments.some(line => line.includes('PublicImageAsset'))).toBe(false);
     expect(result.fragments).toMatchInlineSnapshot(`
@@ -156,18 +144,15 @@ describe('createFragment() with damEnabled for contentReference properties', () 
     });
     initContentTypeRegistry([ct1]);
 
-    const result = createFragment(
-      'ct1',
-      new Set(),
-      '',
-      createQueryContext({
+    const result = createFragment('ct1', {
+      ctx: createQueryContext({
         damEnabled: true,
         maxThreshold: 100,
         expandContracts: false,
         formsEnabled: false,
       }),
-      { includeBaseFragments: true },
-    );
+      includeBaseFragments: true,
+    });
 
     expect(result.fragments.some(line => line.includes('PublicImageAsset'))).toBe(true);
     expect(result.fragments).toMatchInlineSnapshot(`
@@ -206,35 +191,29 @@ describe('createFragment() with damEnabled for contentReference properties', () 
     initContentTypeRegistry([ct1, ctBlock]);
 
     // Test with damEnabled = false
-    const resultDisabled = createFragment(
-      'ct1',
-      new Set(),
-      '',
-      createQueryContext({
+    const resultDisabled = createFragment('ct1', {
+      ctx: createQueryContext({
         damEnabled: false,
         maxThreshold: 100,
         expandContracts: false,
         formsEnabled: false,
       }),
-      { includeBaseFragments: true },
-    );
+      includeBaseFragments: true,
+    });
     expect(resultDisabled.fragments.some(line => line.includes('PublicImageAsset'))).toBe(
       false,
     );
 
     // Test with damEnabled = true
-    const resultEnabled = createFragment(
-      'ct1',
-      new Set(),
-      '',
-      createQueryContext({
+    const resultEnabled = createFragment('ct1', {
+      ctx: createQueryContext({
         damEnabled: true,
         maxThreshold: 100,
         expandContracts: false,
         formsEnabled: false,
       }),
-      { includeBaseFragments: true },
-    );
+      includeBaseFragments: true,
+    });
     expect(resultEnabled.fragments.some(line => line.includes('PublicImageAsset'))).toBe(
       true,
     );
@@ -275,18 +254,15 @@ describe('createFragment() with damEnabled for contentReference properties', () 
     initContentTypeRegistry([ct1, ctRef]);
 
     // Test with damEnabled = true
-    const result = createFragment(
-      'ct1',
-      new Set(),
-      '',
-      createQueryContext({
+    const result = createFragment('ct1', {
+      ctx: createQueryContext({
         damEnabled: true,
         maxThreshold: 100,
         expandContracts: false,
         formsEnabled: false,
       }),
-      { includeBaseFragments: true },
-    );
+      includeBaseFragments: true,
+    });
     expect(result.fragments.some(line => line.includes('PublicImageAsset'))).toBe(true);
     expect(result.fragments).toMatchInlineSnapshot(`
       [
@@ -319,18 +295,15 @@ describe('createFragment() with damEnabled for contentReference properties', () 
     initContentTypeRegistry([ct1]);
 
     // DAM enabled but no contentReference properties
-    const result = createFragment(
-      'ct1',
-      new Set(),
-      '',
-      createQueryContext({
+    const result = createFragment('ct1', {
+      ctx: createQueryContext({
         damEnabled: true,
         maxThreshold: 100,
         expandContracts: false,
         formsEnabled: false,
       }),
-      { includeBaseFragments: true },
-    );
+      includeBaseFragments: true,
+    });
 
     // Should NOT include DAM fragments
     expect(result.fragments.some(line => line.includes('PublicImageAsset'))).toBe(false);
@@ -374,18 +347,15 @@ describe('createFragment() with damEnabled for contentReference properties', () 
     });
     initContentTypeRegistry([ct1, ctBlock]);
 
-    const result = createFragment(
-      'ct1',
-      new Set(),
-      '',
-      createQueryContext({
+    const result = createFragment('ct1', {
+      ctx: createQueryContext({
         damEnabled: true,
         maxThreshold: 100,
         expandContracts: false,
         formsEnabled: false,
       }),
-      { includeBaseFragments: true },
-    );
+      includeBaseFragments: true,
+    });
 
     // Should NOT include DAM fragments since no contentReference anywhere
     expect(result.fragments.some(line => line.includes('PublicImageAsset'))).toBe(false);

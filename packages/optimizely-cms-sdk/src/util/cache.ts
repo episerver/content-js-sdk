@@ -3,10 +3,7 @@ import {
   type FragmentOptions,
   type QueryContext,
 } from './queryUtils.js';
-import {
-  getAllContentTypes,
-  getRegistryVersion,
-} from '../model/contentTypeRegistry.js';
+import { getAllContentTypes, getRegistryVersion } from '../model/contentTypeRegistry.js';
 import type { FilterShape, VariationMode } from '../graph/filters.js';
 
 const queryCache = new Map<string, string>();
@@ -22,13 +19,12 @@ type QueryOptions = Partial<QueryContext> &
 
 type QueryGenerator = (contentType: string, options?: QueryOptions) => string;
 
-const getFilterHash = (typeFilter: (key: string) => boolean): string => {
-  return getAllContentTypes()
+const getFilterHash = (typeFilter: (key: string) => boolean): string =>
+  getAllContentTypes()
     .filter(ct => typeFilter('key' in ct ? ct.key : ''))
     .map(ct => ('key' in ct ? ct.key : ''))
     .sort()
     .join(',');
-};
 
 const getVariationModeKey = (mode?: VariationMode): string => {
   if (!mode || mode === 'none') return 'none';
@@ -98,11 +94,9 @@ function createCacheKey(
  * Higher-order function that wraps query generation with caching.
  * Returns cached query if available, otherwise generates and caches it.
  */
-export const withQueryCaching = (
-  queryType: 'single' | 'multiple',
-  generateQuery: QueryGenerator,
-): QueryGenerator => {
-  return (contentType: string, options?: QueryOptions): string => {
+export const withQueryCaching =
+  (queryType: 'single' | 'multiple', generateQuery: QueryGenerator): QueryGenerator =>
+  (contentType: string, options?: QueryOptions): string => {
     // Queries are built from the registry, so a change makes every entry stale.
     if (cachedRegistryVersion !== getRegistryVersion()) {
       queryCache.clear();
@@ -117,4 +111,3 @@ export const withQueryCaching = (
     queryCache.set(cacheKey, query);
     return query;
   };
-};

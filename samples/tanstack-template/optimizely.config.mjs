@@ -25,7 +25,7 @@ export default buildConfig({
       displayName: 'About Experience',
       contentType: 'AboutExperience',
     },
-],
+  ],
   applications: [
     {
       key: 'tanstack_app',

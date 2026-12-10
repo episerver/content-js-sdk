@@ -6,9 +6,7 @@ import {
   getPreviewUtils,
   useFormField,
 } from '@optimizely/cms-sdk/forms/react';
-import {
-  labelClass,
-} from './formStyles';
+import { labelClass } from './formStyles';
 
 type FormRangeProps = {
   content: ContentProps<typeof OptiFormsRangeElementContentType>;
@@ -44,7 +42,6 @@ export default function FormRange({ content }: FormRangeProps) {
           <span className='text-sm text-foreground2'>{content.Max ?? 100}</span>
         </div>
         <p className='text-sm text-foreground font-medium text-center'>{value}</p>
-
       </div>
     </FormElement>
   );

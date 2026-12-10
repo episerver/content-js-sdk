@@ -16,8 +16,12 @@ jobs:
         id: pnpm-install
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Check formatting
+        run: pnpm format:check
       - name: Build packages
         run: pnpm --filter "./packages/**" build
+      - name: Lint packages
+        run: pnpm lint
       - name: Build sample sites
         run: pnpm --filter "./samples/**" build
       - name: Run tests

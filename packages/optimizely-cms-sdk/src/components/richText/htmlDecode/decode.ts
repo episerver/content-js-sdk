@@ -7,20 +7,17 @@ import { bodyRegExps, namedReferences } from './entities.js';
 export type Level = 'xml' | 'html4' | 'html5' | 'all';
 export type DecodeScope = 'strict' | 'body' | 'attribute';
 
-export interface DecodeOptions {
+export type DecodeOptions = {
   level?: Level;
   scope?: DecodeScope;
-}
+};
 
-// Surrogate pair helpers (for Unicode code points > 0xFFFF)
-const fromCodePoint =
-  String.fromCodePoint ||
-  function (astralCodePoint: number) {
-    return String.fromCharCode(
-      Math.floor((astralCodePoint - 0x10000) / 0x400) + 0xd800,
-      ((astralCodePoint - 0x10000) % 0x400) + 0xdc00,
-    );
-  };
+const REPLACEMENT_CHAR_CODE = 0xfffd;
+const MAX_BMP_CODE_POINT = 0xffff;
+const MAX_CODE_POINT = 0x10ffff;
+const HEX_RADIX = 16;
+
+const numericEntityRegExp = /^&#(?:[xX]([\da-fA-F]+)|(\d+))/;
 
 // Maps legacy Windows-1252 code points to correct Unicode values
 const numericUnicodeMap: Record<number, number> = {
@@ -87,45 +84,47 @@ const decodeRegExps: Record<Level, Record<DecodeScope, RegExp>> = {
   all: baseDecodeRegExps.html5,
 };
 
-const fromCharCode = String.fromCharCode;
-const outOfBoundsChar = fromCharCode(65533);
+const outOfBoundsChar = String.fromCharCode(REPLACEMENT_CHAR_CODE);
 
 const defaultDecodeOptions: DecodeOptions = {
   scope: 'body',
   level: 'all',
 };
 
+type EntityContext = {
+  references: Record<string, string>;
+  isAttribute: boolean;
+  isStrict: boolean;
+};
+
+// NaN (no digits) falls through to fromCharCode, as parseInt did before
+function parseNumericEntity(entity: string): number {
+  const [, hex, decimal] = numericEntityRegExp.exec(entity) ?? [];
+
+  return hex === undefined ? Number(decimal) : parseInt(hex, HEX_RADIX);
+}
+
+function decodeNumericEntity(entity: string): string {
+  const code = parseNumericEntity(entity);
+
+  if (code >= MAX_CODE_POINT) return outOfBoundsChar;
+  if (code > MAX_BMP_CODE_POINT) return String.fromCodePoint(code);
+
+  return String.fromCharCode(numericUnicodeMap[code] ?? code);
+}
+
 function getDecodedEntity(
   entity: string,
-  references: Record<string, string>,
-  isAttribute: boolean,
-  isStrict: boolean,
+  { references, isAttribute, isStrict }: EntityContext,
 ): string {
-  let decodeResult = entity;
-  const decodeEntityLastChar = entity[entity.length - 1];
+  const lastChar = entity[entity.length - 1];
 
-  if (isAttribute && decodeEntityLastChar === '=') {
-    decodeResult = entity;
-  } else if (isStrict && decodeEntityLastChar !== ';') {
-    decodeResult = entity;
-  } else {
-    const decodeResultByReference = references[entity];
-    if (decodeResultByReference) {
-      decodeResult = decodeResultByReference;
-    } else if (entity[0] === '&' && entity[1] === '#') {
-      const decodeSecondChar = entity[2];
-      const decodeCode =
-        decodeSecondChar == 'x' || decodeSecondChar == 'X' ?
-          parseInt(entity.substring(3), 16)
-        : parseInt(entity.substring(2));
+  if (isAttribute && lastChar === '=') return entity;
+  if (isStrict && lastChar !== ';') return entity;
+  if (references[entity]) return references[entity];
+  if (entity.startsWith('&#')) return decodeNumericEntity(entity);
 
-      decodeResult =
-        decodeCode >= 0x10ffff ? outOfBoundsChar
-        : decodeCode > 65535 ? fromCodePoint(decodeCode)
-        : fromCharCode(numericUnicodeMap[decodeCode] || decodeCode);
-    }
-  }
-  return decodeResult;
+  return entity;
 }
 
 /** Decodes all HTML entities in text */
@@ -135,17 +134,16 @@ export function decode(
     level = 'all',
     scope = level === 'xml' ? 'strict' : 'body',
   }: DecodeOptions = defaultDecodeOptions,
-) {
-  if (!text) {
-    return '';
-  }
+): string {
+  if (!text) return '';
 
-  const decodeRegExp = decodeRegExps[level][scope];
-  const references = allNamedReferences[level].entities;
-  const isAttribute = scope === 'attribute';
-  const isStrict = scope === 'strict';
+  const context: EntityContext = {
+    references: allNamedReferences[level].entities,
+    isAttribute: scope === 'attribute',
+    isStrict: scope === 'strict',
+  };
 
-  return text.replace(decodeRegExp, entity =>
-    getDecodedEntity(entity, references, isAttribute, isStrict),
+  return text.replace(decodeRegExps[level][scope], entity =>
+    getDecodedEntity(entity, context),
   );
 }

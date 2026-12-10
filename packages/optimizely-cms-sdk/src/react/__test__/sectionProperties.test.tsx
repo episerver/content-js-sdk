@@ -2,16 +2,18 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 
 import { initReactComponentRegistry, OptimizelyComposition } from '../server.js';
-import { ExperienceNode } from '../../infer.js';
+import type { ExperienceNode } from '../../infer.js';
 import { renderServer } from './renderServer.js';
 
-function HeroSection({ content }: { content: any }) {
-  return (
-    <div data-testid="section">
-      {content.heading}|{content.key}|{content.nodes?.length ?? 0}
-    </div>
-  );
-}
+const HeroSection = ({
+  content,
+}: {
+  content: { heading?: string; key?: string; nodes?: unknown[] };
+}) => (
+  <div data-testid='section'>
+    {content.heading}|{content.key}|{content.nodes?.length ?? 0}
+  </div>
+);
 
 beforeEach(() => {
   initReactComponentRegistry({ resolver: { HeroSection } });

@@ -22,6 +22,14 @@ type ContentMetadata = {
   formsOnPage: boolean;
 };
 
+/** The answer to the metadata query, as far as an adapter reads it. */
+export type MetadataResponse = {
+  _Content?: { item?: { _metadata?: { types?: unknown[] } | null } | null } | null;
+  damAssetType?: unknown;
+  taxonomyType?: { fields?: unknown } | null;
+  formsOnPage?: { total?: number } | null;
+};
+
 /**
  * Everything that differs between CMS products when talking to Graph: what to
  * ask for, and how to turn the answer into the shape renderers expect.
@@ -32,7 +40,7 @@ export type PlatformAdapter = {
   /** The query that finds a content item's type and the instance's capabilities. */
   metadataQuery: typeof getMetadataQuery;
   /** Reads the answer to {@linkcode PlatformAdapter.metadataQuery}. */
-  readMetadata(data: any): ContentMetadata;
+  readMetadata(data: MetadataResponse): ContentMetadata;
   /** The content query for a content type already resolved by the metadata query. */
   contentQuery(
     kind: 'single' | 'multiple',
@@ -40,7 +48,7 @@ export type PlatformAdapter = {
     options: QueryOptions,
   ): string;
   /** One raw Graph item, turned into the shape renderers expect. */
-  normalize(item: any): any;
+  normalize(item: unknown): unknown;
 };
 
 // SAAS
@@ -79,10 +87,11 @@ const ADAPTERS: Record<GraphPlatform, PlatformAdapter> = {
 
 /** The adapter for a `platform` option. Throws for a name the SDK doesn't know. */
 export function resolvePlatform(platform: GraphPlatform = 'saas'): PlatformAdapter {
-  if (!Object.hasOwn(ADAPTERS, platform))
+  if (!Object.hasOwn(ADAPTERS, platform)) {
     throw new OptimizelyGraphError(
       `Unknown platform '${platform}'. Use 'saas' (the default) or 'paas'.`,
     );
+  }
 
   return ADAPTERS[platform];
 }

@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import chalk from 'chalk';
 import { confirm, select } from '@inquirer/prompts';
 import { BaseCommand } from '../../baseCommand.js';
-import { createApiClient, type ApiClient } from '../../service/cmsRestClient.js';
+import { createApiClient, type RestApiClient } from '../../service/cmsRestClient.js';
 import { checkApplications } from '../../service/applicationService.js';
 import {
   findMissingContent,
@@ -17,25 +17,25 @@ import {
   uploadManifest,
 } from '../../service/manifestService.js';
 import { readPatchState, recordState } from '../../service/patchState.js';
-import { reportImportResult } from '../../utils/errors.js';
-import { isInteractive, pluralize } from '../../utils/general.js';
+import { reportImportResult } from '../../util/errors.js';
+import { isInteractive, pluralize } from '../../util/general.js';
 import {
   hashApplications,
   hashItems,
   normalizeManifest,
   pickItems,
-} from '../../utils/normalizeManifest.js';
-import { classifyItems, hasStatus, type ItemStatus } from '../../utils/patchStatus.js';
+} from '../../util/normalizeManifest.js';
+import { classifyItems, hasStatus, type ItemStatus } from '../../util/patchStatus.js';
 import {
   printConflictDetails,
   printPatchReport,
   serverChangesOf,
-} from '../../utils/patchReport.js';
+} from '../../util/patchReport.js';
 
 type ConflictChoice = 'overwrite' | 'skip' | 'abort';
 
 const SHOW_CHOICE = { name: 'Show the differences', value: 'show' as const };
-const DECISION_CHOICES: { name: string; value: ConflictChoice }[] = [
+const DECISION_CHOICES: Array<{ name: string; value: ConflictChoice }> = [
   { name: 'Overwrite them with the local version', value: 'overwrite' },
   { name: 'Skip them and push the rest', value: 'skip' },
   { name: 'Abort without pushing anything', value: 'abort' },
@@ -43,11 +43,11 @@ const DECISION_CHOICES: { name: string; value: ConflictChoice }[] = [
 
 const idsOf = (statuses: ItemStatus[]) => statuses.map(it => it.id);
 
-const idsWith = (statuses: ItemStatus[], ...wanted: ItemStatus['status'][]) =>
+const idsWith = (statuses: ItemStatus[], ...wanted: Array<ItemStatus['status']>) =>
   idsOf(statuses.filter(hasStatus(...wanted)));
 
 // an item already missing from the CMS is as good as deleted; refusals fail the run
-const deleteRemovedItems = async (client: ApiClient, ids: string[]) => {
+const deleteRemovedItems = async (client: RestApiClient, ids: string[]) => {
   const outcomes = await deleteItems(client, ids);
   const deletedIds = ids.filter(id => outcomes[id] !== 'failed');
 
@@ -57,7 +57,7 @@ const deleteRemovedItems = async (client: ApiClient, ids: string[]) => {
 
 const askAboutConflicts = <T extends string>(
   count: number,
-  choices: { name: string; value: T }[],
+  choices: Array<{ name: string; value: T }>,
 ) =>
   select<T>({
     message: `Conflicting changes in ${count} ${pluralize(count, 'item')}. What should patch do?`,
@@ -113,11 +113,12 @@ const resolveConflicts = async (
 const shouldDeleteRemoved = async (count: number, deleteRemoved: boolean) => {
   if (count === 0) return false;
   if (deleteRemoved) return true;
-  if (isInteractive())
+  if (isInteractive()) {
     return confirm({
       message: `Delete the ${count} ${pluralize(count, 'item')} removed from your config from the CMS? This cannot be undone.`,
       default: false,
     });
+  }
 
   console.log(
     chalk.dim('Pass --deleteRemoved to delete the items that are still in the CMS.'),
@@ -162,7 +163,7 @@ export default class ConfigPatch extends BaseCommand<typeof ConfigPatch> {
     '<%= config.bin %> <%= command.id %> --skipConflicts',
   ];
 
-  public async run(): Promise<void> {
+  async run(): Promise<void> {
     const { args, flags } = await this.parse(ConfigPatch);
     const configFilePath = path.resolve(process.cwd(), args.file);
 
@@ -210,7 +211,7 @@ export default class ConfigPatch extends BaseCommand<typeof ConfigPatch> {
       content: { items: missingContent, total: checkedContent.length },
       locales: { items: localesToSync, total: locale.length },
     };
-    const syncsApplications = changedApplications.length > 0;
+    const shouldSyncApplications = changedApplications.length > 0;
 
     printPatchReport({ statuses, serverChanges, syncs });
 
@@ -225,23 +226,25 @@ export default class ConfigPatch extends BaseCommand<typeof ConfigPatch> {
       ...(choice === 'overwrite' ? idsOf(conflicts) : []),
     ];
 
-    if (choice === 'skip')
+    if (choice === 'skip') {
       console.warn(
         chalk.yellow(
           `Skipping ${conflicts.length} conflicting ${pluralize(conflicts.length, 'item')}.`,
         ),
       );
+    }
 
     // every question comes before the first change
     const removedIds = idsWith(statuses, 'removed');
-    const deletesRemoved = await shouldDeleteRemoved(
+    const isDeletingRemoved = await shouldDeleteRemoved(
       removedIds.length,
       flags.deleteRemoved,
     );
-    const syncsNothing = Object.values(syncs).every(it => it.items.length === 0);
+    const hasNothingToSync = Object.values(syncs).every(it => it.items.length === 0);
 
-    if (pushIds.length === 0 && syncsNothing && !deletesRemoved)
+    if (pushIds.length === 0 && hasNothingToSync && !isDeletingRemoved) {
       console.log(chalk.green('Nothing to push.'));
+    }
 
     const result =
       pushIds.length > 0 ?
@@ -250,25 +253,27 @@ export default class ConfigPatch extends BaseCommand<typeof ConfigPatch> {
     if (localesToSync.length > 0) await syncLocales(locale, restClient);
 
     // unchanged applications and existing content are left alone, like unchanged content types
-    if (syncsApplications)
+    if (shouldSyncApplications) {
       await checkApplications(changedApplications, contentToSync, flags.host);
-    else if (missingContent.length > 0)
+    } else if (missingContent.length > 0) {
       await processContentWithApplications(contentToSync, [], flags.host);
+    }
     if (result) reportImportResult(result);
 
     const deletedIds =
-      deletesRemoved ? await deleteRemovedItems(restClient, removedIds) : [];
+      isDeletingRemoved ? await deleteRemovedItems(restClient, removedIds) : [];
     const update = {
       local: localHashes,
       record: [...pushIds, ...idsWith(statuses, 'inSync')],
       drop: [...idsWith(statuses, 'gone'), ...deletedIds],
-      ...(syncsApplications ? { applications: applicationHashes } : {}),
+      ...(shouldSyncApplications ? { applications: applicationHashes } : {}),
       // after an upload the server copy is read back; otherwise the fetched one is current
       ...(result ? {} : { server: serverHashes }),
     };
 
     // anything pushed is also in `record`
-    if (update.record.length > 0 || update.drop.length > 0 || syncsApplications)
-      await recordState(configFilePath, flags.host, restClient, update);
+    if (update.record.length > 0 || update.drop.length > 0 || shouldSyncApplications) {
+      await recordState({ configFilePath, host: flags.host, restClient }, update);
+    }
   }
 }

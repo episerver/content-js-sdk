@@ -27,24 +27,26 @@ import { trace } from '@opentelemetry/api';
 export const logError = (
   message: string,
   error?: Error,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- public API
   attributes?: Record<string, any>,
 ): void => {
   const span = getCurrentSpan();
 
-  if (span) {
-    span.addEvent('error', {
-      ...attributes,
-      'error.message': message,
-      ...(error && {
-        'exception.message': error.message,
-        'exception.type': error.name,
-        'exception.stacktrace': error.stack,
-      }),
-    });
-  } else {
-    if (error) console.error(message, error, attributes);
-    else console.error(message, attributes);
+  if (!span) {
+    // eslint-disable-next-line no-console -- the logger's fallback outside a trace
+    console.error(...(error ? [message, error, attributes] : [message, attributes]));
+    return;
   }
+
+  span.addEvent('error', {
+    ...attributes,
+    'error.message': message,
+    ...(error && {
+      'exception.message': error.message,
+      'exception.type': error.name,
+      'exception.stacktrace': error.stack,
+    }),
+  });
 };
 
 /**
@@ -64,6 +66,7 @@ export const logError = (
  * });
  * ```
  */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- public API
 export const logWarning = (message: string, attributes?: Record<string, any>): void => {
   const span = getCurrentSpan();
 
@@ -77,6 +80,4 @@ export const logWarning = (message: string, attributes?: Record<string, any>): v
   }
 };
 
-const getCurrentSpan = () => {
-  return trace.getActiveSpan();
-};
+const getCurrentSpan = () => trace.getActiveSpan();

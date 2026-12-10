@@ -6,6 +6,7 @@
  */
 import { normalizePathname, stripToken } from '../../util/preview.js';
 import type { NavigateCallback } from './contentSaved.js';
+import { OptimizelyCoreError } from '../error.js';
 
 export type RefreshInPlaceOptions = {
   /**
@@ -28,10 +29,10 @@ const mediaAttributes = (root: Element) =>
 const reuseMediaUrls = (current: Element, next: Element) => {
   const liveValues = new Map(mediaAttributes(current).map(it => [it.key, it.value]));
 
-  mediaAttributes(next).forEach(({ element, name, key }) => {
+  for (const { element, name, key } of mediaAttributes(next)) {
     const liveValue = liveValues.get(key);
     if (liveValue) element.setAttribute(name, liveValue);
-  });
+  }
 };
 
 const sameShell = (node: Node, nextNode: Node) =>
@@ -50,9 +51,8 @@ const sameComponent = (island: Element, nextIsland: Element) =>
 /** Astro unmounts removed islands only after its own page swaps, so it never happens here. */
 const unmountIslands = (node: Node) => {
   if (!(node instanceof Element)) return;
-  [node, ...node.querySelectorAll('astro-island')]
-    .filter(isIsland)
-    .forEach(it => it.dispatchEvent(new CustomEvent('astro:unmount')));
+  const islands = [node, ...node.querySelectorAll('astro-island')].filter(isIsland);
+  for (const island of islands) island.dispatchEvent(new CustomEvent('astro:unmount'));
 };
 
 /** `props` is observed: Astro re-renders the live island with it and keeps its state. */
@@ -64,8 +64,9 @@ const patchIsland = (island: Element, nextIsland: Element) => {
 const patchNode = (node: ChildNode, nextNode: ChildNode) => {
   if (node.isEqualNode(nextNode)) return;
   // Hydrating rewrites an island's own attributes, so it never equals a fresh render
-  if (isIsland(node) && isIsland(nextNode) && sameComponent(node, nextNode))
+  if (isIsland(node) && isIsland(nextNode) && sameComponent(node, nextNode)) {
     return patchIsland(node, nextNode);
+  }
   if (sameShell(node, nextNode)) return patchChildren(node, nextNode);
   node.replaceWith(nextNode);
   unmountIslands(node);
@@ -75,20 +76,22 @@ const patchNode = (node: ChildNode, nextNode: ChildNode) => {
 const patchChildren = (current: Node, next: Node) => {
   const nextNodes = [...next.childNodes];
 
-  [...current.childNodes].slice(nextNodes.length).forEach(it => {
-    it.remove();
-    unmountIslands(it);
-  });
-  nextNodes.forEach((nextNode, index) => {
+  for (const extra of [...current.childNodes].slice(nextNodes.length)) {
+    extra.remove();
+    unmountIslands(extra);
+  }
+  for (const [index, nextNode] of nextNodes.entries()) {
     const node = current.childNodes[index];
     if (node) patchNode(node, nextNode);
     else current.appendChild(nextNode);
-  });
+  }
 };
 
 const fetchDocument = async (url: URL, signal: AbortSignal) => {
   const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error(`Preview refresh failed with ${response.status}`);
+  if (!response.ok) {
+    throw new OptimizelyCoreError(`Preview refresh failed with ${response.status}`);
+  }
   return new DOMParser().parseFromString(await response.text(), 'text/html');
 };
 
@@ -105,10 +108,11 @@ let inFlight: AbortController | undefined;
  * Falls back to a full reload when the root is missing, the target is another
  * page, or the request fails.
  */
-export function refreshInPlace({
-  root = '[data-optimizely-preview-root]',
-}: RefreshInPlaceOptions = {}): NavigateCallback {
-  return async url => {
+export const refreshInPlace =
+  ({
+    root = '[data-optimizely-preview-root]',
+  }: RefreshInPlaceOptions = {}): NavigateCallback =>
+  async url => {
     const reload = () => window.location.replace(url);
     const target = new URL(url, window.location.href);
     const current = document.querySelector(root);
@@ -134,4 +138,3 @@ export function refreshInPlace({
       if (!signal.aborted) reload();
     }
   };
-}

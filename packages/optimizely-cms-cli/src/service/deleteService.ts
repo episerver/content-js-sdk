@@ -1,11 +1,12 @@
 import ora from 'ora';
 import chalk from 'chalk';
-import type { ApiClient } from './cmsRestClient.js';
+import type { RestApiClient } from './cmsRestClient.js';
+import { HTTP_STATUS } from '../util/general.js';
 import {
   itemLabel,
   parseItemId,
   type ManifestSection,
-} from '../utils/normalizeManifest.js';
+} from '../util/normalizeManifest.js';
 
 /** What happened to one item: deleted, not in the CMS to begin with, or refused */
 export type DeleteOutcome = 'deleted' | 'missing' | 'failed';
@@ -33,7 +34,7 @@ const DELETE_ORDER: ManifestSection[] = [
 
 const DELETERS: Record<
   ManifestSection,
-  (client: ApiClient, key: string) => Promise<DeleteResponse>
+  (client: RestApiClient, key: string) => Promise<DeleteResponse>
 > = {
   contentTypes: (client, key) =>
     client.DELETE('/contenttypes/{key}', { params: { path: { key } } }),
@@ -43,18 +44,21 @@ const DELETERS: Record<
     client.DELETE('/propertygroups/{key}', { params: { path: { key } } }),
 };
 
-const failureReason = ({ response, error }: DeleteResponse) => {
-  if (response.status === 409 && error?.code === 'DependencyConflict')
+function failureReason({ response, error }: DeleteResponse): string {
+  const isConflict = response.status === HTTP_STATUS.CONFLICT;
+
+  if (isConflict && error?.code === 'DependencyConflict') {
     return 'it still has content; delete the content first';
-  if (response.status === 409) return 'it is in use';
+  }
+  if (isConflict) return 'it is in use';
   if (!error) return 'an unexpected error occurred';
 
   const detail = error.detail ? ` (${error.detail})` : '';
-  return `error ${response.status}: ${error.title || 'Unknown error'}${detail}`;
-};
+  return `error ${response.status}: ${error.title ?? 'Unknown error'}${detail}`;
+}
 
 const deleteItem = async (
-  client: ApiClient,
+  client: RestApiClient,
   id: string,
   { missingIsFailure = false }: DeleteOptions,
 ): Promise<DeleteOutcome> => {
@@ -68,7 +72,7 @@ const deleteItem = async (
     return 'deleted';
   }
 
-  if (result.response.status === 404) {
+  if (result.response.status === HTTP_STATUS.NOT_FOUND) {
     const message = `${label} is not in the CMS`;
     if (missingIsFailure) spinner.fail(chalk.red(message));
     else spinner.warn(chalk.yellow(message));
@@ -86,7 +90,7 @@ const deleteOrder = (id: string) => DELETE_ORDER.indexOf(parseItemId(id).section
  * belong to and property groups last; resolves to the outcome per item id.
  */
 export const deleteItems = (
-  client: ApiClient,
+  client: RestApiClient,
   ids: string[],
   options: DeleteOptions = {},
 ): Promise<Record<string, DeleteOutcome>> =>
@@ -97,5 +101,5 @@ export const deleteItems = (
         ...(await acc),
         [id]: await deleteItem(client, id, options),
       }),
-      Promise.resolve({} as Record<string, DeleteOutcome>),
+      Promise.resolve<Record<string, DeleteOutcome>>({}),
     );

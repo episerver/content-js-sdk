@@ -77,45 +77,60 @@ export type FormFieldState = {
  */
 export function computeFieldState(
   definition: FormFieldDefinition,
-  context: { value: string; isTouched: boolean; attemptedSubmit: boolean; isVisible: boolean },
+  context: {
+    value: string;
+    isTouched: boolean;
+    attemptedSubmit: boolean;
+    isVisible: boolean;
+  },
 ): FormFieldState {
   const { name, validators } = definition;
   const { value, isTouched, attemptedSubmit, isVisible } = context;
 
   const errors = getErrorMessages(validateField(value, validators));
   const hasErrors = errors.length > 0;
-  const showErrors = isVisible && (isTouched || attemptedSubmit) && hasErrors;
+  const shouldShowErrors = isVisible && (isTouched || attemptedSubmit) && hasErrors;
 
   return {
     errors,
     hasErrors,
-    showErrors,
+    showErrors: shouldShowErrors,
     isRequired: isFieldRequired(validators),
-    errorId: showErrors ? `${name}-error` : undefined,
+    errorId: shouldShowErrors ? `${name}-error` : undefined,
   };
 }
+
+type FormFieldProps = {
+  fieldProps: {
+    id: string;
+    name: string;
+    value: string;
+    required: boolean;
+    'aria-invalid': boolean;
+    'aria-describedby': string | undefined;
+  };
+  errorProps: { id: string; role: 'alert' };
+};
 
 /**
  * The attributes for the `<input>` / `<textarea>` (minus the handlers) and for
  * the element listing the messages.
  */
-export function buildFieldProps(
+export const buildFieldProps = (
   definition: FormFieldDefinition,
   state: FormFieldState,
   value: string,
-) {
-  return {
-    fieldProps: {
-      id: definition.name,
-      name: definition.name,
-      value,
-      required: state.isRequired,
-      'aria-invalid': state.showErrors,
-      'aria-describedby': state.errorId,
-    },
-    errorProps: {
-      id: `${definition.name}-error`,
-      role: 'alert' as const,
-    },
-  };
-}
+): FormFieldProps => ({
+  fieldProps: {
+    id: definition.name,
+    name: definition.name,
+    value,
+    required: state.isRequired,
+    'aria-invalid': state.showErrors,
+    'aria-describedby': state.errorId,
+  },
+  errorProps: {
+    id: `${definition.name}-error`,
+    role: 'alert',
+  },
+});

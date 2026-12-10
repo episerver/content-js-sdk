@@ -4,6 +4,7 @@ type GraphRequest = {
   query: string;
 
   /** Variables sent to Graph */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- public API
   variables: Record<string, any>;
 };
 
@@ -124,10 +125,10 @@ export class GraphHttpResponseError extends GraphResponseError {
 
 /** Thrown when the GraphQL server responded with a GraphQL related error (syntax, semantic errors...) */
 export class GraphContentResponseError extends GraphHttpResponseError {
-  errors: { message: string }[];
+  errors: Array<{ message: string }>;
 
   constructor(
-    errors: { message: string }[],
+    errors: Array<{ message: string }>,
     options: { status: number; request: GraphRequest },
   ) {
     let message =
@@ -139,7 +140,6 @@ export class GraphContentResponseError extends GraphHttpResponseError {
       message += ` Ensure your CMS content types are in sync with the types defined in your application, as inconsistencies may cause query issues. Use the "@optimizely/cms-cli" CLI to push or reconcile your local definitions with the CMS.`;
     } else if (message.startsWith('Syntax Error')) {
       message += ' Try again later. If the error persists, contact Optimizely support.';
-    } else {
     }
 
     super(message, options);

@@ -1,11 +1,17 @@
 import { describe, expect, test } from 'vitest';
-import { FORM_HANDLER_TO_CONTENT_TYPE, mapFormHandlersToContentTypes } from '../forms/setup.js';
+import {
+  FORM_HANDLER_TO_CONTENT_TYPE,
+  mapFormHandlersToContentTypes,
+} from '../forms/setup.js';
 import { FormContentTypes } from '../../model/formContentTypes.js';
 
 describe('mapFormHandlersToContentTypes', () => {
   test('maps every handler key to its Optimizely Forms content type', () => {
     const handlers = Object.fromEntries(
-      Object.keys(FORM_HANDLER_TO_CONTENT_TYPE).map(handlerKey => [handlerKey, `${handlerKey}-component`]),
+      Object.keys(FORM_HANDLER_TO_CONTENT_TYPE).map(handlerKey => [
+        handlerKey,
+        `${handlerKey}-component`,
+      ]),
     );
 
     expect(mapFormHandlersToContentTypes(handlers)).toEqual({
@@ -25,18 +31,26 @@ describe('mapFormHandlersToContentTypes', () => {
   test('every target is a registered Forms content type', () => {
     const formKeys = FormContentTypes.map(it => it.key);
 
-    Object.values(FORM_HANDLER_TO_CONTENT_TYPE).forEach(key => expect(formKeys).toContain(key));
+    for (const key of Object.values(FORM_HANDLER_TO_CONTENT_TYPE)) {
+      expect(formKeys).toContain(key);
+    }
   });
 
   test('passes an entry with tagged variants through as is', () => {
     const submit = { default: 'Submit', tags: { primary: 'PrimarySubmit' } };
 
-    expect(mapFormHandlersToContentTypes({ submit })).toEqual({ OptiFormsSubmitElement: submit });
+    expect(mapFormHandlersToContentTypes({ submit })).toEqual({
+      OptiFormsSubmitElement: submit,
+    });
   });
 
   test('drops handlers that are not set', () => {
     expect(
-      mapFormHandlersToContentTypes({ textbox: 'Textbox', submit: undefined, reset: null as never }),
+      mapFormHandlersToContentTypes({
+        textbox: 'Textbox',
+        submit: undefined,
+        reset: null as never,
+      }),
     ).toEqual({ OptiFormsTextboxElement: 'Textbox' });
   });
 });

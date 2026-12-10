@@ -11,9 +11,17 @@ const Select = createSelectComponent();
 const Option = createHtmlComponent('option');
 
 const option = (value: string, attributes: Record<string, unknown> = {}) =>
-  React.createElement(Option, { key: value, element: {} as never, attributes: { value, ...attributes } }, value);
+  React.createElement(
+    Option,
+    { key: value, element: {} as never, attributes: { value, ...attributes } },
+    value,
+  );
 
-const renderSelect = (children: React.ReactNode[], attributes: Record<string, unknown> = {}, Component = Select) =>
+const renderSelect = (
+  children: React.ReactNode[],
+  attributes: Record<string, unknown> = {},
+  Component = Select,
+) =>
   render(React.createElement(Component, { element: {} as never, attributes }, children));
 
 describe('Select default selection', () => {
@@ -48,7 +56,11 @@ describe('Select default selection', () => {
 
   test('honours multiple coming from the component config', () => {
     const MultiSelect = createSelectComponent({ attributes: { multiple: true } });
-    const { container } = renderSelect([option('us', { selected: '' }), option('uk', { selected: '' })], {}, MultiSelect);
+    const { container } = renderSelect(
+      [option('us', { selected: '' }), option('uk', { selected: '' })],
+      {},
+      MultiSelect,
+    );
 
     expect(container.querySelector('select')).toHaveValue(['us', 'uk']);
   });

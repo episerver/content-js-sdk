@@ -42,7 +42,8 @@ function partitionStepNodes(nodes: Node[]): { content: Node[]; buttons: Node[] }
     } else if (Array.isArray(childNodes)) {
       const inner = partitionStepNodes(childNodes);
       buttons.push(...inner.buttons);
-      if (inner.content.length > 0) content.push({ ...node, nodes: inner.content } as Node);
+      if (inner.content.length > 0)
+        content.push({ ...node, nodes: inner.content } as Node);
     } else {
       content.push(node);
     }
@@ -56,16 +57,11 @@ function partitionStepNodes(nodes: Node[]): { content: Node[]; buttons: Node[] }
  * Alignment is done here, not via `ml-auto` on the button, since in edit mode
  * the CMS marker div around each button would swallow that margin.
  */
-function FormActions({
-  nodes,
-  children,
-}: {
-  nodes: Node[];
-  children?: React.ReactNode;
-}) {
+function FormActions({ nodes, children }: { nodes: Node[]; children?: React.ReactNode }) {
   const goesStart = (node: Node) => {
     const comp =
-      (node as { component?: { __typename?: string; Label?: string | null } }).component ?? {};
+      (node as { component?: { __typename?: string; Label?: string | null } })
+        .component ?? {};
     return (
       getFormButtonRole(comp) === 'previous' ||
       comp.__typename === 'OptiFormsResetElement'
@@ -112,7 +108,10 @@ export default function FormContainer({ content }: FormContainerProps) {
             </h2>
           )}
           {content.Description && (
-            <p {...pa('Description')} className='text-base leading-relaxed text-foreground2'>
+            <p
+              {...pa('Description')}
+              className='text-base leading-relaxed text-foreground2'
+            >
               {content.Description}
             </p>
           )}
@@ -159,7 +158,7 @@ export default function FormContainer({ content }: FormContainerProps) {
                     row={GridRow}
                     column={GridColumn}
                   />
-                  {navButtons.length > 0 ? (
+                  {navButtons.length > 0 ?
                     <FormActions nodes={navButtons}>
                       <FormStepNavigation
                         totalSteps={stepNodes.length}
@@ -167,12 +166,11 @@ export default function FormContainer({ content }: FormContainerProps) {
                         bare
                       />
                     </FormActions>
-                  ) : (
-                    <FormStepNavigation
+                  : <FormStepNavigation
                       totalSteps={stepNodes.length}
                       excludeRoles={excludeRoles}
                     />
-                  )}
+                  }
                   {actionButtons.length > 0 && <FormActions nodes={actionButtons} />}
                 </FormStep>
               );

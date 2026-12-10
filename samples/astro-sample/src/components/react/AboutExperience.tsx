@@ -29,7 +29,10 @@ export default function AboutExperience({ content }: Props) {
           <OptimizelyComponent content={content.section} />
         </div>
       )}
-      <OptimizelyComposition nodes={content.composition.nodes ?? []} ComponentWrapper={ComponentWrapper} />
+      <OptimizelyComposition
+        nodes={content.composition.nodes ?? []}
+        ComponentWrapper={ComponentWrapper}
+      />
     </main>
   );
 }

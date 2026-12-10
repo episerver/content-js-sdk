@@ -18,7 +18,11 @@ describe('parseDisplaySettings', () => {
       { key: 'label', value: 'TRUE' },
     ];
 
-    expect(parseDisplaySettings(input)).toEqual({ boxed: true, rounded: false, label: 'TRUE' });
+    expect(parseDisplaySettings(input)).toEqual({
+      boxed: true,
+      rounded: false,
+      label: 'TRUE',
+    });
   });
 
   test('a later entry for the same key wins', () => {
@@ -37,7 +41,7 @@ describe('parseDisplaySettings', () => {
   test.each([
     ['null', null],
     ['undefined', undefined],
-  ])('returns undefined for %s', (_label, input) => {
+  ])('returns undefined for %s', (_, input) => {
     expect(parseDisplaySettings(input)).toBeUndefined();
   });
 });

@@ -1,5 +1,9 @@
 import type { ContentProps } from '@optimizely/cms-sdk';
-import { type ComponentContainerProps, OptimizelyComposition, getPreviewUtils } from '@optimizely/cms-sdk/react/server';
+import {
+  type ComponentContainerProps,
+  OptimizelyComposition,
+  getPreviewUtils,
+} from '@optimizely/cms-sdk/react/server';
 import { BlankExperienceContentType } from '@/lib/contentTypes';
 
 type Props = {
@@ -14,7 +18,10 @@ function ComponentWrapper({ children, node }: ComponentContainerProps) {
 export default function BlankExperience({ content }: Props) {
   return (
     <main className='blank-experience'>
-      <OptimizelyComposition nodes={content.composition.nodes ?? []} ComponentWrapper={ComponentWrapper} />
+      <OptimizelyComposition
+        nodes={content.composition.nodes ?? []}
+        ComponentWrapper={ComponentWrapper}
+      />
     </main>
   );
 }

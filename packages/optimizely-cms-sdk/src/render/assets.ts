@@ -7,6 +7,20 @@ import type {
 } from '../model/assets.js';
 import { withPreviewToken } from '../util/preview.js';
 
+type ContentWithContext = { __context?: Partial<PreviewContext>; [key: string]: unknown };
+
+type AssetReference = InferredContentReference | null | undefined;
+
+type DamAssetHelpers = {
+  getSrcset: (property: AssetReference) => string | undefined;
+  getAlt: typeof getAlt;
+  getDamAssetType: typeof getDamAssetType;
+  isDamImageAsset: typeof isDamImageAsset;
+  isDamVideoAsset: typeof isDamVideoAsset;
+  isDamRawFileAsset: typeof isDamRawFileAsset;
+  isDamAsset: typeof isDamAsset;
+};
+
 /**
  * Appends a preview token to a ContentReference's rendition URLs.
  * Creates a new object with modified renditions to avoid mutation.
@@ -74,15 +88,16 @@ function appendPreviewTokenToRenditions(
  * <img srcSet={getSrcset(content.heroImage)} alt="Hero" />
  * ```
  */
-export function getSrcset<T extends Record<string, any>>(
-  content: T & { __context?: Partial<PreviewContext> },
+export function getSrcset(
+  content: ContentWithContext,
   property: InferredContentReference | null | undefined,
 ): string | undefined {
   const input = property;
   const previewToken = content?.__context?.media_token;
 
   // Apply preview token to renditions if provided
-  const processedInput = previewToken ? appendPreviewTokenToRenditions(input, previewToken) : input;
+  const processedInput =
+    previewToken ? appendPreviewTokenToRenditions(input, previewToken) : input;
 
   if (!processedInput?.item || !('Renditions' in processedInput.item)) return undefined;
 
@@ -92,15 +107,11 @@ export function getSrcset<T extends Record<string, any>>(
   // Track seen widths to avoid duplicate width descriptors
   const seenWidths = new Set<number>();
 
-  const srcsetEntries = renditions
-    .filter((r: Renditions) => {
-      if (!r.Url || !r.Width) return false;
-      // Skip if we've already seen this width
-      if (seenWidths.has(r.Width)) return false;
-      seenWidths.add(r.Width);
-      return true;
-    })
-    .map((r: Renditions) => `${r.Url!} ${r.Width}w`);
+  const srcsetEntries = renditions.flatMap((r: Renditions) => {
+    if (!r.Url || !r.Width || seenWidths.has(r.Width)) return [];
+    seenWidths.add(r.Width);
+    return [`${r.Url} ${r.Width}w`];
+  });
 
   return srcsetEntries.length > 0 ? srcsetEntries.join(', ') : undefined;
 }
@@ -142,7 +153,10 @@ export function getSrcset<T extends Record<string, any>>(
  * <img alt={getAlt(content.icon)} /> // Will be alt="" if no AltText exists
  * ```
  */
-export function getAlt(input: InferredContentReference | null | undefined, fallback: string = ''): string {
+export function getAlt(
+  input: InferredContentReference | null | undefined,
+  fallback: string = '',
+): string {
   if (!input) return fallback;
 
   if (input.item && 'AltText' in input.item) {
@@ -182,11 +196,10 @@ export function getAlt(input: InferredContentReference | null | undefined, fallb
  * }
  * ```
  */
-export function isDamImageAsset(
-  property: InferredContentReference | null | undefined,
-): property is InferredContentReference & { item: PublicImageAsset } {
-  return property?.item?.__typename === 'cmp_PublicImageAsset';
-}
+export const isDamImageAsset = (
+  property: AssetReference,
+): property is InferredContentReference & { item: PublicImageAsset } =>
+  property?.item?.__typename === 'cmp_PublicImageAsset';
 
 /**
  * Type guard that checks if a content reference is a video asset (cmp_PublicVideoAsset).
@@ -220,11 +233,10 @@ export function isDamImageAsset(
  * }
  * ```
  */
-export function isDamVideoAsset(
-  property: InferredContentReference | null | undefined,
-): property is InferredContentReference & { item: PublicVideoAsset } {
-  return property?.item?.__typename === 'cmp_PublicVideoAsset';
-}
+export const isDamVideoAsset = (
+  property: AssetReference,
+): property is InferredContentReference & { item: PublicVideoAsset } =>
+  property?.item?.__typename === 'cmp_PublicVideoAsset';
 
 /**
  * Type guard that checks if a content reference is a raw file asset (cmp_PublicRawFileAsset).
@@ -259,11 +271,10 @@ export function isDamVideoAsset(
  * }
  * ```
  */
-export function isDamRawFileAsset(
-  property: InferredContentReference | null | undefined,
-): property is InferredContentReference & { item: PublicRawFileAsset } {
-  return property?.item?.__typename === 'cmp_PublicRawFileAsset';
-}
+export const isDamRawFileAsset = (
+  property: AssetReference,
+): property is InferredContentReference & { item: PublicRawFileAsset } =>
+  property?.item?.__typename === 'cmp_PublicRawFileAsset';
 
 /**
  * Checks if a content reference is any type of DAM asset (image, video, or file).
@@ -291,9 +302,8 @@ export function isDamRawFileAsset(
  * }
  * ```
  */
-export function isDamAsset(property: InferredContentReference | null | undefined): boolean {
-  return isDamImageAsset(property) || isDamVideoAsset(property) || isDamRawFileAsset(property);
-}
+export const isDamAsset = (property: AssetReference): boolean =>
+  isDamImageAsset(property) || isDamVideoAsset(property) || isDamRawFileAsset(property);
 
 /**
  * Returns the type of a DAM asset as a string literal.
@@ -387,16 +397,15 @@ export function getDamAssetType(
  * }
  * ```
  */
-export function damAssets<T extends Record<string, any>>(
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters, @typescript-eslint/no-explicit-any -- public API
+export const damAssets = <T extends Record<string, any>>(
   content: T & { __context?: Partial<PreviewContext> },
-) {
-  return {
-    getSrcset: (property: InferredContentReference | null | undefined) => getSrcset(content, property),
-    getAlt,
-    getDamAssetType,
-    isDamImageAsset,
-    isDamVideoAsset,
-    isDamRawFileAsset,
-    isDamAsset,
-  };
-}
+): DamAssetHelpers => ({
+  getSrcset: (property: AssetReference) => getSrcset(content, property),
+  getAlt,
+  getDamAssetType,
+  isDamImageAsset,
+  isDamVideoAsset,
+  isDamRawFileAsset,
+  isDamAsset,
+});

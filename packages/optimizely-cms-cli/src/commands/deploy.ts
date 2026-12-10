@@ -81,7 +81,7 @@ export default class Deploy extends Command {
     }),
   };
 
-  public async run(): Promise<void> {
+  async run(): Promise<void> {
     const { flags } = await this.parse(Deploy);
     const dir = resolve(flags.dir);
     const { packageJson, packageManager } = await validateProject(dir);
@@ -108,8 +108,9 @@ export default class Deploy extends Command {
 
     const { env } = flags;
 
-    if (!env)
+    if (!env) {
       this.error(`Missing required flag --env, for example ${ENVIRONMENT_EXAMPLES}`);
+    }
 
     // bin/run.js only loads the .env of the current directory
     loadEnv({ path: join(dir, '.env') });
@@ -143,12 +144,10 @@ export default class Deploy extends Command {
       const { id } = await this.step(`Starting deployment to ${env}`, () =>
         client.startDeployment(env, packageName),
       );
-      const { verification, deployment } = await this.deploy(
-        client,
-        id,
-        flags.complete,
-        flags.timeout,
-      );
+      const { verification, deployment } = await this.deploy(client, id, {
+        isCompleting: flags.complete,
+        timeoutMinutes: flags.timeout,
+      });
 
       if (deployment.status === 'AwaitingVerification') {
         this.printUrls(deployment.validationLinks);
@@ -176,16 +175,15 @@ export default class Deploy extends Command {
     // stdin, not stdout: the prompt reads stdin, and `| tee deploy.log` must still ask
     if (!/^production/i.test(env) || yes || !process.stdin.isTTY) return;
 
-    const confirmed = await confirm({ message: `Deploy to ${env}?`, default: false });
+    const isConfirmed = await confirm({ message: `Deploy to ${env}?`, default: false });
 
-    if (!confirmed) throw new Errors.CLIError('Deployment cancelled');
+    if (!isConfirmed) throw new Errors.CLIError('Deployment cancelled');
   }
 
   private async deploy(
     client: DeploymentClient,
     id: string,
-    complete: boolean,
-    timeoutMinutes: number,
+    { isCompleting, timeoutMinutes }: { isCompleting: boolean; timeoutMinutes: number },
   ): Promise<{ verification: Deployment; deployment: Deployment }> {
     const report = this.progressReporter();
     const waitFor = (label: string, until: DeploymentStatus[]) =>
@@ -196,7 +194,11 @@ export default class Deploy extends Command {
           onUpdate: report(spinner, label),
           onRetry: error => {
             spinner.clear();
-            this.log(chalk.dim(`  Could not read the status, retrying: ${(error as Error).message}`));
+            this.log(
+              chalk.dim(
+                `  Could not read the status, retrying: ${(error as Error).message}`,
+              ),
+            );
           },
         }),
       );
@@ -206,8 +208,9 @@ export default class Deploy extends Command {
       'Succeeded',
     ]);
 
-    if (verification.status !== 'AwaitingVerification' || !complete)
+    if (verification.status !== 'AwaitingVerification' || !isCompleting) {
       return { verification, deployment: verification };
+    }
 
     await client.completeDeployment(id);
 
@@ -218,11 +221,11 @@ export default class Deploy extends Command {
   }
 
   private printWarnings(warnings: string[]) {
-    warnings.forEach(warning => this.log(chalk.yellow(`  Warning: ${warning}`)));
+    for (const warning of warnings) this.log(chalk.yellow(`  Warning: ${warning}`));
   }
 
   private printUrls(urls: string[] = []) {
-    urls.forEach(url => this.log(`  ${chalk.cyan(url)}`));
+    for (const url of urls) this.log(`  ${chalk.cyan(url)}`);
   }
 
   /** Spinner text carries the percentage; status changes, warnings and errors are logged once across all stages so CI output shows them */
@@ -246,7 +249,7 @@ export default class Deploy extends Command {
 
       if (lines.length > 0) {
         spinner.clear();
-        lines.forEach(line => this.log(line));
+        for (const line of lines) this.log(line);
       }
 
       spinner.text = `${label} (${deployment.percentComplete ?? 0}%)`;
@@ -267,4 +270,3 @@ export default class Deploy extends Command {
     }
   }
 }
-

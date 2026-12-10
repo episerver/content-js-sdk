@@ -4,15 +4,11 @@ import '@testing-library/jest-dom/vitest';
 
 import { initReactComponentRegistry, OptimizelyComponent } from '../server.js';
 import { init as initDisplayTemplateRegistry } from '../../model/displayTemplateRegistry.js';
-import { DisplayTemplate } from '../../model/displayTemplates.js';
+import type { DisplayTemplate } from '../../model/displayTemplates.js';
 
-function DefaultExperience() {
-  return <div data-testid="component">default</div>;
-}
+const DefaultExperience = () => <div data-testid='component'>default</div>;
 
-function VariantExperience() {
-  return <div data-testid="component">variant</div>;
-}
+const VariantExperience = () => <div data-testid='component'>variant</div>;
 
 const heroDisplayTemplate: DisplayTemplate = {
   __type: 'displayTemplate',
@@ -106,7 +102,7 @@ describe('Experience display template tag resolution', () => {
           default: DefaultExperience,
           tags: {
             hero: VariantExperience,
-            other: () => <div data-testid="component">other</div>,
+            other: () => <div data-testid='component'>other</div>,
           },
         },
       },
@@ -165,9 +161,7 @@ describe('Experience display template tag resolution', () => {
       },
     };
 
-    const { getByTestId } = render(
-      await OptimizelyComponent({ content, tag: 'hero' }),
-    );
+    const { getByTestId } = render(await OptimizelyComponent({ content, tag: 'hero' }));
     expect(getByTestId('component')).toHaveTextContent('variant');
   });
 });

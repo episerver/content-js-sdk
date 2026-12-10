@@ -38,7 +38,7 @@ describe('RichText Component', () => {
   });
 
   test('renders nothing for null content', () => {
-    const { container } = render(<RichText content={null as any} />);
+    const { container } = render(<RichText content={null as never} />);
 
     expect(container).toBeEmptyDOMElement();
   });
@@ -51,15 +51,26 @@ describe('RichText Component', () => {
   test('decodes opening and closing quote entities to the right characters', () => {
     const content = {
       type: 'richText' as const,
-      children: [{ type: 'paragraph', children: [{ text: '&ldquo;Hi&rdquo; &lsquo;a&rsquo; &LDQUO;b&RDQUO; &LSQUO;c&RSQUO;' }] }] as Node[],
+      children: [
+        {
+          type: 'paragraph',
+          children: [
+            { text: '&ldquo;Hi&rdquo; &lsquo;a&rsquo; &LDQUO;b&RDQUO; &LSQUO;c&RSQUO;' },
+          ],
+        },
+      ] as Node[],
     };
     render(<RichText content={content} />);
-    expect(screen.getByText('\u201CHi\u201D \u2018a\u2019 \u201Cb\u201D \u2018c\u2019')).toBeInTheDocument();
+    expect(
+      screen.getByText('\u201CHi\u201D \u2018a\u2019 \u201Cb\u201D \u2018c\u2019'),
+    ).toBeInTheDocument();
   });
 
   test('leaves HTML entities alone when decoding is off', () => {
     render(<RichText content={htmlEntitiesContent} decodeHtmlEntities={false} />);
-    expect(screen.getByText('Text with &lt;HTML&gt; entities &amp; symbols')).toBeInTheDocument();
+    expect(
+      screen.getByText('Text with &lt;HTML&gt; entities &amp; symbols'),
+    ).toBeInTheDocument();
   });
 
   test('renders an unknown element as a span', () => {
@@ -105,12 +116,12 @@ describe('RichText Component', () => {
   });
 
   test('renders content delivered as a serialized JSON string', () => {
-    render(<RichText content={JSON.stringify(simpleTextContent) as any} />);
+    render(<RichText content={JSON.stringify(simpleTextContent)} />);
     expect(screen.getByText('Hello, World!')).toBeInTheDocument();
   });
 
   test('renders nothing for a malformed JSON string instead of throwing', () => {
-    expect(() => render(<RichText content={'{"children":' as any} />)).not.toThrow();
+    expect(() => render(<RichText content={'{"children":'} />)).not.toThrow();
   });
 
   test('renders a link with its url, target, rel and title', () => {
@@ -137,7 +148,10 @@ describe('RichText Component', () => {
   });
 
   test('renders an element with no children as an empty element', () => {
-    const content = { type: 'richText' as const, children: [{ type: 'paragraph', children: [] }] as Node[] };
+    const content = {
+      type: 'richText' as const,
+      children: [{ type: 'paragraph', children: [] }] as Node[],
+    };
 
     const { container } = render(<RichText content={content} />);
 
@@ -147,7 +161,9 @@ describe('RichText Component', () => {
   test('renders deeply nested lists', () => {
     const { container } = render(<RichText content={nestedListContent} />);
 
-    expect(container.querySelector('ul > li > ol > li > ul > li')).toHaveTextContent('Deep');
+    expect(container.querySelector('ul > li > ol > li > ul > li')).toHaveTextContent(
+      'Deep',
+    );
   });
 });
 
@@ -159,7 +175,9 @@ describe('RichText wrapper', () => {
   });
 
   test('wraps the content in a div carrying extra HTML attributes', () => {
-    const { container } = render(<RichText content={simpleTextContent} data-epi-edit='Body' className='prose' />);
+    const { container } = render(
+      <RichText content={simpleTextContent} data-epi-edit='Body' className='prose' />,
+    );
     const wrapper = container.firstElementChild;
 
     expect(wrapper?.tagName).toBe('DIV');
@@ -177,17 +195,24 @@ describe('RichText overrides', () => {
       return <aside data-tone={String(props.element.tone)}>{props.children}</aside>;
     };
 
-    const { container } = render(<RichText content={customElementContent} elements={{ CALLOUT: Callout }} />);
+    const { container } = render(
+      <RichText content={customElementContent} elements={{ CALLOUT: Callout }} />,
+    );
 
     expect(container.querySelector('aside')).toHaveAttribute('data-tone', 'info');
     expect(container.querySelector('aside strong')).toHaveTextContent('the gap');
-    expect(received[0]).toMatchObject({ text: 'Mind the gap', element: { type: 'callout', tone: 'info' } });
+    expect(received[0]).toMatchObject({
+      text: 'Mind the gap',
+      element: { type: 'callout', tone: 'info' },
+    });
   });
 
   test('overrides a default element', () => {
     const Heading = ({ children }: ElementProps) => <h1 className='title'>{children}</h1>;
 
-    render(<RichText content={mockRichTextContent} elements={{ 'Heading-One': Heading }} />);
+    render(
+      <RichText content={mockRichTextContent} elements={{ 'Heading-One': Heading }} />,
+    );
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveClass('title');
   });
@@ -220,7 +245,10 @@ describe('RichText overrides', () => {
     render(<RichText content={markedTextContent} leafs={{ Bold }} />);
 
     expect(screen.getByText('bold text')).toHaveClass('custom');
-    expect(received[0]).toMatchObject({ text: 'bold text', leaf: { text: 'bold text', bold: true } });
+    expect(received[0]).toMatchObject({
+      text: 'bold text',
+      leaf: { text: 'bold text', bold: true },
+    });
   });
 });
 
@@ -246,6 +274,9 @@ describe('RichText images', () => {
 
     const { container } = render(<RichText content={imageContent} />);
 
-    expect(container.querySelector('img')).toHaveAttribute('src', 'https://example.com/photo.jpg?preview_token=token-1');
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      'https://example.com/photo.jpg?preview_token=token-1',
+    );
   });
 });

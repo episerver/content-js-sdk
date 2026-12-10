@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { createFragment, createSingleContentQuery, createMultipleContentQuery } from '../createQuery.js';
+import { createFragment } from '../createFragment.js';
+import { createSingleContentQuery, createMultipleContentQuery } from '../createQuery.js';
 import { contentType, initContentTypeRegistry } from '../../model/index.js';
 import { createQueryContext } from '../../util/queryUtils.js';
 
@@ -101,28 +102,19 @@ describe('createFragment() simple cases', () => {
     });
     initContentTypeRegistry([ct1]);
 
-    const htmlOnly = createFragment(
-      'ct1',
-      new Set(),
-      '',
-      createQueryContext({ richTextFormat: 'html' }),
-    );
+    const htmlOnly = createFragment('ct1', {
+      ctx: createQueryContext({ richTextFormat: 'html' }),
+    });
     expect(htmlOnly.fragments.at(-1)).toContain('ct1__ric:ric { html }');
 
-    const jsonOnly = createFragment(
-      'ct1',
-      new Set(),
-      '',
-      createQueryContext({ richTextFormat: 'json' }),
-    );
+    const jsonOnly = createFragment('ct1', {
+      ctx: createQueryContext({ richTextFormat: 'json' }),
+    });
     expect(jsonOnly.fragments.at(-1)).toContain('ct1__ric:ric { json }');
 
-    const both = createFragment(
-      'ct1',
-      new Set(),
-      '',
-      createQueryContext({ richTextFormat: 'both' }),
-    );
+    const both = createFragment('ct1', {
+      ctx: createQueryContext({ richTextFormat: 'both' }),
+    });
     expect(both.fragments.at(-1)).toContain('ct1__ric:ric { html, json }');
   });
 
@@ -741,14 +733,10 @@ describe('createFragment() with string key references', () => {
 
     initContentTypeRegistry([ctA, ctB]);
     const result = createFragment('ctB');
-    const ctBFragment = result.fragments.find((f: string) =>
-      f.startsWith('fragment ctB '),
-    );
-    expect(ctBFragment).toContain('...ctA');
-    const ctAFragment = result.fragments.find((f: string) =>
-      f.startsWith('fragment ctA '),
-    );
-    expect(ctAFragment).toContain('ctA__title:title');
+    const fragmentB = result.fragments.find((f: string) => f.startsWith('fragment ctB '));
+    expect(fragmentB).toContain('...ctA');
+    const fragmentA = result.fragments.find((f: string) => f.startsWith('fragment ctA '));
+    expect(fragmentA).toContain('ctA__title:title');
   });
 
   test('circular references using string keys', () => {
@@ -771,14 +759,10 @@ describe('createFragment() with string key references', () => {
 
     initContentTypeRegistry([ctA, ctB]);
     const result = createFragment('ctA');
-    const ctAFragment = result.fragments.find((f: string) =>
-      f.startsWith('fragment ctA '),
-    );
-    const ctBFragment = result.fragments.find((f: string) =>
-      f.startsWith('fragment ctB '),
-    );
-    expect(ctAFragment).toContain('...ctB');
-    expect(ctBFragment).toContain('...ctA');
+    const fragmentA = result.fragments.find((f: string) => f.startsWith('fragment ctA '));
+    const fragmentB = result.fragments.find((f: string) => f.startsWith('fragment ctB '));
+    expect(fragmentA).toContain('...ctB');
+    expect(fragmentB).toContain('...ctA');
   });
 
   test('mix of ContentType objects and string keys', () => {
@@ -805,11 +789,9 @@ describe('createFragment() with string key references', () => {
 
     initContentTypeRegistry([ctA, ctB, ctC]);
     const result = createFragment('ctC');
-    const ctCFragment = result.fragments.find((f: string) =>
-      f.startsWith('fragment ctC '),
-    );
-    expect(ctCFragment).toContain('...ctA');
-    expect(ctCFragment).toContain('...ctB');
+    const fragmentC = result.fragments.find((f: string) => f.startsWith('fragment ctC '));
+    expect(fragmentC).toContain('...ctA');
+    expect(fragmentC).toContain('...ctB');
   });
 });
 
@@ -836,7 +818,9 @@ describe('createFragment() cyclic fragments', () => {
 
     initContentTypeRegistry([mapPage, articlePage]);
     const result = createFragment('MapPage');
-    const mapFragment = result.fragments.find((f: string) => f.startsWith('fragment MapPage '));
+    const mapFragment = result.fragments.find((f: string) =>
+      f.startsWith('fragment MapPage '),
+    );
     const articleFragment = result.fragments.find((f: string) =>
       f.startsWith('fragment ArticlePage '),
     );
@@ -916,7 +900,9 @@ describe('createFragment() cyclic fragments', () => {
 
     initContentTypeRegistry([block, page]);
     const result = createFragment('Page');
-    const pageFragment = result.fragments.find((f: string) => f.startsWith('fragment Page '));
+    const pageFragment = result.fragments.find((f: string) =>
+      f.startsWith('fragment Page '),
+    );
 
     expect(pageFragment).toContain('area1 { __typename ...Block }');
     expect(pageFragment).toContain('area2 { __typename ...Block }');
@@ -925,30 +911,67 @@ describe('createFragment() cyclic fragments', () => {
 
 describe('deterministic query output', () => {
   test('single content query produces identical strings on repeated calls', () => {
-    const ct1 = contentType({ key: 'DetTest', displayName: 'DetTest', baseType: '_page' });
+    const ct1 = contentType({
+      key: 'DetTest',
+      displayName: 'DetTest',
+      baseType: '_page',
+    });
     initContentTypeRegistry([ct1]);
 
-    const query1 = createSingleContentQuery('DetTest', { damEnabled: false, maxThreshold: 100, expandContracts: true, filterShape: 'by-key' });
-    const query2 = createSingleContentQuery('DetTest', { damEnabled: false, maxThreshold: 100, expandContracts: true, filterShape: 'by-key' });
+    const query1 = createSingleContentQuery('DetTest', {
+      damEnabled: false,
+      maxThreshold: 100,
+      expandContracts: true,
+      filterShape: 'by-key',
+    });
+    const query2 = createSingleContentQuery('DetTest', {
+      damEnabled: false,
+      maxThreshold: 100,
+      expandContracts: true,
+      filterShape: 'by-key',
+    });
 
     expect(query1).toBe(query2);
   });
 
   test('multiple content query produces identical strings on repeated calls', () => {
-    const ct1 = contentType({ key: 'DetTest2', displayName: 'DetTest2', baseType: '_page' });
+    const ct1 = contentType({
+      key: 'DetTest2',
+      displayName: 'DetTest2',
+      baseType: '_page',
+    });
     initContentTypeRegistry([ct1]);
 
-    const query1 = createMultipleContentQuery('DetTest2', { damEnabled: false, maxThreshold: 100, expandContracts: true, filterShape: 'by-path' });
-    const query2 = createMultipleContentQuery('DetTest2', { damEnabled: false, maxThreshold: 100, expandContracts: true, filterShape: 'by-path' });
+    const query1 = createMultipleContentQuery('DetTest2', {
+      damEnabled: false,
+      maxThreshold: 100,
+      expandContracts: true,
+      filterShape: 'by-path',
+    });
+    const query2 = createMultipleContentQuery('DetTest2', {
+      damEnabled: false,
+      maxThreshold: 100,
+      expandContracts: true,
+      filterShape: 'by-path',
+    });
 
     expect(query1).toBe(query2);
   });
 
   test('single content query uses scalar variables, not complex inputs', () => {
-    const ct1 = contentType({ key: 'ScalarTest', displayName: 'ScalarTest', baseType: '_page' });
+    const ct1 = contentType({
+      key: 'ScalarTest',
+      displayName: 'ScalarTest',
+      baseType: '_page',
+    });
     initContentTypeRegistry([ct1]);
 
-    const query = createSingleContentQuery('ScalarTest', { damEnabled: false, maxThreshold: 100, expandContracts: true, filterShape: 'by-key' });
+    const query = createSingleContentQuery('ScalarTest', {
+      damEnabled: false,
+      maxThreshold: 100,
+      expandContracts: true,
+      filterShape: 'by-key',
+    });
 
     expect(query).toContain('$key: String');
     expect(query).not.toContain('_ContentWhereInput');
@@ -956,10 +979,19 @@ describe('deterministic query output', () => {
   });
 
   test('multiple content query uses scalar variables, not complex inputs', () => {
-    const ct1 = contentType({ key: 'ScalarTest2', displayName: 'ScalarTest2', baseType: '_page' });
+    const ct1 = contentType({
+      key: 'ScalarTest2',
+      displayName: 'ScalarTest2',
+      baseType: '_page',
+    });
     initContentTypeRegistry([ct1]);
 
-    const query = createMultipleContentQuery('ScalarTest2', { damEnabled: false, maxThreshold: 100, expandContracts: true, filterShape: 'by-path' });
+    const query = createMultipleContentQuery('ScalarTest2', {
+      damEnabled: false,
+      maxThreshold: 100,
+      expandContracts: true,
+      filterShape: 'by-path',
+    });
 
     expect(query).toContain('$path: String');
     expect(query).toContain('$pathNoSlash: String');
@@ -968,10 +1000,20 @@ describe('deterministic query output', () => {
   });
 
   test('preview query inlines variation: { include: ALL }', () => {
-    const ct1 = contentType({ key: 'PreviewTest', displayName: 'PreviewTest', baseType: '_page' });
+    const ct1 = contentType({
+      key: 'PreviewTest',
+      displayName: 'PreviewTest',
+      baseType: '_page',
+    });
     initContentTypeRegistry([ct1]);
 
-    const query = createSingleContentQuery('PreviewTest', { damEnabled: false, maxThreshold: 100, expandContracts: true, filterShape: 'by-key', variationMode: 'all' });
+    const query = createSingleContentQuery('PreviewTest', {
+      damEnabled: false,
+      maxThreshold: 100,
+      expandContracts: true,
+      filterShape: 'by-key',
+      variationMode: 'all',
+    });
 
     expect(query).toContain('variation: { include: ALL }');
     expect(query).toContain('$key: String');

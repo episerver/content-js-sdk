@@ -10,9 +10,11 @@
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "strict": true,
+    "erasableSyntaxOnly": true,
+    "isolatedModules": true,
     "skipLibCheck": true,
     "types": ["node"]
   },
   "include": ["./src/**/*"],
-  "exclude": ["./src/tests/**/*", "./src/**/*.test.ts"]
+  "exclude": ["./src/**/__test__/**/*", "./src/**/*.test.ts"]
 }

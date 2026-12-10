@@ -238,7 +238,11 @@ section > header {
       width: 4rem;
       height: 4rem;
       font-size: 1.25rem;
-      background: radial-gradient(var(--color-accent) 0%, var(--color-accent) 50%, #f000 51%);
+      background: radial-gradient(
+        var(--color-accent) 0%,
+        var(--color-accent) 50%,
+        #f000 51%
+      );
       border: var(--color-accent) 1px solid;
       grid-area: button;
       margin: 1rem 1.5rem;

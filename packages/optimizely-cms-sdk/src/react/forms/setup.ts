@@ -16,6 +16,7 @@ export {
   mapFormHandlersToContentTypes,
 } from '../../core/forms/setup.js';
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- public API: FormHandlers accepts components with any props
 export type ComponentType = ReactComponentType<any>;
 export type FormComponentEntry = CoreFormComponentEntry<ComponentType>;
 export type FormHandlers = CoreFormHandlers<ComponentType>;

@@ -57,7 +57,6 @@ export default function FormNumber({ content }: FormNumberProps) {
             ))}
           </div>
         )}
-
       </div>
     </FormElement>
   );

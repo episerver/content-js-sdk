@@ -1,8 +1,11 @@
 /** Identifiers an element can be known by, most specific first. */
+const keyOf = (value: unknown): unknown =>
+  typeof value === 'object' && value !== null && 'key' in value ? value.key : undefined;
+
 const idCandidates = (content: Record<string, unknown>): unknown[] => [
-  (content as any)?.__composition?.key,
-  (content as any)?._metadata?.key,
-  (content as any)?._id,
+  keyOf(content.__composition),
+  keyOf(content._metadata),
+  content._id,
 ];
 
 /** Every identifier a dependency rule might use to name this element. */
@@ -20,8 +23,6 @@ export function getElementIds(content: Record<string, unknown> | undefined): str
  * Extracts the element ID from form content.
  * Tries composition key first (for CMS-rendered nodes), then the content key.
  */
-export function getElementId(
+export const getElementId = (
   content: Record<string, unknown> | undefined,
-): string | undefined {
-  return getElementIds(content)[0];
-}
+): string | undefined => getElementIds(content)[0];

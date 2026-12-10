@@ -57,7 +57,6 @@ export default function FormInput({ content }: FormInputProps) {
             ))}
           </div>
         )}
-
       </div>
     </FormElement>
   );

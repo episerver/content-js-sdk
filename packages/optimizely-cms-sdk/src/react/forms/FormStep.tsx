@@ -1,6 +1,7 @@
 'use client';
 
-import { createContext, ReactNode, useContext } from 'react';
+import type { JSX, ReactNode } from 'react';
+import { createContext, useContext } from 'react';
 import { useFormSteps } from './FormWrapper.js';
 import { getPreviewUtils } from '../../core/preview/attributes.js';
 import type { PreviewContext } from '../../infer.js';
@@ -11,7 +12,9 @@ import type { PreviewContext } from '../../infer.js';
  */
 const FormStepIndexContext = createContext<number | undefined>(undefined);
 
-export const useFormStepIndex = () => useContext(FormStepIndexContext);
+/** Returns the index of the enclosing step, or `undefined` outside a step. */
+export const useFormStepIndex = (): number | undefined =>
+  useContext(FormStepIndexContext);
 
 type FormStepProps = {
   index: number;
@@ -34,7 +37,7 @@ type FormStepProps = {
  * entered survive stepping backwards and forwards, and so that submitting
  * validates every field rather than only the ones on screen.
  */
-export function FormStep({ index, node, children }: FormStepProps) {
+export function FormStep({ index, node, children }: FormStepProps): JSX.Element {
   const { currentStepIndex } = useFormSteps();
   const { pa } = getPreviewUtils(node ?? {});
 

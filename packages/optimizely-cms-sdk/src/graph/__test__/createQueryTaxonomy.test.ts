@@ -28,17 +28,21 @@ describe('createSingleContentQuery with taxonomy', () => {
   test('excludes categories from ItemMetadata when taxonomyEnabled is false', () => {
     const query = createSingleContentQuery('TestPage', { taxonomyEnabled: false });
 
-    const itemMetadataMatch = query.match(/fragment ItemMetadata on ItemMetadata \{([^}]+)\}/);
+    const itemMetadataMatch = query.match(
+      /fragment ItemMetadata on ItemMetadata \{([^}]+)\}/,
+    );
     expect(itemMetadataMatch).not.toBeNull();
-    expect(itemMetadataMatch![1]).not.toContain('categories');
+    expect(itemMetadataMatch?.[1]).not.toContain('categories');
   });
 
   test('excludes categories by default (taxonomyEnabled defaults to false)', () => {
     const query = createSingleContentQuery('TestPage');
 
-    const itemMetadataMatch = query.match(/fragment ItemMetadata on ItemMetadata \{([^}]+)\}/);
+    const itemMetadataMatch = query.match(
+      /fragment ItemMetadata on ItemMetadata \{([^}]+)\}/,
+    );
     expect(itemMetadataMatch).not.toBeNull();
-    expect(itemMetadataMatch![1]).not.toContain('categories');
+    expect(itemMetadataMatch?.[1]).not.toContain('categories');
   });
 });
 
@@ -53,8 +57,10 @@ describe('createMultipleContentQuery with taxonomy', () => {
   test('excludes categories from ItemMetadata when taxonomyEnabled is false', () => {
     const query = createMultipleContentQuery('TestPage', { taxonomyEnabled: false });
 
-    const itemMetadataMatch = query.match(/fragment ItemMetadata on ItemMetadata \{([^}]+)\}/);
+    const itemMetadataMatch = query.match(
+      /fragment ItemMetadata on ItemMetadata \{([^}]+)\}/,
+    );
     expect(itemMetadataMatch).not.toBeNull();
-    expect(itemMetadataMatch![1]).not.toContain('categories');
+    expect(itemMetadataMatch?.[1]).not.toContain('categories');
   });
 });
