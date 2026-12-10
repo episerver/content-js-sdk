@@ -6,6 +6,12 @@ import type { RestApiClient } from './cmsRestClient.js';
 
 type Locale = paths['/locales']['post']['requestBody']['content']['application/json'];
 type ProblemDetails = components['schemas']['ProblemDetails'];
+type ExistingLocale = { key?: string; isEnabled?: boolean };
+type LocaleCategories = {
+  toCreate: string[];
+  toEnable: string[];
+  alreadyEnabled: string[];
+};
 
 /**
  * Derives display name from locale key (e.g., "en-US" -> "English (United States)")
@@ -30,6 +36,37 @@ function warnFailure(spinner: Ora, action: string, error: ProblemDetails): void 
   }
 }
 
+// splits the configured locales by what the sync has to do with them
+function categorizeLocales(
+  locale: string[],
+  existing: ExistingLocale[],
+): LocaleCategories {
+  const byKey = new Map(existing.map(it => [it.key, it]));
+
+  return {
+    toCreate: locale.filter(it => !byKey.has(it)),
+    toEnable: locale.filter(it => byKey.has(it) && !byKey.get(it)?.isEnabled),
+    alreadyEnabled: locale.filter(it => byKey.get(it)?.isEnabled),
+  };
+}
+
+/**
+ * Lists the configured locales that are missing or disabled in the CMS; all of them when the
+ * CMS can't be read, so the sync runs and reports the problem
+ */
+export async function findLocalesToSync(
+  locale: string[],
+  restClient: RestApiClient,
+): Promise<string[]> {
+  if (locale.length === 0) return [];
+
+  const { data, error } = await restClient.GET('/locales');
+  if (error) return locale;
+
+  const { alreadyEnabled } = categorizeLocales(locale, data.items ?? []);
+  return locale.filter(it => !alreadyEnabled.includes(it));
+}
+
 /**
  * Syncs locales from buildConfig to CMS via REST API
  */
@@ -52,15 +89,10 @@ export async function syncLocales(
     return;
   }
 
-  const existingLocales = listResponse.data.items ?? [];
-  const existingKeys = new Set(existingLocales.map(it => it.key));
-  const isEnabled = (lang: string) =>
-    existingLocales.find(it => it.key === lang)?.isEnabled;
-
-  // Categorize locales
-  const toCreate = locale.filter(lang => !existingKeys.has(lang));
-  const toEnable = locale.filter(lang => existingKeys.has(lang) && !isEnabled(lang));
-  const alreadyEnabled = locale.filter(lang => existingKeys.has(lang) && isEnabled(lang));
+  const { toCreate, toEnable, alreadyEnabled } = categorizeLocales(
+    locale,
+    listResponse.data.items ?? [],
+  );
 
   let createdCount = 0;
   for (const lang of toCreate) {

@@ -20,6 +20,14 @@ const CONTENT_NAMESPACE = 'a8f3e1c4-7b2d-4a9e-b5f6-8c3d1e2f4a5b';
 
 const toContentRef = (key: string): string => `cms://content/${key}`;
 
+// deterministic CMS key for a config content key, without hyphens for the API
+const cmsContentKeyOf = (key: string): string =>
+  uuidv5(key, CONTENT_NAMESPACE).replace(/-/g, '');
+
+// a 403 means the item exists but the API key can't read it
+const exists = (response: Response): boolean =>
+  response.ok || response.status === HTTP_STATUS.FORBIDDEN;
+
 /**
  * Validates content type exists.
  */
@@ -100,23 +108,17 @@ async function checkContentFromConfig(
   const client = await createApiClient(host);
 
   for (const contentConfig of contentArray) {
-    // Generate a deterministic UUID/GUID based on the content key (without hyphens for API)
-    const contentKey = uuidv5(contentConfig.key, CONTENT_NAMESPACE).replace(/-/g, '');
+    const contentKey = cmsContentKeyOf(contentConfig.key);
 
     const existingContent = await client.GET('/content/{key}', {
       params: { path: { key: contentKey } },
     });
 
-    // If content exists (200 OK), use it
-    if (existingContent.response.ok && existingContent.data?.key) {
-      contentRefMap.set(contentConfig.key, toContentRef(existingContent.data.key));
-      console.log(chalk.dim(`  Content "${contentConfig.key}" exists`));
-      continue;
-    }
-
-    // If GET returned non-404 error (likely 403), assume exists
-    if (existingContent.response.status === HTTP_STATUS.FORBIDDEN) {
-      contentRefMap.set(contentConfig.key, toContentRef(contentKey));
+    if (exists(existingContent.response)) {
+      contentRefMap.set(
+        contentConfig.key,
+        toContentRef(existingContent.data?.key ?? contentKey),
+      );
       console.log(chalk.dim(`  Content "${contentConfig.key}" exists`));
       continue;
     }
@@ -176,4 +178,21 @@ export async function processContentWithApplications(
       }
     }
   }
+}
+
+/** Lists the configured content items that don't exist in the CMS yet. */
+export async function findMissingContent(
+  contentArray: ContentConfig[],
+  restClient: RestApiClient,
+): Promise<ContentConfig[]> {
+  const found = await Promise.all(
+    contentArray.map(async it => {
+      const { response } = await restClient.GET('/content/{key}', {
+        params: { path: { key: cmsContentKeyOf(it.key) } },
+      });
+      return exists(response);
+    }),
+  );
+
+  return contentArray.filter((_, index) => !found[index]);
 }

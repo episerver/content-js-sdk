@@ -12,6 +12,7 @@ import {
   apiResponse,
   componentSource,
   contentTypeDefinition,
+  deletedKeys,
   mockApiClient,
   mockExit,
   printed,
@@ -184,9 +185,7 @@ describe('config delete', () => {
     await remove(configPath, '--host', 'https://cms.example.com');
 
     expect(createApiClient).toHaveBeenCalledWith('https://cms.example.com');
-    expect(
-      client.DELETE.mock.calls.map(([, options]) => options.params.path.key),
-    ).toEqual(['Hero', 'Banner', 'Card']);
+    expect(deletedKeys(client)).toEqual(['Hero', 'Banner', 'Card']);
     expect(confirm).toHaveBeenCalledWith(
       expect.objectContaining({
         message: expect.stringContaining('Delete 3 content types?'),
@@ -289,9 +288,7 @@ describe('danger delete-all-content-types', () => {
         message: expect.stringContaining('ALL 3 user-defined content types'),
       }),
     );
-    expect(
-      client.DELETE.mock.calls.map(([, options]) => options.params.path.key),
-    ).toEqual(['Hero', 'Banner', 'Card']);
+    expect(deletedKeys(client)).toEqual(['Hero', 'Banner', 'Card']);
     expect(printed(consoleSpies.log)).toContain('Hero Name (Hero)');
 
     const errors = printed(consoleSpies.error);

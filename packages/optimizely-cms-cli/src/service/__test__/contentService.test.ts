@@ -1,6 +1,6 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { ApplicationsType } from '@optimizely/cms-sdk/buildConfig';
-import { processContentWithApplications } from '../contentService.js';
+import { findMissingContent, processContentWithApplications } from '../contentService.js';
 import { createApiClient } from '../cmsRestClient.js';
 import {
   apiResponse,
@@ -187,4 +187,35 @@ describe('processContentWithApplications', () => {
       expect(consoleSpies.warn).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('findMissingContent', () => {
+  const about = { key: 'about', displayName: 'About', contentType: 'StartPage' };
+
+  test.each([
+    ['exists', 200, []],
+    ['exists but cannot be read', 403, []],
+    ['is missing', 404, [home]],
+    ['cannot be checked', 500, [home]],
+  ])('treats content that %s accordingly', async (_, status, expected) => {
+    const client = mockApiClient();
+    client.GET.mockResolvedValue(
+      apiResponse({ status, data: status === 200 ? { key: HOME_KEY } : undefined }),
+    );
+
+    expect(await findMissingContent([home], client as never)).toEqual(expected);
+    expect(client.GET).toHaveBeenCalledWith('/content/{key}', {
+      params: { path: { key: HOME_KEY } },
+    });
+  });
+
+  test('checks every item and keeps the missing ones in config order', async () => {
+    const client = mockApiClient();
+    client.GET.mockImplementation(
+      async (_: string, { params }: { params: { path: { key: string } } }) =>
+        apiResponse({ status: params.path.key === HOME_KEY ? 404 : 200 }),
+    );
+
+    expect(await findMissingContent([about, home], client as never)).toEqual([home]);
+  });
 });

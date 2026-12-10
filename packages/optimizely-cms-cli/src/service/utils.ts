@@ -391,6 +391,7 @@ function validateApplication(app: ApplicationsType, index: number): void {
  */
 export const validateApplications = (
   applications: ApplicationsType[],
+  content?: unknown[],
 ): ApplicationsType[] => {
   if (!Array.isArray(applications)) {
     throw new OptimizelyCliError(
@@ -399,6 +400,12 @@ export const validateApplications = (
   }
 
   for (const [index, app] of applications.entries()) validateApplication(app, index);
+
+  // an application without entryPoint gets it from the content config
+  if (applications.some(app => !app.entryPoint) && !content)
+    throw new Error(
+      'Content configuration required when applications defined without entryPoint. Either configure entryPoint in application OR configure content array',
+    );
 
   return applications;
 };

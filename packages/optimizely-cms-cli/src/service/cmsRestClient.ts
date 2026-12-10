@@ -6,7 +6,9 @@ import type { OauthPaths } from './apiSchema/gatewayAuthTypes.js';
 import type { paths } from './apiSchema/openapi-schema-types.js';
 
 const DEFAULT_GATEWAY_URL = 'https://api.cms.optimizely.com';
-const API_VERSION = 'v1';
+
+/** CMS REST API version, used in request URLs and versioned media types */
+export const API_VERSION = 'v1';
 
 type Credentials = { clientId: string; clientSecret: string };
 
@@ -17,8 +19,9 @@ export type RestApiClient = Client<paths>;
 const isSaasApiGateway = (url: string): boolean =>
   /^https:\/\/api(-[^.]+)?\.cms[^.]*\.optimizely\.com$/.test(url);
 
+/** Resolves the CMS host from the flag, the environment or the SaaS default, without a trailing slash. */
 // An empty flag or environment variable falls back too, so `||` is deliberate
-const resolveHost = (host?: string): string =>
+export const resolveHost = (host?: string): string =>
   // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
   (host || process.env.OPTIMIZELY_CMS_API_URL || DEFAULT_GATEWAY_URL).replace(/\/$/, '');
 

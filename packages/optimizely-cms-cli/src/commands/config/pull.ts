@@ -11,16 +11,11 @@ import {
   writeRegistry,
   writeSingleFile,
 } from '../../service/manifestFiles.js';
-import { formatCounts, validateManifest } from '../../util/general.js';
+import { fetchManifest } from '../../service/manifestService.js';
+import { formatCounts, isInteractive, validateManifest } from '../../util/general.js';
 import { filterOutBuiltinTypes } from '../../util/mapping.js';
 
 type OutputType = 'single-file' | 'individual' | 'group';
-type ApiProblem = {
-  status?: number | null;
-  title?: string | null;
-  message?: string;
-  detail?: string | null;
-};
 
 const defaultOutput = './src/content-types';
 const outputFlags = ['output', 'single-file', 'individual', 'group'] as const;
@@ -79,42 +74,11 @@ export default class ConfigPull extends BaseCommand<typeof ConfigPull> {
 
   // API METHODS
 
-  /**
-   * Fetches the manifest from CMS
-   * @throws Error with descriptive message if fetch fails
-   */
-  private async fetchManifest(host?: string, includeReadOnly?: boolean) {
-    const restClient = await createApiClient(host);
-    const { data, error, response } = await restClient.GET('/manifest', {
-      params: {
-        query: {
-          sections: ['contentTypes', 'displayTemplates', 'propertyGroups'],
-          ...(includeReadOnly ? { includeReadOnly } : {}),
-        },
-      },
-    });
-    if (error || !response.ok) {
-      throw new OptimizelyCliError(this.buildErrorMessage(error, response));
-    }
-    return data;
-  }
-
-  // ERROR HANDLING
-
-  /**
-   * Builds formatted error message from API response
-   */
-  private buildErrorMessage(error: ApiProblem | undefined, response: Response): string {
-    const status = error?.status ?? response.status;
-    const title = error?.title ?? error?.message ?? response.statusText;
-    const detail = error?.detail;
-
-    let message = 'Failed to fetch manifest from CMS';
-    if (status) message += chalk.dim(` (status ${status})`);
-    if (title) message += `: ${chalk.yellow(title)}`;
-    if (detail) message += chalk.dim(` - ${detail}`);
-
-    return message;
+  private async downloadManifest(
+    host: string | undefined,
+    includeReadOnly: boolean,
+  ): ReturnType<typeof fetchManifest> {
+    return fetchManifest(await createApiClient(host), { includeReadOnly });
   }
 
   /**
@@ -145,11 +109,11 @@ export default class ConfigPull extends BaseCommand<typeof ConfigPull> {
   // A .ts(x) output path forces a single file, whatever the flags say
   private async resolveOutputType(
     flags: { 'single-file': boolean; individual: boolean; group: boolean },
-    { isFilePath, isInteractive }: { isFilePath: boolean; isInteractive: boolean },
+    { isFilePath, canPrompt }: { isFilePath: boolean; canPrompt: boolean },
   ): Promise<OutputType> {
     if (isFilePath || flags['single-file']) return 'single-file';
     if (flags.individual) return 'individual';
-    if (flags.group || !isInteractive) return 'group';
+    if (flags.group || !canPrompt) return 'group';
 
     return select<OutputType>({
       message: 'How would you like to organize the output?',
@@ -180,7 +144,7 @@ export default class ConfigPull extends BaseCommand<typeof ConfigPull> {
     }).start();
 
     try {
-      const response = await this.fetchManifest(host, includeReadOnly);
+      const response = await this.downloadManifest(host, includeReadOnly);
       if (!this.handleEmptyResponse(response, spinner)) return;
 
       spinner.succeed(` Downloaded configuration from CMS (${formatCounts(response)})`);
@@ -206,9 +170,9 @@ export default class ConfigPull extends BaseCommand<typeof ConfigPull> {
 
   async run(): Promise<void> {
     const { flags } = await this.parse(ConfigPull);
-    const isInteractive = process.stdout.isTTY === true && process.stdin.isTTY === true;
+    const canPrompt = isInteractive();
     const hasOutputFlag = outputFlags.some(flag => Boolean(flags[flag]));
-    const shouldOutputJson = flags.json || (!isInteractive && !hasOutputFlag);
+    const shouldOutputJson = flags.json || (!canPrompt && !hasOutputFlag);
     const shouldIncludeReadOnly = flags.includeReadOnly;
 
     if (shouldOutputJson) return this.handleJsonOutput(flags.host, shouldIncludeReadOnly);
@@ -219,7 +183,7 @@ export default class ConfigPull extends BaseCommand<typeof ConfigPull> {
     // Prompt for output directory if not provided
     const providedOutput =
       flags.output ??
-      (isInteractive ?
+      (canPrompt ?
         await input({
           message: 'Where should the generated file(s) be saved?',
           default: defaultOutput,
@@ -231,11 +195,11 @@ export default class ConfigPull extends BaseCommand<typeof ConfigPull> {
     const isForcedSingleFileMode = /\.tsx?$/.test(providedOutput);
     const outputType = await this.resolveOutputType(flags, {
       isFilePath: isForcedSingleFileMode,
-      isInteractive,
+      canPrompt,
     });
 
     const shouldWriteRegistry =
-      isInteractive &&
+      canPrompt &&
       (await confirm({
         message: 'Generate a registry file (registry.ts) for the generated types?',
         default: false,
@@ -258,7 +222,7 @@ export default class ConfigPull extends BaseCommand<typeof ConfigPull> {
     const spinner = ora('Downloading configuration from CMS').start();
 
     try {
-      const response = await this.fetchManifest(flags.host, shouldIncludeReadOnly);
+      const response = await this.downloadManifest(flags.host, shouldIncludeReadOnly);
       if (!this.handleEmptyResponse(response, spinner)) return;
 
       spinner.text = 'Validating manifest';

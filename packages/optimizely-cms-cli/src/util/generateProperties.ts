@@ -1,4 +1,5 @@
 import { isCircular, type CircularDependencyMap } from './dependency.js';
+import { isObject } from './general.js';
 import type { ManifestContentType } from './manifest.js';
 
 type PropertyContext = { currentKey: string; circularMap?: CircularDependencyMap };
@@ -93,9 +94,6 @@ const showProperty = (
   : true;
 
 // OBJECT TRANSFORMATION
-
-const isObject = (item: unknown): item is Record<string, unknown> =>
-  typeof item === 'object' && item !== null && !Array.isArray(item);
 
 const remakeObject = (
   item: Record<string, unknown>,
