@@ -59,7 +59,11 @@ describe('patch state', () => {
 
   describe('savePatchState', () => {
     test('writes .optimizely/patch-state.json next to the config, keyed by host and client ID', async () => {
-      await savePatchState(configFilePath, undefined, update({ applications: { site: 'A1' } }));
+      await savePatchState(
+        configFilePath,
+        undefined,
+        update({ applications: { site: 'A1' } }),
+      );
 
       expect(await readStateFile()).toEqual({
         version: 1,
@@ -77,7 +81,11 @@ describe('patch state', () => {
     });
 
     test('reads back what it saved', async () => {
-      await savePatchState(configFilePath, undefined, update({ applications: { site: 'A1' } }));
+      await savePatchState(
+        configFilePath,
+        undefined,
+        update({ applications: { site: 'A1' } }),
+      );
 
       expect(await readPatchState(configFilePath)).toMatchObject({
         items: { 'contentTypes:Tile': { local: 'L1', server: 'S1' } },
@@ -87,7 +95,11 @@ describe('patch state', () => {
 
     test('keeps instances apart by host and by client ID', async () => {
       await savePatchState(configFilePath, undefined, update());
-      await savePatchState(configFilePath, 'https://other.example.com', update({ record: [] }));
+      await savePatchState(
+        configFilePath,
+        'https://other.example.com',
+        update({ record: [] }),
+      );
       stubCmsEnv('client-b');
 
       expect(await readPatchState(configFilePath)).toEqual({ items: {} });
@@ -98,7 +110,11 @@ describe('patch state', () => {
     });
 
     test('updates recorded items, drops forgotten ones and keeps the rest', async () => {
-      await savePatchState(configFilePath, undefined, update({ applications: { site: 'A1' } }));
+      await savePatchState(
+        configFilePath,
+        undefined,
+        update({ applications: { site: 'A1' } }),
+      );
       await savePatchState(configFilePath, undefined, {
         local: { 'contentTypes:Tile': 'L2', 'propertyGroups:seo': 'G1' },
         server: { 'contentTypes:Tile': 'S2' },

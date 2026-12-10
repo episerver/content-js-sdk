@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest';
 import type { ApplicationsType } from '@optimizely/cms-sdk/buildConfig';
-import { validateApplications } from '../utils.js';
+import { validateApplications } from '../validate.js';
 
 const app: ApplicationsType = {
   key: 'site',

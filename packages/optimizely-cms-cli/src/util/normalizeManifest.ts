@@ -8,9 +8,19 @@ type Item = Record<string, unknown>;
 type AnyManifest = Partial<Record<ManifestSection, Item[] | null>>;
 
 /** Every manifest section, in upload order */
-export const SECTIONS: ManifestSection[] = ['contentTypes', 'displayTemplates', 'propertyGroups'];
+export const SECTIONS: ManifestSection[] = [
+  'contentTypes',
+  'displayTemplates',
+  'propertyGroups',
+];
 
-const READ_ONLY_FIELDS = ['source', 'created', 'createdBy', 'lastModified', 'lastModifiedBy'];
+const READ_ONLY_FIELDS = [
+  'source',
+  'created',
+  'createdBy',
+  'lastModified',
+  'lastModifiedBy',
+];
 
 // values GET /manifest returns for fields the config left out (probed 2026-11)
 const CONTENT_TYPE_DEFAULTS: Item = {
@@ -31,7 +41,10 @@ const PROPERTY_DEFAULTS: Item = {
   allowedTypes: [],
   restrictedTypes: [],
 };
-const RICH_TEXT_DEFAULTS: Item = { ...PROPERTY_DEFAULTS, editorSettings: { preset: 'expanded' } };
+const RICH_TEXT_DEFAULTS: Item = {
+  ...PROPERTY_DEFAULTS,
+  editorSettings: { preset: 'expanded' },
+};
 const ARRAY_ITEMS_DEFAULTS: Item = { allowedTypes: [], restrictedTypes: [] };
 const DISPLAY_TEMPLATE_DEFAULTS: Item = { isDefault: false, settings: {} };
 
@@ -53,7 +66,9 @@ const isEqual = (a: unknown, b: unknown) =>
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
 
 const withoutReadOnlyFields = (item: Item): Item =>
-  Object.fromEntries(Object.entries(item).filter(([key]) => !READ_ONLY_FIELDS.includes(key)));
+  Object.fromEntries(
+    Object.entries(item).filter(([key]) => !READ_ONLY_FIELDS.includes(key)),
+  );
 
 const withoutDefaults = (item: Item, defaults: Item): Item =>
   Object.fromEntries(
@@ -64,7 +79,10 @@ const withoutDefaults = (item: Item, defaults: Item): Item =>
 
 const mapValues = (item: Item, mapper: (value: Item) => Item): Item =>
   Object.fromEntries(
-    Object.entries(item).map(([key, value]) => [key, isObject(value) ? mapper(value) : value]),
+    Object.entries(item).map(([key, value]) => [
+      key,
+      isObject(value) ? mapper(value) : value,
+    ]),
   );
 
 const normalizeProperty = (property: Item): Item => {
@@ -97,10 +115,11 @@ const NORMALIZERS: Record<ManifestSection, (item: Item) => Item> = {
 };
 
 /** Identifies a manifest item across sections, e.g. `contentTypes:Hero` */
-export const itemId = (section: ManifestSection, key: unknown) => `${section}:${key}`;
+export const itemId = (section: ManifestSection, key: unknown): string =>
+  `${section}:${String(key)}`;
 
 /** Splits an item id back into its section and key. */
-export const parseItemId = (id: string) => {
+export const parseItemId = (id: string): { section: ManifestSection; key: string } => {
   const separator = id.indexOf(':');
 
   return {
@@ -116,19 +135,22 @@ const SECTION_LABELS: Record<ManifestSection, string> = {
 };
 
 /** Names an item for people, e.g. `Hero (content type)` */
-export const itemLabel = (id: string) => {
+export const itemLabel = (id: string): string => {
   const { section, key } = parseItemId(id);
   return `${key} (${SECTION_LABELS[section]})`;
 };
 
 /** Maps every item of a manifest, keyed by item id. */
-export const mapItemsById = <T extends { key?: unknown }, R>(
+export const mapItemsById = <T extends { key?: unknown }, TResult>(
   manifest: Partial<Record<ManifestSection, T[] | null>>,
-  mapper: (item: T, section: ManifestSection) => R,
-): Record<string, R> =>
+  mapper: (item: T, section: ManifestSection) => TResult,
+): Record<string, TResult> =>
   Object.fromEntries(
     SECTIONS.flatMap(section =>
-      (manifest[section] ?? []).map(item => [itemId(section, item.key), mapper(item, section)]),
+      (manifest[section] ?? []).map(item => [
+        itemId(section, item.key),
+        mapper(item, section),
+      ]),
     ),
   );
 
@@ -153,14 +175,18 @@ export const hashItem = (section: ManifestSection, item: Item): string =>
 
 /** Hashes items that are already normalised, keyed like the input. */
 export const hashItems = (items: Record<string, Item>): Record<string, string> =>
-  Object.fromEntries(Object.entries(items).map(([id, item]) => [id, digest(JSON.stringify(item))]));
+  Object.fromEntries(
+    Object.entries(items).map(([id, item]) => [id, digest(JSON.stringify(item))]),
+  );
 
 /** Hashes every item of a local or server manifest, keyed by item id. */
 export const hashManifest = (manifest: AnyManifest): Record<string, string> =>
   hashItems(normalizeManifest(manifest));
 
 /** Hashes each application, keyed by application key. */
-export const hashApplications = (applications: { key?: string }[]): Record<string, string> =>
+export const hashApplications = (
+  applications: Array<{ key?: string }>,
+): Record<string, string> =>
   Object.fromEntries(
     applications.map(application => [String(application.key), hashValue(application)]),
   );
@@ -169,7 +195,11 @@ export const hashApplications = (applications: { key?: string }[]): Record<strin
 export type FieldDifference = { path: string; local: unknown; server: unknown };
 
 /** Lists the fields that differ between two normalised items, by dotted path. */
-export const diffItems = (local: unknown, server: unknown, path = ''): FieldDifference[] =>
+export const diffItems = (
+  local: unknown,
+  server: unknown,
+  path = '',
+): FieldDifference[] =>
   isObject(local) && isObject(server) ?
     [...new Set([...Object.keys(local), ...Object.keys(server)])]
       .sort()
@@ -178,7 +208,7 @@ export const diffItems = (local: unknown, server: unknown, path = ''): FieldDiff
   : [{ path, local, server }];
 
 /** Keeps only the manifest items with the given ids. */
-export const pickItems = <T extends Record<ManifestSection, { key?: string }[]>>(
+export const pickItems = <T extends Record<ManifestSection, Array<{ key?: string }>>>(
   manifest: T,
   ids: string[],
 ): T => {

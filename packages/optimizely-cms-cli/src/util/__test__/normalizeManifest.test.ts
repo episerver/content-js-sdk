@@ -44,7 +44,11 @@ const serverTile = {
   compositionBehaviors: [],
   contracts: [],
   properties: {
-    description: { ...propertyDefaults, type: 'richText', editorSettings: { preset: 'expanded' } },
+    description: {
+      ...propertyDefaults,
+      type: 'richText',
+      editorSettings: { preset: 'expanded' },
+    },
     title: { ...propertyDefaults, displayName: 'Title', type: 'string' },
   },
   mayContainTypes: ['*'],
@@ -61,14 +65,18 @@ describe('normalizeItem', () => {
   });
 
   test('removes read-only fields', () => {
-    expect(normalizeItem('propertyGroups', { key: 'seo', sortOrder: 1, ...readOnly })).toEqual({
+    expect(
+      normalizeItem('propertyGroups', { key: 'seo', sortOrder: 1, ...readOnly }),
+    ).toEqual({
       key: 'seo',
       sortOrder: 1,
     });
   });
 
   test('removes null fields', () => {
-    expect(normalizeItem('contentTypes', { key: 'Seo', isContract: true, baseType: null })).toEqual({
+    expect(
+      normalizeItem('contentTypes', { key: 'Seo', isContract: true, baseType: null }),
+    ).toEqual({
       key: 'Seo',
       isContract: true,
     });
@@ -98,7 +106,9 @@ describe('normalizeItem', () => {
   test('keeps values that differ from the default', () => {
     const property = { type: 'string', isRequired: true, group: 'seo', sortOrder: 2 };
 
-    expect(normalizeItem('contentTypes', { key: 'Hero', properties: { title: property } })).toEqual({
+    expect(
+      normalizeItem('contentTypes', { key: 'Hero', properties: { title: property } }),
+    ).toEqual({
       key: 'Hero',
       properties: { title: property },
     });
@@ -108,7 +118,10 @@ describe('normalizeItem', () => {
     const contract = { key: 'Seo', isContract: true, mayContainTypes: ['*'] };
     const contentType = { key: 'Hero', mayContainTypes: ['*'] };
 
-    expect(normalizeItem('contentTypes', contract)).toEqual({ key: 'Seo', isContract: true });
+    expect(normalizeItem('contentTypes', contract)).toEqual({
+      key: 'Seo',
+      isContract: true,
+    });
     expect(normalizeItem('contentTypes', contentType)).toEqual(contentType);
   });
 
@@ -119,7 +132,9 @@ describe('normalizeItem', () => {
       other: { type: 'string', editorSettings: { preset: 'expanded' } },
     };
 
-    expect(normalizeItem('contentTypes', { key: 'Article', properties }).properties).toEqual({
+    expect(
+      normalizeItem('contentTypes', { key: 'Article', properties }).properties,
+    ).toEqual({
       body: { type: 'richText' },
       other: { type: 'string', editorSettings: { preset: 'expanded' } },
       summary: { type: 'richText', editorSettings: { preset: 'minimal' } },
@@ -132,7 +147,9 @@ describe('normalizeItem', () => {
       items: { type: 'content', allowedTypes: [], restrictedTypes: ['Hero'] },
     };
 
-    expect(normalizeItem('contentTypes', { key: 'Page', properties: { list } }).properties).toEqual({
+    expect(
+      normalizeItem('contentTypes', { key: 'Page', properties: { list } }).properties,
+    ).toEqual({
       list: { type: 'array', items: { type: 'content', restrictedTypes: ['Hero'] } },
     });
   });
@@ -155,7 +172,11 @@ describe('diffItems', () => {
     expect(
       diffItems(
         { key: 'Hero', displayName: 'Hero', properties: { title: { maxLength: 80 } } },
-        { key: 'Hero', displayName: 'Hero (teammate)', properties: { body: { type: 'richText' } } },
+        {
+          key: 'Hero',
+          displayName: 'Hero (teammate)',
+          properties: { body: { type: 'richText' } },
+        },
       ),
     ).toEqual([
       { path: 'displayName', local: 'Hero', server: 'Hero (teammate)' },
@@ -165,13 +186,18 @@ describe('diffItems', () => {
   });
 
   test('compares arrays as a whole', () => {
-    expect(diffItems({ allowedTypes: ['A', 'B'] }, { allowedTypes: ['B', 'A'] })).toEqual([
-      { path: 'allowedTypes', local: ['A', 'B'], server: ['B', 'A'] },
-    ]);
+    expect(diffItems({ allowedTypes: ['A', 'B'] }, { allowedTypes: ['B', 'A'] })).toEqual(
+      [{ path: 'allowedTypes', local: ['A', 'B'], server: ['B', 'A'] }],
+    );
   });
 
   test('is empty for equal items', () => {
-    expect(diffItems(normalizeItem('contentTypes', localTile), normalizeItem('contentTypes', serverTile))).toEqual([]);
+    expect(
+      diffItems(
+        normalizeItem('contentTypes', localTile),
+        normalizeItem('contentTypes', serverTile),
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -195,13 +221,17 @@ describe('hashApplications', () => {
 
 describe('hashItem', () => {
   test('hashes a local item and its server copy equally', () => {
-    expect(hashItem('contentTypes', serverTile)).toBe(hashItem('contentTypes', localTile));
+    expect(hashItem('contentTypes', serverTile)).toBe(
+      hashItem('contentTypes', localTile),
+    );
   });
 
   test('changes when a value changes', () => {
     const edited = { ...localTile, displayName: 'Tile (teammate)' };
 
-    expect(hashItem('contentTypes', edited)).not.toBe(hashItem('contentTypes', localTile));
+    expect(hashItem('contentTypes', edited)).not.toBe(
+      hashItem('contentTypes', localTile),
+    );
   });
 
   test('hashes every item of a manifest by section and key', () => {

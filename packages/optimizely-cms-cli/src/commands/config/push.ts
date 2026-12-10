@@ -127,10 +127,13 @@ export default class ConfigPush extends BaseCommand<typeof ConfigPush> {
 
     reportImportResult(result);
 
-    await recordState(configFilePath, flags.host, restClient, {
-      local: localHashes,
-      record: Object.keys(localHashes),
-      ...(onlyKeys ? {} : { applications: applicationHashes }),
-    });
+    await recordState(
+      { configFilePath, host: flags.host, restClient },
+      {
+        local: localHashes,
+        record: Object.keys(localHashes),
+        ...(onlyKeys ? {} : { applications: applicationHashes }),
+      },
+    );
   }
 }

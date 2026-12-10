@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { confirm, select } from '@inquirer/prompts';
 import ConfigPatch from '../config/patch.js';
 import { createApiClient } from '../../service/cmsRestClient.js';
+import type * as cmsRestClient from '../../service/cmsRestClient.js';
 import { buildManifest } from '../../service/manifestService.js';
 import { savePatchState } from '../../service/patchState.js';
 import { checkApplications } from '../../service/applicationService.js';
@@ -30,7 +31,7 @@ import {
 } from '../../__test__/helpers.js';
 
 vi.mock('../../service/cmsRestClient.js', async importOriginal => ({
-  ...(await importOriginal<typeof import('../../service/cmsRestClient.js')>()),
+  ...(await importOriginal<typeof cmsRestClient>()),
   createApiClient: vi.fn(),
 }));
 vi.mock('@inquirer/prompts');
@@ -105,7 +106,7 @@ describe('config patch', () => {
 
   const postedBody = () => client.POST.mock.calls[0][1].body;
   const postedKeys = () =>
-    Object.values(postedBody() as Record<string, { key: string }[]>).flatMap(items =>
+    Object.values(postedBody() as Record<string, Array<{ key: string }>>).flatMap(items =>
       items.map(it => it.key),
     );
 
@@ -232,7 +233,7 @@ describe('config patch', () => {
   });
 
   describe('items removed from the config', () => {
-    const REMOVED_HEADING = 'Still in the CMS — removed from your config';
+    const removedHeading = 'Still in the CMS — removed from your config';
 
     // Banner is removed locally after a baseline that recorded it
     const removeBanner = async () => {
@@ -248,7 +249,7 @@ describe('config patch', () => {
 
       expect(client.POST).not.toHaveBeenCalled();
       expect(client.DELETE).not.toHaveBeenCalled();
-      expectReported(REMOVED_HEADING, 'Banner (content type)');
+      expectReported(removedHeading, 'Banner (content type)');
       expect(printed(consoleSpies.log)).toContain('Pass --deleteRemoved');
     });
 
@@ -263,7 +264,7 @@ describe('config patch', () => {
       expect(client.DELETE).toHaveBeenCalledWith('/contenttypes/{key}', {
         params: { path: { key: 'Banner' } },
       });
-      expect(reportSection(REMOVED_HEADING)).toEqual([]);
+      expect(reportSection(removedHeading)).toEqual([]);
     });
 
     test('stay reported and fail the run when the CMS refuses to delete them', async () => {
@@ -277,7 +278,7 @@ describe('config patch', () => {
       await patch();
 
       expect(process.exitCode).toBe(1);
-      expectReported(REMOVED_HEADING, 'Banner (content type)');
+      expectReported(removedHeading, 'Banner (content type)');
     });
 
     describe('in a terminal', () => {
@@ -340,9 +341,11 @@ describe('config patch', () => {
     test('are left out with --skipConflicts, keeping their saved state', async () => {
       await conflict();
       const savedHero = async () => {
-        const [instance] = Object.values(JSON.parse(await readState()).instances) as {
+        const [instance] = Object.values(
+          JSON.parse(await readState()).instances,
+        ) as Array<{
           items: Record<string, unknown>;
-        }[];
+        }>;
         return instance.items['contentTypes:Hero'];
       };
       const heroBefore = await savedHero();
@@ -474,7 +477,7 @@ describe('config patch', () => {
         local: {},
         server: {},
         record: [],
-        applications: hashApplications(applications as { key: string }[]),
+        applications: hashApplications(applications as Array<{ key: string }>),
       });
 
     beforeEach(async () => {

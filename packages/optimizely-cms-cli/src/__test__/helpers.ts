@@ -161,19 +161,19 @@ export const useTerminal = () => {
     Object.getOwnPropertyDescriptor(stream, 'isTTY'),
   );
 
-  beforeEach(() =>
-    streams.forEach(stream =>
-      Object.defineProperty(stream, 'isTTY', { value: true, configurable: true }),
-    ),
-  );
+  beforeEach(() => {
+    for (const stream of streams) {
+      Object.defineProperty(stream, 'isTTY', { value: true, configurable: true });
+    }
+  });
 
-  afterEach(() =>
-    streams.forEach((stream, index) => {
+  afterEach(() => {
+    for (const [index, stream] of streams.entries()) {
       const descriptor = descriptors[index];
       if (descriptor) Object.defineProperty(stream, 'isTTY', descriptor);
-      else delete (stream as { isTTY?: boolean }).isTTY;
-    }),
-  );
+      else Reflect.deleteProperty(stream, 'isTTY');
+    }
+  });
 };
 
 /** Path of the patch state file for a project rooted at `root` */

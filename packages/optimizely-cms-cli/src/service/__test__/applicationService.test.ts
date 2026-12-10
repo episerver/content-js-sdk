@@ -27,6 +27,15 @@ vi.mock('ora', async () => ({
 
 type Application = components['schemas']['Application'];
 
+// a config application without the given fields, as when the config leaves them out
+const omit = <T extends object, TKey extends keyof T>(
+  object: T,
+  ...keys: TKey[]
+): Omit<T, TKey> =>
+  Object.fromEntries(
+    Object.entries(object).filter(([key]) => !keys.includes(key as TKey)),
+  ) as Omit<T, TKey>;
+
 describe('areHostsEqual', () => {
   it('returns true when both arrays are undefined', () => {
     expect(areHostsEqual(undefined, undefined)).toBe(true);
@@ -199,18 +208,13 @@ describe('detectApplicationChanges', () => {
   });
 
   it('ignores optional fields the config leaves out', () => {
-    const {
-      previewUrlFormats: _previewUrlFormats,
-      isDefault: _isDefault,
-      hosts: _hosts,
-      ...configApp
-    } = baseConfigApp;
+    const configApp = omit(baseConfigApp, 'previewUrlFormats', 'isDefault', 'hosts');
 
     expect(detectApplicationChanges(baseExistingApp, configApp)).toBeNull();
   });
 
   it('keeps a real change next to a field the config leaves out', () => {
-    const { previewUrlFormats: _previewUrlFormats, ...configApp } = baseConfigApp;
+    const configApp = omit(baseConfigApp, 'previewUrlFormats');
 
     expect(
       detectApplicationChanges(baseExistingApp, { ...configApp, displayName: 'Renamed' }),

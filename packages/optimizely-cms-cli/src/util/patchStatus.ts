@@ -20,31 +20,33 @@ export type ItemStatus =
 
 type Hashes = Record<string, string>;
 
-const classifyWithState = (
+function classifyWithState(
   id: string,
   stored: StoredItem,
-  local?: string,
-  server?: string,
-): ItemStatus => {
-  if (local === undefined)
+  { local, server }: { local?: string; server?: string },
+): ItemStatus {
+  if (local === undefined) {
     return { id, status: server === undefined ? 'gone' : 'removed' };
+  }
 
-  const localChanged = local !== stored.local;
+  const hasLocalChanged = local !== stored.local;
 
-  if (server === undefined)
-    return localChanged ?
+  if (server === undefined) {
+    return hasLocalChanged ?
         { id, status: 'conflict', reason: 'deletedOnServer' }
       : { id, status: 'deletedOnServer' };
+  }
 
-  const serverChanged = server !== stored.server;
+  const hasServerChanged = server !== stored.server;
 
-  if (!localChanged && !serverChanged) return { id, status: 'unchanged' };
+  if (!hasLocalChanged && !hasServerChanged) return { id, status: 'unchanged' };
   if (local === server) return { id, status: 'inSync' };
-  if (localChanged && serverChanged)
+  if (hasLocalChanged && hasServerChanged) {
     return { id, status: 'conflict', reason: 'bothChanged' };
+  }
 
-  return { id, status: localChanged ? 'changed' : 'outdated' };
-};
+  return { id, status: hasLocalChanged ? 'changed' : 'outdated' };
+}
 
 const classifyWithoutState = (id: string, local: string, server?: string): ItemStatus =>
   server === undefined ? { id, status: 'new' }
@@ -64,12 +66,12 @@ export const classifyItems = (
     .sort()
     .map(id =>
       stored[id] ?
-        classifyWithState(id, stored[id], local[id], server[id])
+        classifyWithState(id, stored[id], { local: local[id], server: server[id] })
       : classifyWithoutState(id, local[id], server[id]),
     );
 
 /** Matches item statuses that are one of the given kinds, for use with `filter`. */
 export const hasStatus =
-  (...wanted: ItemStatus['status'][]) =>
+  (...wanted: Array<ItemStatus['status']>): ((status: ItemStatus) => boolean) =>
   (status: ItemStatus) =>
     wanted.includes(status.status);

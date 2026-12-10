@@ -14,7 +14,9 @@ export type ServerChange = { lastModified?: string; lastModifiedBy?: string };
 
 /** Collects who last changed each item of a server manifest, keyed by item id. */
 export const serverChangesOf = (
-  manifest: Partial<Record<ManifestSection, (ServerChange & { key?: string })[] | null>>,
+  manifest: Partial<
+    Record<ManifestSection, Array<ServerChange & { key?: string }> | null>
+  >,
 ): Record<string, ServerChange> =>
   mapItemsById(manifest, ({ lastModified, lastModifiedBy }) => ({
     lastModified,
@@ -59,13 +61,15 @@ const CONFLICT_REASONS: Record<ConflictReason, string> = {
 };
 
 const MAX_VALUE_LENGTH = 60;
+// `YYYY-MM-DDTHH:MM`, the start of an ISO timestamp
+const ISO_MINUTES_LENGTH = 16;
 
-const formatTime = (timestamp: string) => {
+function formatTime(timestamp: string): string {
   const date = new Date(timestamp);
   return Number.isNaN(date.getTime()) ? timestamp : (
-      `${date.toISOString().slice(0, 16).replace('T', ' ')} UTC`
+      `${date.toISOString().slice(0, ISO_MINUTES_LENGTH).replace('T', ' ')} UTC`
     );
-};
+}
 
 const whoAndWhen = (change?: ServerChange) =>
   [
@@ -171,7 +175,7 @@ const formatDifferences = (differences: FieldDifference[]) => {
 const upToDateCount = ({ items, total }: SettingSync<unknown>) => total - items.length;
 
 const formatUpToDate = ({ statuses, syncs }: ReportInput) => {
-  const counts: [number, string][] = [
+  const counts: Array<[number, string]> = [
     [statuses.filter(hasStatus('unchanged', 'inSync')).length, 'item'],
     [upToDateCount(syncs.applications), 'application'],
     [upToDateCount(syncs.content), 'content item'],
@@ -188,7 +192,7 @@ const conflictReasonOf = (status: ItemStatus) =>
   status.status === 'conflict' ? CONFLICT_REASONS[status.reason] : '';
 
 /** Prints the classified items, one section per status, separated by blank lines. */
-export const printPatchReport = (input: ReportInput) => {
+export const printPatchReport = (input: ReportInput): void => {
   const reported = input.statuses.filter(it =>
     REPORT_SECTIONS.some(section => section.matches(it)),
   );
@@ -199,10 +203,9 @@ export const printPatchReport = (input: ReportInput) => {
     formatUpToDate(input),
   ].filter(block => block.length > 0);
 
-  blocks.forEach((block, index) => {
-    if (index > 0) console.log('');
-    block.forEach(line => console.log(line));
-  });
+  const lines = blocks.flatMap((block, index) => (index > 0 ? ['', ...block] : block));
+
+  for (const line of lines) console.log(line);
 };
 
 /** Prints, per conflicting item, every field whose local and server values differ. */
@@ -211,7 +214,7 @@ export const printConflictDetails = ({
   serverChanges,
   localItems,
   serverItems,
-}: DetailsInput) => {
+}: DetailsInput): void => {
   const lines = conflicts.flatMap(it => {
     const reason = [conflictReasonOf(it), whoAndWhen(serverChanges[it.id])]
       .filter(Boolean)
@@ -226,5 +229,5 @@ export const printConflictDetails = ({
     ];
   });
 
-  [chalk.yellow.bold('Conflict details'), ...lines].forEach(line => console.log(line));
+  for (const line of [chalk.yellow.bold('Conflict details'), ...lines]) console.log(line);
 };

@@ -12,12 +12,7 @@ import { isContentType, isDisplayTemplate, isContract } from '@optimizely/cms-sd
 import chalk from 'chalk';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import type {
-  ApplicationHostType,
-  ApplicationsType,
-  BuildConfig,
-} from '@optimizely/cms-sdk/buildConfig';
-import { validateRequiredStringField } from '../util/validate.js';
+import type { BuildConfig } from '@optimizely/cms-sdk/buildConfig';
 import { OptimizelyCliError } from './error.js';
 
 // TYPES
@@ -356,56 +351,4 @@ export const normalizePropertyGroups = (propertyGroups: unknown): PropertyGroupT
       normalizePropertyGroup(group, index),
     ),
   );
-};
-
-// VALIDATORS
-
-const REQUIRED_APPLICATION_FIELDS: Array<
-  keyof Pick<ApplicationsType, 'key' | 'displayName' | 'type'>
-> = ['key', 'displayName', 'type'];
-
-const REQUIRED_HOST_FIELDS: Array<keyof Pick<ApplicationHostType, 'authority'>> = [
-  'authority',
-];
-
-function validateApplication(app: ApplicationsType, index: number): void {
-  for (const fieldName of REQUIRED_APPLICATION_FIELDS) {
-    validateRequiredStringField(app[fieldName], {
-      fieldName,
-      context: 'applications',
-      index,
-    });
-  }
-
-  for (const [hostIndex, host] of (app.hosts ?? []).entries()) {
-    for (const fieldName of REQUIRED_HOST_FIELDS) {
-      const location = { fieldName, context: 'hosts', index: hostIndex };
-
-      validateRequiredStringField(host[fieldName], location);
-    }
-  }
-}
-
-/**
- * Validates application configuration, ensuring required fields are present and properly formatted.
- */
-export const validateApplications = (
-  applications: ApplicationsType[],
-  content?: unknown[],
-): ApplicationsType[] => {
-  if (!Array.isArray(applications)) {
-    throw new OptimizelyCliError(
-      'Validation error: "applications" must be an array in the config file',
-    );
-  }
-
-  for (const [index, app] of applications.entries()) validateApplication(app, index);
-
-  // an application without entryPoint gets it from the content config
-  if (applications.some(app => !app.entryPoint) && !content)
-    throw new Error(
-      'Content configuration required when applications defined without entryPoint. Either configure entryPoint in application OR configure content array',
-    );
-
-  return applications;
 };

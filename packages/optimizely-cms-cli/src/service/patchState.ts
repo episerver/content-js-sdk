@@ -92,8 +92,9 @@ export const readPatchState = async (
   const filePath = stateFilePath(configFilePath);
   const state = await readStateFile(filePath);
 
-  if (state === null)
+  if (state === null) {
     console.warn(chalk.yellow(`Ignoring unreadable patch state in ${filePath}`));
+  }
 
   return state?.instances[instanceKey(host)] ?? EMPTY_INSTANCE;
 };
@@ -103,7 +104,7 @@ export const savePatchState = async (
   configFilePath: string,
   host: string | undefined,
   update: StateUpdate,
-) => {
+): Promise<void> => {
   const filePath = stateFilePath(configFilePath);
   const state = (await readStateFile(filePath)) ?? EMPTY_STATE;
   const key = instanceKey(host);
@@ -121,11 +122,13 @@ export const savePatchState = async (
  * back, as needed after an upload. Only warns on failure: the CMS is already up to date.
  */
 export const recordState = async (
-  configFilePath: string,
-  host: string | undefined,
-  restClient: RestApiClient,
+  {
+    configFilePath,
+    host,
+    restClient,
+  }: { configFilePath: string; host?: string; restClient: RestApiClient },
   update: Omit<StateUpdate, 'server'> & Partial<Pick<StateUpdate, 'server'>>,
-) => {
+): Promise<void> => {
   try {
     await savePatchState(configFilePath, host, {
       ...update,

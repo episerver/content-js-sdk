@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import ConfigPush from '../config/push.js';
 import { createApiClient } from '../../service/cmsRestClient.js';
+import type * as cmsRestClient from '../../service/cmsRestClient.js';
 import {
   ExitError,
   apiResponse,
@@ -22,7 +23,7 @@ import {
 } from '../../__test__/helpers.js';
 
 vi.mock('../../service/cmsRestClient.js', async importOriginal => ({
-  ...(await importOriginal<typeof import('../../service/cmsRestClient.js')>()),
+  ...(await importOriginal<typeof cmsRestClient>()),
   createApiClient: vi.fn(),
 }));
 vi.mock('ora', async () => ({
