@@ -24,7 +24,7 @@ describe('platform option', () => {
   });
 
   test('rejects an unknown platform', () => {
-    const platform = 'cms12' as any;
+    const platform = 'cms12' as never;
 
     expect(() => config({ apiKey: 'key', platform })).toThrow(OptimizelyGraphError);
     expect(() => new GraphClient('key', { platform })).toThrow(
@@ -44,7 +44,7 @@ describe('platform option', () => {
       .spyOn(paasPlatform, 'contentQuery')
       .mockReturnValue('CONTENT');
     vi.spyOn(paasPlatform, 'normalize').mockImplementation(item => ({
-      ...item,
+      ...(item as object),
       normalized: true,
     }));
 

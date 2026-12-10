@@ -76,7 +76,7 @@ describe('FormWrapper', () => {
     type('step0', 'filled');
     clickNext();
     type('step1', 'also filled');
-    act(() => void fireEvent.reset(container.querySelector('form')!));
+    act(() => void fireEvent.reset(container.querySelector('form') as HTMLFormElement));
 
     expect(valueOf('step0')).toBe('');
     expect(valueOf('step1')).toBe('');
@@ -296,9 +296,7 @@ describe('submitting', () => {
   });
 
   test('posts to the action and clears the fields once it succeeds', async () => {
-    const fetchMock = vi.fn(
-      async (_url: string, _init?: RequestInit) => ({ ok: true }) as Response,
-    );
+    const fetchMock = vi.fn<typeof fetch>(async () => ({ ok: true }) as Response);
     vi.stubGlobal('fetch', fetchMock);
 
     renderForm(twoStepForm());

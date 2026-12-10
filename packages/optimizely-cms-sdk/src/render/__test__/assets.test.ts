@@ -68,8 +68,8 @@ const imageAsset = (item: Record<string, unknown> = {}): InferredContentReferenc
   } as InferredContentReference['item'],
 });
 
-const assetOfType = (__typename: string) =>
-  ({ ...imageAsset(), item: { __typename } }) as InferredContentReference;
+const assetOfType = (typename: string) =>
+  ({ ...imageAsset(), item: { __typename: typename } }) as InferredContentReference;
 
 const page = { __typename: 'TestPage' };
 const previewPage = {
@@ -98,7 +98,7 @@ describe('getSrcset', () => {
   });
 
   test('appends the preview token to every rendition when the preview opted in', () => {
-    const entries = getSrcset(tokenPage, imageAsset())!.split(', ');
+    const entries = (getSrcset(tokenPage, imageAsset()) ?? '').split(', ');
 
     expect(entries).toHaveLength(4);
     expect(entries.every(it => it.includes('.jpg?preview_token=token-123 '))).toBe(true);

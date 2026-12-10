@@ -1,6 +1,7 @@
-import React, { ReactNode } from 'react';
-import { JSX } from 'react';
-import { ComponentResolverOrObject } from '../render/componentRegistry.js';
+import type { ReactNode } from 'react';
+import React from 'react';
+import type { JSX } from 'react';
+import type { ComponentResolverOrObject } from '../render/componentRegistry.js';
 import {
   hasComponentRegistry,
   initComponentRegistry,
@@ -18,7 +19,7 @@ import {
   type GridRenderItem,
 } from '../core/render/plan.js';
 import type { FormHandlers, ComponentType } from './forms/setup.js';
-import {
+import type {
   ExperienceStructureNode,
   ExperienceNode,
   ExperienceComponentNode,
@@ -29,6 +30,8 @@ import { isDev } from '../util/environment.js';
 import { OptimizelyReactError } from './error.js';
 import { withComponentRenderSpan } from '../telemetry/spans.js';
 import { SemanticAttributes } from '../telemetry/index.js';
+import { toEditableRoot } from './editableRoot.js';
+export { withEditableRoot } from './editableRoot.js';
 export { withAppContext } from './context/contextWrapper.js';
 export {
   getContext,
@@ -104,60 +107,25 @@ type InitOptions = {
  * });
  * ```
  */
-export function initReactComponentRegistry(options: InitOptions) {
+export function initReactComponentRegistry(options: InitOptions): void {
   initComponentRegistry(options);
 }
 
-/**
- * Puts the editor's preview attributes on a component's root element, so no extra
- * wrapper `div` is added in edit mode. `OptimizelyComponent` does this for every plain
- * function component already; use this only to apply it explicitly.
- *
- * A root that is not a single DOM element, or that already has a different value
- * for one of the attributes, still gets the wrapper `div`.
- */
-export function withEditableRoot<P extends object>(
-  Component: (props: P) => ReactNode | Promise<ReactNode>,
-) {
-  function WithEditableRoot({
-    previewAttrs,
-    ...props
-  }: P & { previewAttrs?: Record<string, unknown> }) {
-    const apply = (out: ReactNode) => {
-      if (!previewAttrs) return out;
-      const root =
-        (
-          React.isValidElement<Record<string, unknown>>(out) &&
-          typeof out.type === 'string'
-        ) ?
-          out
-        : null;
-      const conflicts =
-        root &&
-        Object.entries(previewAttrs).some(
-          ([k, v]) => k in root.props && root.props[k] !== v,
-        );
-      return root && !conflicts ?
-          React.cloneElement(root, previewAttrs)
-        : <div {...previewAttrs}>{out}</div>;
-    };
-
-    const out = Component(props as unknown as P);
-    return out instanceof Promise ? out.then(apply) : apply(out);
-  }
-  WithEditableRoot.hasEditableRoot = true;
-  // Keeps React devtools and stack traces readable: `withEditableRoot(BlankSection)`.
-  WithEditableRoot.displayName = `withEditableRoot(${(Component as { displayName?: string }).displayName ?? Component.name ?? 'Component'})`;
-  return WithEditableRoot;
-}
-
-// One wrapped component per original, so React sees a stable type between renders.
-const editableRoots = new WeakMap<object, unknown>();
-function editableRoot(Component: any) {
-  if (!editableRoots.has(Component))
-    editableRoots.set(Component, withEditableRoot(Component));
-  return editableRoots.get(Component) as (props: any) => ReactNode;
-}
+const FallbackComponent = ({ children }: { children: ReactNode }): JSX.Element | null =>
+  isDev() ?
+    <div
+      style={{
+        color: 'black',
+        margin: '1rem',
+        padding: '1rem',
+        border: '1px solid',
+        borderRadius: '8px',
+        backgroundColor: 'white',
+      }}
+    >
+      {children}
+    </div>
+  : null;
 
 /** Props for the {@linkcode OptimizelyComponent} component */
 type OptimizelyComponentProps = {
@@ -170,12 +138,13 @@ type OptimizelyComponentProps = {
   tag?: string;
 };
 
+/** Renders CMS content with the component registered for its content type. */
 export async function OptimizelyComponent({
   content,
   displaySettings,
   tag,
   ...props
-}: OptimizelyComponentProps) {
+}: OptimizelyComponentProps): Promise<JSX.Element | null> {
   if (!content) {
     throw new OptimizelyReactError(
       'OptimizelyComponent requires a valid content prop. Received null or undefined.',
@@ -225,17 +194,9 @@ export async function OptimizelyComponent({
       const { previewAttrs } = resolved;
 
       if (previewAttrs) {
-        // Client references are proxies that throw on unknown property reads, so check them first.
-        const isPlainFn =
-          typeof Component === 'function' &&
-          !(Component as any).$$typeof &&
-          !(Component as any).prototype?.isReactComponent;
+        const Editable = toEditableRoot(Component);
 
-        if (isPlainFn) {
-          const Editable =
-            (Component as any).hasEditableRoot ? Component : editableRoot(Component);
-          return <Editable {...props} previewAttrs={previewAttrs} />;
-        }
+        if (Editable) return <Editable {...props} previewAttrs={previewAttrs} />;
 
         // Client and class components can't be called directly: keep the wrapper div.
         return (
@@ -276,21 +237,22 @@ function DefaultComponentWrapper({
   const { pa } = getPreviewUtils(node);
 
   const child =
-    React.isValidElement(children) ?
-      React.cloneElement(children, { ...pa(node), displaySettings } as any)
+    React.isValidElement<Record<string, unknown>>(children) ?
+      React.cloneElement(children, { ...pa(node), displaySettings })
     : children;
 
   return <div style={{ width: '100%', display: 'block' }}>{child}</div>;
 }
 
-export function OptimizelyComposition({
+/** Renders the nodes of a visual builder composition. */
+export const OptimizelyComposition = ({
   nodes,
   ComponentWrapper,
 }: {
   nodes: ExperienceNode[];
   ComponentWrapper?: ComponentContainer;
-}) {
-  return planComposition(nodes).map(item => {
+}): JSX.Element[] =>
+  planComposition(nodes).map(item => {
     if (item.kind === 'unknown') {
       // TODO: Error handling
       return <div>???</div>;
@@ -322,7 +284,6 @@ export function OptimizelyComposition({
       />
     );
   });
-}
 
 function FallbackRow({ node, children }: StructureContainerProps) {
   const { pa } = getPreviewUtils(node);
@@ -342,23 +303,6 @@ function FallbackColumn({ node, children }: StructureContainerProps) {
   );
 }
 
-function FallbackComponent({ children }: { children: ReactNode }) {
-  return isDev() ?
-      <div
-        style={{
-          color: 'black',
-          margin: '1rem',
-          padding: '1rem',
-          border: '1px solid',
-          borderRadius: '8px',
-          backgroundColor: 'white',
-        }}
-      >
-        {children}
-      </div>
-    : null;
-}
-
 type OptimizelyGridSectionProps = {
   nodes: ExperienceNode[];
   row?: StructureContainer;
@@ -372,18 +316,21 @@ const fallbacks: Record<string, StructureContainer> = {
   column: FallbackColumn,
 };
 
+/** Renders the rows and columns of a grid section, with fallback containers for both. */
 export function OptimizelyGridSection({
   nodes,
   row,
   column,
   ComponentWrapper,
-}: OptimizelyGridSectionProps) {
+}: OptimizelyGridSectionProps): React.ReactNode[] {
   const locallyDefined: Record<string, StructureContainer | undefined> = {
     row,
     column,
   };
 
-  const renderItems = (items: GridRenderItem<StructureContainer>[]): React.ReactNode[] =>
+  const renderItems = (
+    items: Array<GridRenderItem<StructureContainer>>,
+  ): React.ReactNode[] =>
     items.map(item => {
       if (item.kind === 'component') {
         const component = (

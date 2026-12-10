@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { createFragment } from '../createQuery.js';
+import { createFragment } from '../createFragment.js';
 import { contentType, initContentTypeRegistry } from '../../model/index.js';
 import { createQueryContext, refreshCache } from '../../util/queryUtils.js';
 import {
@@ -35,12 +35,9 @@ const buildFor = (properties: Record<string, unknown>, formsEnabled: boolean): s
   initContentTypeRegistry([Page, Element, ...FormContentTypes]);
   refreshCache();
 
-  return createFragment(
-    'HostPage',
-    new Set(),
-    '',
-    createQueryContext({ formsEnabled, maxThreshold: 500 }),
-  ).fragments.join('\n');
+  return createFragment('HostPage', {
+    ctx: createQueryContext({ formsEnabled, maxThreshold: 500 }),
+  }).fragments.join('\n');
 };
 
 describe('form fragments in an experience', () => {

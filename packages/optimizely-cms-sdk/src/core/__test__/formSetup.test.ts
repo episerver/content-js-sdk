@@ -31,9 +31,9 @@ describe('mapFormHandlersToContentTypes', () => {
   test('every target is a registered Forms content type', () => {
     const formKeys = FormContentTypes.map(it => it.key);
 
-    Object.values(FORM_HANDLER_TO_CONTENT_TYPE).forEach(key =>
-      expect(formKeys).toContain(key),
-    );
+    for (const key of Object.values(FORM_HANDLER_TO_CONTENT_TYPE)) {
+      expect(formKeys).toContain(key);
+    }
   });
 
   test('passes an entry with tagged variants through as is', () => {

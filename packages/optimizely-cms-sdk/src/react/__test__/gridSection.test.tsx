@@ -17,7 +17,6 @@ const editContext = { edit: true, preview_token: 'token' };
 const structureNode = (
   nodeType: string,
   key: string,
-  nodes: ExperienceNode[] = [],
   extra: Partial<ExperienceNode> = {},
 ): ExperienceNode => ({
   __typename: 'CompositionStructureNode',
@@ -28,7 +27,7 @@ const structureNode = (
   displayName: nodeType,
   displayTemplateKey: null,
   displaySettings: null,
-  nodes,
+  nodes: [],
   ...extra,
 });
 
@@ -52,30 +51,30 @@ const componentNode = (
 const editableComponentNode = (key: string) =>
   componentNode(key, { __context: editContext });
 
-function CardView({
+const CardView = ({
   content,
   displaySettings,
 }: {
   content: { title: string };
   displaySettings?: object;
-}) {
-  return (
-    <p data-testid='card' data-settings={JSON.stringify(displaySettings ?? null)}>
-      {content.title}
-    </p>
-  );
-}
+}) => (
+  <p data-testid='card' data-settings={JSON.stringify(displaySettings ?? null)}>
+    {content.title}
+  </p>
+);
 
-function Row({ children }: { children?: React.ReactNode }) {
-  return <div data-testid='row'>{children}</div>;
-}
+const Row = ({ children }: { children?: React.ReactNode }) => (
+  <div data-testid='row'>{children}</div>
+);
 const Card = withEditableRoot(CardView);
 
 beforeEach(() => initReactComponentRegistry({ resolver: { Card } }));
 
 describe('OptimizelyGridSection with an unrecognised structure node', () => {
   // Form containers nest their steps in structure nodes that are neither rows nor columns.
-  const nodes = [structureNode('section', 'step-1', [structureNode('row', 'row-1')])];
+  const nodes = [
+    structureNode('section', 'step-1', { nodes: [structureNode('row', 'row-1')] }),
+  ];
 
   afterEach(() => vi.restoreAllMocks());
 
@@ -92,20 +91,17 @@ describe('OptimizelyGridSection with an unrecognised structure node', () => {
 });
 
 describe('OptimizelyGridSection containers', () => {
-  function SingleChildRow({ children }: { children?: React.ReactNode }) {
-    return <div data-testid='row'>{React.Children.only(children)}</div>;
-  }
+  const SingleChildRow = ({ children }: { children?: React.ReactNode }) => (
+    <div data-testid='row'>{React.Children.only(children)}</div>
+  );
 
-  function Column() {
-    return <div data-testid='column' />;
-  }
+  const Column = () => <div data-testid='column' />;
 
   test('pass a single child element to row and column containers', async () => {
     const nodes = [
-      structureNode('row', 'row-1', [
-        structureNode('column', 'col-1'),
-        structureNode('column', 'col-2'),
-      ]),
+      structureNode('row', 'row-1', {
+        nodes: [structureNode('column', 'col-1'), structureNode('column', 'col-2')],
+      }),
     ];
 
     const { getByTestId } = await renderServer(
@@ -116,7 +112,8 @@ describe('OptimizelyGridSection containers', () => {
   });
 
   test('forward index and parsed display settings to structure containers', async () => {
-    const received: Pick<StructureContainerProps, 'index' | 'displaySettings'>[] = [];
+    const received: Array<Pick<StructureContainerProps, 'index' | 'displaySettings'>> =
+      [];
     const RecordingRow = ({
       index,
       displaySettings,
@@ -134,7 +131,7 @@ describe('OptimizelyGridSection containers', () => {
       <OptimizelyGridSection
         nodes={[
           structureNode('row', 'row-1'),
-          structureNode('row', 'row-2', [], { displaySettings: settings }),
+          structureNode('row', 'row-2', { displaySettings: settings }),
         ]}
         row={RecordingRow}
       />,
@@ -148,30 +145,26 @@ describe('OptimizelyGridSection containers', () => {
 
   test('fall back to a flex row and column holding the components', async () => {
     const nodes = [
-      structureNode('row', 'row-1', [
-        structureNode('column', 'col-1', [componentNode('card-1')]),
-      ]),
+      structureNode('row', 'row-1', {
+        nodes: [structureNode('column', 'col-1', { nodes: [componentNode('card-1')] })],
+      }),
     ];
 
     const { getByTestId } = await renderServer(<OptimizelyGridSection nodes={nodes} />);
-    const column = getByTestId('card').parentElement!;
+    const column = getByTestId('card').parentElement;
 
     expect(getByTestId('card')).toHaveTextContent('card-1');
     expect(column).toHaveStyle({ flex: '1' });
-    expect(column.parentElement).toHaveStyle({ display: 'flex' });
+    expect(column?.parentElement).toHaveStyle({ display: 'flex' });
     expect(column).not.toHaveAttribute('data-epi-block-id');
   });
 
   test('mark the fallback row and column for the editor in edit mode', async () => {
     const nodes = [
-      structureNode(
-        'row',
-        'row-1',
-        [structureNode('column', 'col-1', [], { __context: editContext })],
-        {
-          __context: editContext,
-        },
-      ),
+      structureNode('row', 'row-1', {
+        nodes: [structureNode('column', 'col-1', { __context: editContext })],
+        __context: editContext,
+      }),
     ];
 
     const { container } = await renderServer(<OptimizelyGridSection nodes={nodes} />);

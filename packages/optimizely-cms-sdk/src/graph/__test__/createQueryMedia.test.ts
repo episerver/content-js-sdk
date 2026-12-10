@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { contentType, initContentTypeRegistry } from '../../model/index.js';
-import { createFragment } from '../createQuery.js';
+import { createFragment } from '../createFragment.js';
 
 describe('createFragment() creates types for base types', () => {
   const ctImage = contentType({

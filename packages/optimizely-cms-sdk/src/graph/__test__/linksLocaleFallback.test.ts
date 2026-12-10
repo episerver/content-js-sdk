@@ -3,13 +3,13 @@ import { getItems, getPath } from '../operations.js';
 
 /** A client stub that records what was sent and returns an empty-but-valid response. */
 function recordingContext() {
-  const sent: Array<{ query: string; variables: any }> = [];
+  const sent: Array<{ query: string; variables: Record<string, unknown> }> = [];
   const context = {
     host: undefined,
     cache: true,
     slot: undefined,
     stored: true,
-    request: vi.fn(async (query: string, variables: any) => {
+    request: vi.fn(async (query: string, variables: Record<string, unknown>) => {
       sent.push({ query, variables });
       return {
         _Content: {
@@ -21,7 +21,7 @@ function recordingContext() {
         },
       };
     }),
-  } as any;
+  } as never;
   return { context, sent };
 }
 

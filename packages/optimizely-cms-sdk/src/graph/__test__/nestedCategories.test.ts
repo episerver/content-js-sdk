@@ -2,7 +2,7 @@ import { describe, expect, test, beforeEach, vi } from 'vitest';
 import { GraphClient } from '../index.js';
 import { contentType, initContentTypeRegistry } from '../../model/index.js';
 import { refreshCache } from '../../util/queryUtils.js';
-import { clearTaxonomyCache } from '../operations.js';
+import { clearTaxonomyCache } from '../taxonomy.js';
 
 const ImageType = contentType({
   key: 'ctImage',
@@ -69,7 +69,7 @@ beforeEach(() => {
   client = new GraphClient('test-key', { fragment: { taxonomy: 'on' } });
 
   vi.spyOn(client, 'request').mockImplementation(
-    async (query: string, variables: any) => {
+    async (query: string, variables: { keys: string[] }) => {
       if (query.includes('GetContentMetadata')) {
         return {
           _Content: { item: { _metadata: { types: ['ct1'] } } },
@@ -92,8 +92,18 @@ beforeEach(() => {
   );
 });
 
+type CategorizedNode = {
+  itemMetadata?: unknown;
+  _metadata: { categories: string[]; resolvedCategories: Array<{ key: string }> };
+};
+
+type CategorizedPage = CategorizedNode & {
+  hero: { item: CategorizedNode };
+  body: CategorizedNode;
+};
+
 /** The page, the reference item and the content area item. */
-const everyNode = (content: any) =>
+const everyNode = (content: CategorizedPage) =>
   [
     ['page', content, 'page-category'],
     ['reference item', content.hero.item, 'image-category'],
@@ -102,7 +112,7 @@ const everyNode = (content: any) =>
 
 describe('taxonomy categories on nested content', () => {
   test('are hoisted onto `_metadata` and shortened wherever the content sits', async () => {
-    const content: any = await client.getContent({ key: 'a' });
+    const content: CategorizedPage = await client.getContent({ key: 'a' });
 
     for (const [where, item, category] of everyNode(content)) {
       expect(item.itemMetadata, where).toBeUndefined();
@@ -111,7 +121,10 @@ describe('taxonomy categories on nested content', () => {
   });
 
   test('are resolved for nested content too, in one batch per locale', async () => {
-    const content: any = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
+    const content: CategorizedPage = await client.getContent(
+      { key: 'a' },
+      { resolveTaxonomy: true },
+    );
 
     for (const [where, item, category] of everyNode(content)) {
       // A resolved term is keyed the same way as the category it came from.
@@ -128,7 +141,7 @@ describe('taxonomy categories on nested content', () => {
   });
 
   test('leave a content-shaped `json` property untouched', async () => {
-    const content: any = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
+    const content = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
 
     expect(content.payload).toEqual(CONTENT_SHAPED_JSON);
   });

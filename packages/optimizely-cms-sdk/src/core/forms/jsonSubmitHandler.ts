@@ -1,4 +1,5 @@
 import type { FormSubmitHandler } from './controller.js';
+import { OptimizelyCoreError } from '../error.js';
 
 type JsonPayload = Record<string, string | string[]>;
 
@@ -33,11 +34,9 @@ const toJsonPayload = (formData: FormData): JsonPayload =>
  * @param url - The endpoint to POST JSON to (e.g. `'/api/forms/submit'`).
  * @param formKey - Optional identifier for the form (e.g. the content key).
  */
-export function createJsonSubmitHandler(
-  url: string,
-  formKey?: string,
-): FormSubmitHandler {
-  return async (formData, { action }) => {
+export const createJsonSubmitHandler =
+  (url: string, formKey?: string): FormSubmitHandler =>
+  async (formData, { action }) => {
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -48,6 +47,7 @@ export function createJsonSubmitHandler(
       }),
     });
 
-    if (!response.ok) throw new Error(`Submission failed with status ${response.status}`);
+    if (!response.ok) {
+      throw new OptimizelyCoreError(`Submission failed with status ${response.status}`);
+    }
   };
-}

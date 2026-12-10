@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { GraphClient, config, getClient } from '../index.js';
 import { OptimizelyGraphError } from '../error.js';
 import { isBrowser } from '../environment.js';
-import type { GraphActingUser, GraphAuthMode } from '../options.js';
+import type { GraphActingUser, GraphAuthMode, GraphAuthResolver } from '../options.js';
 
 /**
  * The `auth` resolver replaces the single key on a per-request basis, so that an
@@ -26,12 +26,16 @@ const SECRETS = { appKey: 'app-key', secret: 'c2VjcmV0' };
 
 let originalFetch: typeof global.fetch;
 
+type FetchCall = [URL, { headers: Record<string, string>; body: string }];
+
+/** The arguments of the last `fetch` call, as `GraphClient.request` makes it. */
+const lastFetchCall = (): FetchCall => vi.mocked(global.fetch).mock.calls.at(-1) as never;
+
 /** The headers of the last `fetch` call. */
-const sentHeaders = (): Record<string, string> =>
-  (global.fetch as any).mock.calls.at(-1)[1].headers;
+const sentHeaders = (): Record<string, string> => lastFetchCall()[1].headers;
 
 /** The URL of the last `fetch` call. */
-const sentUrl = (): URL => (global.fetch as any).mock.calls.at(-1)[0];
+const sentUrl = (): URL => lastFetchCall()[0];
 
 beforeEach(() => {
   vi.mocked(isBrowser).mockReturnValue(false);
@@ -48,7 +52,7 @@ beforeEach(() => {
       statusText: 'OK',
       json: () => Promise.resolve({ data: {} }),
       text: () => Promise.resolve(''),
-    } as any),
+    } as never),
   );
 });
 
@@ -127,16 +131,18 @@ describe('the resolved headers', () => {
   });
 
   test('the resolver receives everything an HMAC signature covers', async () => {
-    const auth = vi.fn(() => ({ Authorization: 'epi-hmac key:1:nonce:sig' }));
+    const auth = vi.fn<GraphAuthResolver>(() => ({
+      Authorization: 'epi-hmac key:1:nonce:sig',
+    }));
     const client = new GraphClient('test-key', { auth });
 
     await client.request(QUERY, { id: 42 });
 
-    const [request] = auth.mock.calls[0] as any;
+    const [request] = auth.mock.calls[0];
     expect(request.method).toBe('POST');
     expect(request.url).toBe(sentUrl().toString());
     // The signed bytes must be the bytes actually sent, or Graph rejects the signature.
-    expect(request.body).toBe((global.fetch as any).mock.calls.at(-1)[1].body);
+    expect(request.body).toBe(lastFetchCall()[1].body);
     expect(JSON.parse(request.body)).toEqual({ query: QUERY, variables: { id: 42 } });
   });
 
@@ -292,7 +298,7 @@ describe('a misbehaving resolver', () => {
 
   test('a non-object return is rejected rather than spread into the headers', async () => {
     const client = new GraphClient('test-key', {
-      auth: (() => 'epi-hmac key:1:nonce:sig') as any,
+      auth: (() => 'epi-hmac key:1:nonce:sig') as never,
     });
 
     await expect(client.request(QUERY, {})).rejects.toThrow(/must return an object/);
@@ -365,7 +371,7 @@ describe('secrets configured once, auth chosen per request', () => {
   });
 });
 
-// TYPED MODES
+// TYPED modes
 
 /** An `hmac` client with `mode` spread over the auth; loosely typed so tests can pass bad values. */
 const hmacClient = (mode: object = {}) =>
@@ -401,7 +407,7 @@ describe('the hmac mode', () => {
 
     await hmacClient().request(QUERY, {}, undefined, false);
 
-    const [, init] = (global.fetch as any).mock.calls.at(-1);
+    const [, init] = lastFetchCall();
     expect(init.body).toBe(JSON.stringify({ query: QUERY, variables: {} }));
   });
 
@@ -442,7 +448,7 @@ describe('an asUser callback', () => {
   test.each([
     ['a synchronous one', () => ({ username: 'johan' })],
     ['an async one', async () => ({ username: 'johan' })],
-  ])('%s supplies the acting user', async (_name, asUser) => {
+  ])('%s supplies the acting user', async (_, asUser) => {
     expect((await sendHmac({ asUser }))['cg-username']).toBe('johan');
   });
 
@@ -475,7 +481,7 @@ describe('an asUser callback', () => {
     ['nothing at all', () => undefined],
     ['an empty object', () => ({})],
     ['no roles and no username', () => ({ roles: [] })],
-  ])('%s is rejected rather than ignored', async (_name, asUser) => {
+  ])('%s is rejected rather than ignored', async (_, asUser) => {
     await expect(sendHmac({ asUser })).rejects.toThrow(OptimizelyGraphError);
     expect(global.fetch).not.toHaveBeenCalled();
   });
@@ -498,7 +504,7 @@ describe('acting-user encoding', () => {
     ['an email-shaped username', 'marin.karamihalev@optimizely.com'],
     ['a plain username', 'Tom'],
     ['punctuation and spaces', "Tom O'Brien (admin)"],
-  ])('leaves %s untouched', async (_name, username) => {
+  ])('leaves %s untouched', async (_, username) => {
     expect((await sendAs({ username }))['cg-username']).toBe(username);
   });
 
@@ -549,7 +555,7 @@ describe('deleted and expired content', () => {
   test.each([
     ['the single key', undefined],
     ['a bearer token', { type: 'bearer', token: 'user-jwt' } as const],
-  ])('omits both for %s', async (_name, auth) => {
+  ])('omits both for %s', async (_, auth) => {
     await new GraphClient('test-key', { auth }).request(QUERY, {}, undefined, false);
 
     expect(sentHeaders()['cg-include-deleted']).toBeUndefined();
@@ -581,7 +587,7 @@ describe('the bearer mode', () => {
 
   test('rejects a callback that returns nothing usable', async () => {
     const client = new GraphClient('test-key', {
-      auth: { type: 'bearer', token: (() => undefined) as any },
+      auth: { type: 'bearer', token: (() => undefined) as never },
     });
 
     await expect(client.request(QUERY, {})).rejects.toThrow(/non-empty string/);
@@ -589,12 +595,12 @@ describe('the bearer mode', () => {
 });
 
 describe('typed modes and the rest of the client', () => {
-  const MODES = [
+  const modes = [
     ['hmac', { type: 'hmac' }],
     ['bearer', { type: 'bearer', token: 'user-jwt' }],
   ] as const;
 
-  test.each(MODES)('%s turns both caches off by default', (_name, auth) => {
+  test.each(modes)('%s turns both caches off by default', (_, auth) => {
     const { cache, stored } = new GraphClient('test-key', {
       auth,
       secrets: SECRETS,
@@ -603,7 +609,7 @@ describe('typed modes and the rest of the client', () => {
     expect({ cache, stored }).toEqual({ cache: false, stored: false });
   });
 
-  test.each(MODES)('%s still yields to an explicit cache setting', (_name, auth) => {
+  test.each(modes)('%s still yields to an explicit cache setting', (_, auth) => {
     const client = new GraphClient('test-key', {
       auth,
       secrets: SECRETS,
@@ -613,7 +619,7 @@ describe('typed modes and the rest of the client', () => {
     expect(client.queryDefaults.cache).toBe(true);
   });
 
-  test.each(MODES)('a preview token takes precedence over %s', async (_name, auth) => {
+  test.each(modes)('a preview token takes precedence over %s', async (_, auth) => {
     await new GraphClient('test-key', { auth, secrets: SECRETS }).request(
       QUERY,
       {},
@@ -636,7 +642,7 @@ describe('typed modes and the rest of the client', () => {
 });
 
 describe('configuration validation', () => {
-  const invalid: [string, any, any?][] = [
+  const invalid: Array<[string, unknown, unknown?]> = [
     ['an unknown type', { type: 'oauth' }, SECRETS],
     ['the unsupported basic mode', { type: 'basic' }, SECRETS],
     ['hmac with no secrets configured', { type: 'hmac' }, undefined],
@@ -648,24 +654,25 @@ describe('configuration validation', () => {
     ['a bare string', 'bearer', undefined],
   ];
 
-  test.each(invalid)('rejects %s when the client is built', (_name, auth, secrets) => {
-    expect(() => new GraphClient('test-key', { auth, secrets })).toThrow(
-      OptimizelyGraphError,
-    );
+  test.each(invalid)('rejects %s when the client is built', (_, auth, secrets) => {
+    expect(
+      () =>
+        new GraphClient('test-key', { auth: auth as never, secrets: secrets as never }),
+    ).toThrow(OptimizelyGraphError);
   });
 
   // config() runs at application start-up, so a typo surfaces there rather than on
   // whichever request happens to build the first client.
-  test.each(invalid)('rejects %s in config()', (_name, auth, secrets) => {
-    expect(() => config({ apiKey: 'global-key', auth, secrets })).toThrow(
-      OptimizelyGraphError,
-    );
+  test.each(invalid)('rejects %s in config()', (_, auth, secrets) => {
+    expect(() =>
+      config({ apiKey: 'global-key', auth: auth as never, secrets: secrets as never }),
+    ).toThrow(OptimizelyGraphError);
   });
 
   // Graph supports Basic, so someone will try it; the message has to say where to go next.
   test('points basic at hmac rather than calling it a typo', () => {
     expect(() =>
-      config({ apiKey: 'global-key', auth: { type: 'basic' } as any }),
+      config({ apiKey: 'global-key', auth: { type: 'basic' } as never }),
     ).toThrow(/'hmac'/);
   });
 

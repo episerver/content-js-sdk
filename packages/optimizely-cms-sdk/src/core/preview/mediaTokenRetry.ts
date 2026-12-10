@@ -52,7 +52,7 @@ const tokenizeOptimizerUrl = (url: string, tokenize: Tokenize) => {
     .filter(([, value, next]) => next !== value);
   if (changed.length === 0) return url;
 
-  changed.forEach(([name, , next]) => parsed.searchParams.set(name, next));
+  for (const [name, , next] of changed) parsed.searchParams.set(name, next);
   return parsed.href;
 };
 
@@ -110,18 +110,21 @@ const retry = (element: MediaElement, tokenize: Tokenize) => {
   if (
     rewrite([element, ...sourcesOf(sourceParent)], tokenize) &&
     element instanceof HTMLMediaElement
-  )
+  ) {
     element.load();
+  }
 };
 
 const mediaElementOf = (target: EventTarget | null): MediaElement | null => {
-  if (target instanceof HTMLImageElement || target instanceof HTMLMediaElement)
+  if (target instanceof HTMLImageElement || target instanceof HTMLMediaElement) {
     return target;
+  }
   if (
     target instanceof HTMLSourceElement &&
     target.parentElement instanceof HTMLMediaElement
-  )
+  ) {
     return target.parentElement;
+  }
   return null;
 };
 
@@ -161,9 +164,10 @@ export function startMediaTokenRetry({
   const onError = (event: Event) => retryWithToken(mediaElementOf(event.target));
   document.addEventListener('error', onError, true);
 
-  [...document.querySelectorAll<MediaElement>('img, video, audio')]
-    .filter(hasFailed)
-    .forEach(retryWithToken);
+  const failed = [...document.querySelectorAll<MediaElement>('img, video, audio')].filter(
+    hasFailed,
+  );
+  for (const element of failed) retryWithToken(element);
 
   return () => document.removeEventListener('error', onError, true);
 }

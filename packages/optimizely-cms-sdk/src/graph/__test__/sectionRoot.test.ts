@@ -199,7 +199,7 @@ describe('previewing a section as a shared block', () => {
       content: sectionResponse,
     });
 
-    return (await client.getPreviewContent(previewParams)) as any;
+    return client.getPreviewContent(previewParams);
   };
 
   test('exposes the children as `nodes`, where a section renderer looks', async () => {

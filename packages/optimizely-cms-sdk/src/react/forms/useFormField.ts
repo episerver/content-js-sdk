@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { useFormValidation } from './FormValidationContext.js';
 import { useFormRules } from './FormRulesContext.js';
 import { useFormStepIndex } from './FormStep.js';
@@ -9,7 +10,24 @@ import {
   computeFieldState,
   defineFormField,
   type DefineFormFieldOptions,
+  type FormFieldState,
 } from '../../core/forms/field.js';
+
+type BuiltFieldProps = ReturnType<typeof buildFieldProps>;
+
+type FormFieldResult<TElement extends HTMLElement> = FormFieldState & {
+  value: string;
+  setValue: Dispatch<SetStateAction<string>>;
+  isVisible: boolean;
+  inputRef: RefObject<TElement | null>;
+  onBlur: () => void;
+  fieldProps: BuiltFieldProps['fieldProps'] & {
+    ref: RefObject<TElement | null>;
+    onChange: (event: { target: { value: string } }) => void;
+    onBlur: () => void;
+  };
+  errorProps: BuiltFieldProps['errorProps'];
+};
 
 /**
  * Wires a single form field into validation and dependency rules.
@@ -24,7 +42,7 @@ import {
  */
 export function useFormField<TElement extends HTMLElement = HTMLInputElement>(
   options: DefineFormFieldOptions,
-) {
+): FormFieldResult<TElement> {
   const definition = defineFormField(options);
   const { name, initialValue, elementIds } = definition;
 

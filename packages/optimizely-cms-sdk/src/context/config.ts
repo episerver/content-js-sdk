@@ -1,4 +1,5 @@
-import { ContextData, ContextAdapter } from './baseContext.js';
+import { OptimizelyCoreError } from '../core/error.js';
+import type { ContextData, ContextAdapter } from './baseContext.js';
 
 /**
  * Global storage adapter instance.
@@ -28,7 +29,7 @@ export function configureAdapter(adapter: ContextAdapter): void {
  * Get the current storage adapter.
  * Use this to access context data in your components.
  *
- * @throws {Error} If the adapter has not been configured
+ * @throws {OptimizelyCoreError} If the adapter has not been configured
  *
  * @example
  * ```ts
@@ -41,7 +42,7 @@ export function configureAdapter(adapter: ContextAdapter): void {
  */
 export function getAdapter(): ContextAdapter {
   if (!storageAdapter) {
-    throw new Error(
+    throw new OptimizelyCoreError(
       'Context adapter not configured. ' +
         'For React: import from "@optimizely/cms-sdk/react/server" to auto-configure the React adapter. ' +
         'For other frameworks: call configureAdapter() with your custom adapter before using context features.',
@@ -56,9 +57,7 @@ export function getAdapter(): ContextAdapter {
  * @returns true if an adapter has been configured, false otherwise
  * @internal
  */
-export function hasAdapter(): boolean {
-  return !!storageAdapter;
-}
+export const hasAdapter = (): boolean => !!storageAdapter;
 
 /**
  * Initialize the request context using the configured adapter.
@@ -77,9 +76,7 @@ export const initializeRequestContext = (): void => {
  * @returns Context data for the current request, or undefined if no context exists
  * @internal
  */
-export const getContext = (): ContextData | undefined => {
-  return getAdapter().getData();
-};
+export const getContext = (): ContextData | undefined => getAdapter().getData();
 
 /**
  * Update/merge context data for the current request.
@@ -87,9 +84,8 @@ export const getContext = (): ContextData | undefined => {
  * @param value - Partial context data to merge into the current context
  * @internal
  */
-export const setContext = (value: Partial<ContextData>): void => {
-  return getAdapter().setData(value);
-};
+export const setContext = (value: Partial<ContextData>): void =>
+  getAdapter().setData(value);
 
 /**
  * Set a specific piece of context data by key.
@@ -98,12 +94,10 @@ export const setContext = (value: Partial<ContextData>): void => {
  * @param value - The value to set for the specified key
  * @internal
  */
-export const setContextData = <K extends keyof ContextData>(
-  key: K,
-  value: ContextData[K],
-): void => {
-  return getAdapter().set(key, value);
-};
+export const setContextData = <TKey extends keyof ContextData>(
+  key: TKey,
+  value: ContextData[TKey],
+): void => getAdapter().set(key, value);
 
 /**
  * Get a specific piece of context data by key.
@@ -112,8 +106,6 @@ export const setContextData = <K extends keyof ContextData>(
  * @returns The value for the specified key, or undefined if not found
  * @internal
  */
-export const getContextData = <K extends keyof ContextData>(
-  key: K,
-): ContextData[K] | undefined => {
-  return getAdapter().get(key);
-};
+export const getContextData = <TKey extends keyof ContextData>(
+  key: TKey,
+): ContextData[TKey] | undefined => getAdapter().get(key);

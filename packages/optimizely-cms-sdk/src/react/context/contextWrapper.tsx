@@ -4,7 +4,7 @@ import {
   hasAdapter,
   initializeRequestContext,
 } from '../../context/config.js';
-import ReactContextAdapter from './reactContextAdapter.js';
+import { ReactContextAdapter } from './reactContextAdapter.js';
 
 // Configure the React adapter only if no custom adapter has been set
 // This allows users to configure their own adapter before importing from react/server
@@ -46,11 +46,12 @@ if (!hasAdapter()) {
  * export default withAppContext(MyPage);
  * ```
  */
-export function withAppContext<P extends object>(Component: React.ComponentType<P>) {
-  return async function WrappedWithContext(props: P) {
+export const withAppContext = <TProps extends object>(
+  Component: React.ComponentType<TProps>,
+): ((props: TProps) => Promise<React.ReactElement<TProps>>) =>
+  async function WrappedWithContext(props: TProps) {
     // Initialize context for this request
     initializeRequestContext();
 
     return React.createElement(Component, props);
   };
-}

@@ -20,18 +20,18 @@ import {
  * A component definition that includes a default component and optional
  * tagged variants
  */
-type ComponentWithVariants<C> = {
+type ComponentWithVariants<TComponent> = {
   /** Default component */
-  default?: C;
+  default?: TComponent;
 
   /**
    * Tagged variants, where the keys are tag names and the values are the corresponding components.
    */
-  tags: Record<string, C>;
+  tags: Record<string, TComponent>;
 };
 
 /** A component entry that can be a single component or a component with tagged variants  */
-type ComponentEntry<C> = C | ComponentWithVariants<C>;
+type ComponentEntry<TComponent> = TComponent | ComponentWithVariants<TComponent>;
 
 /** Optional arguments to resolve a component */
 type ResolverOptions = {
@@ -45,30 +45,35 @@ type ResolverOptions = {
  * implement custom logic for component resolution, such as lazy loading, conditional
  * rendering, or dynamic imports.
  */
-type ComponentResolver<C> = (
+type ComponentResolver<TComponent> = (
   contentType: string,
   options?: ResolverOptions,
-) => C | undefined;
+) => TComponent | undefined;
 
 /** Object mapping a content type name to a {@linkcode ComponentEntry} */
-type ComponentMap<C> = Record<string, ComponentEntry<C>>;
+type ComponentMap<TComponent> = Record<string, ComponentEntry<TComponent>>;
+
+const PROPERTY_SUFFIX = 'Property';
 
 /** Returns true if `obj` is type {@linkcode ComponentWithVariants} */
-function hasVariants(obj: unknown): obj is ComponentWithVariants<unknown> {
-  return typeof obj === 'object' && obj !== null && 'tags' in obj;
-}
+const hasVariants = (obj: unknown): obj is ComponentWithVariants<unknown> =>
+  typeof obj === 'object' && obj !== null && 'tags' in obj;
 
 /** Returns the default component in an {@linkcode ComponentEntry} */
-function getDefaultComponent<C>(entry: ComponentEntry<C>): C | undefined {
+function getDefaultComponent<TComponent>(
+  entry: ComponentEntry<TComponent>,
+): TComponent | undefined {
   if (hasVariants(entry)) {
     return entry.default;
-  } else {
-    return entry;
   }
+  return entry;
 }
 
 /** Returns a component matching a tag in a {@linkcode ComponentEntry} */
-function getTagComponent<C>(entry: ComponentEntry<C>, tag: string): C | undefined {
+function getTagComponent<TComponent>(
+  entry: ComponentEntry<TComponent>,
+  tag: string,
+): TComponent | undefined {
   if (!hasVariants(entry)) {
     return undefined;
   }
@@ -80,20 +85,26 @@ function getTagComponent<C>(entry: ComponentEntry<C>, tag: string): C | undefine
  * Defines the component resolver as a function {@linkcode ComponentResolver}
  * or as an object {@linkcode ComponentMap}
  */
-export type ComponentResolverOrObject<C> = ComponentResolver<C> | ComponentMap<C>;
+export type ComponentResolverOrObject<TComponent> =
+  | ComponentResolver<TComponent>
+  | ComponentMap<TComponent>;
 
 /** Every component in a {@linkcode ComponentEntry} union, variants included */
-type ComponentsOf<E> = E extends ComponentWithVariants<infer C> ? C : E;
+type ComponentsOf<TEntry> =
+  TEntry extends ComponentWithVariants<infer TComponent> ? TComponent : TEntry;
 
 type ComponentRegistryConstructor = {
   /** Infers the component type from the map, so entries may be any mix of one framework's components */
-  new <M extends ComponentMap<unknown>>(map: M): Registry<ComponentsOf<M[keyof M]>>;
+  new <TMap extends ComponentMap<unknown>>(
+    map: TMap,
+  ): Registry<ComponentsOf<TMap[keyof TMap]>>;
   new <T>(resolverOrObject: ComponentResolverOrObject<T>): Registry<T>;
 };
 
 /** A registry mapping content type names and components */
 export type ComponentRegistry<T> = Registry<T>;
 
+/** Resolves components by content type name, with optional tagged variants */
 class Registry<T> {
   resolver: ComponentResolverOrObject<T>;
 
@@ -105,17 +116,17 @@ class Registry<T> {
   getComponent(contentType: string, options: ResolverOptions = {}): T | undefined {
     const span = startComponentResolveSpan(contentType, options.tag);
     const startTime = performance.now();
-    const endSpan = (component?: any) => {
-      const found = !!component;
-      const attributes: Record<string, any> = {
+    const endSpan = (component?: unknown): void => {
+      const isFound = !!component;
+      const attributes: Record<string, string | boolean> = {
         [SemanticAttributes.OPTI_COMPONENT_TYPE]: contentType,
-        [SemanticAttributes.OPTI_COMPONENT_FOUND]: found,
+        [SemanticAttributes.OPTI_COMPONENT_FOUND]: isFound,
       };
       if (options.tag) {
         attributes[SemanticAttributes.OPTI_COMPONENT_TAG] = options.tag;
       }
 
-      span.setAttribute(SemanticAttributes.OPTI_COMPONENT_FOUND, found);
+      span.setAttribute(SemanticAttributes.OPTI_COMPONENT_FOUND, isFound);
       recordMetrics(
         componentResolveDuration,
         componentLookupCount,
@@ -176,9 +187,8 @@ class Registry<T> {
       return entry;
     }
 
-    // Fallback: if contentType ends with "Property", try without the suffix
-    if (contentType.endsWith('Property')) {
-      const baseType = contentType.slice(0, -8); // Remove "Property"
+    if (contentType.endsWith(PROPERTY_SUFFIX)) {
+      const baseType = contentType.slice(0, -PROPERTY_SUFFIX.length);
       return this.resolver[baseType];
     }
 

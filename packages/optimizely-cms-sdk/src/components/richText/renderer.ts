@@ -1,36 +1,39 @@
+import type { defaultElementTypeMap } from './defaultMaps.js';
 import { decode } from './htmlDecode/index.js';
+
+export { defaultElementTypeMap, defaultMarkTypeMap } from './defaultMaps.js';
 
 /**
  * Base element properties shared by all element types
  */
-export interface BaseElement {
+export type BaseElement = {
   children: Node[];
   class?: string; // allow headless CMS to pass CSS classes
   [key: string]: unknown; // custom attributes
-}
+};
 
 /**
  * Generic element for types that don't need special properties
  */
-export interface GenericElement extends BaseElement {
+export type GenericElement = {
   type: GenericElementType;
-}
+} & BaseElement;
 
 /**
  * Link element with required href (mapped from url)
  */
-export interface LinkElement extends BaseElement {
+export type LinkElement = {
   type: 'link';
   url: string; // Required for links - will be mapped to href
   target?: '_blank' | '_self' | '_parent' | '_top';
   rel?: string;
   title?: string;
-}
+} & BaseElement;
 
 /**
  * Image element with required src (mapped from url)
  */
-export interface ImageElement extends BaseElement {
+export type ImageElement = {
   type: 'image';
   url: string; // Required for images - will be mapped to src
   alt?: string;
@@ -38,29 +41,29 @@ export interface ImageElement extends BaseElement {
   width?: number | string;
   height?: number | string;
   loading?: 'lazy' | 'eager';
-}
+} & BaseElement;
 
 /**
  * Table element with table-specific attributes
  */
-export interface TableElement extends BaseElement {
+export type TableElement = {
   type: 'table';
   border?: string | number;
   cellpadding?: string | number;
   cellspacing?: string | number;
   width?: string | number;
   height?: string | number;
-}
+} & BaseElement;
 
 /**
  * Table cell elements with table-specific attributes
  */
-export interface TableCellElement extends BaseElement {
+export type TableCellElement = {
   type: 'td' | 'th';
   colspan?: number;
   rowspan?: number;
   scope?: 'col' | 'row' | 'colgroup' | 'rowgroup';
-}
+} & BaseElement;
 
 /**
  * Element node (blocks and inline elements) - Discriminated Union
@@ -96,34 +99,31 @@ export type Node = Text | Element;
 /**
  * Type guard to check if a node is a text node
  */
-export function isText(node: Node): node is Text {
-  return (node as Text).text !== undefined;
-}
+export const isText = (node: Node): node is Text =>
+  'text' in node && node.text !== undefined;
 
 /**
  * Type guard to check if a node is an element node
  */
-export function isElement(node: Node): node is Element {
-  return !isText(node);
-}
+export const isElement = (node: Node): node is Element => !isText(node);
 
 /**
  * Props for element renderer components (framework-agnostic)
  */
-export interface BaseElementRendererProps {
+export type BaseElementRendererProps = {
   element: Element;
   attributes?: Record<string, unknown>;
   text?: string; // Enhanced API - direct text access (optional for backward compatibility)
-}
+};
 
 /**
  * Props for leaf renderer components (framework-agnostic)
  */
-export interface BaseLeafRendererProps {
+export type BaseLeafRendererProps = {
   leaf: Text;
   attributes?: Record<string, unknown>;
   text?: string; // Enhanced API - direct text access (optional for backward compatibility)
-}
+};
 
 /**
  * Generic mapping from element types to renderer components
@@ -172,7 +172,7 @@ export function resolveRichTextNodes(content?: RichTextPropsBase['content']): No
  * Generic props for RichText component (framework-agnostic)
  * Can be specialized for each framework with specific renderer types
  */
-export interface RichTextPropsBase<TElementRenderer = unknown, TLeafRenderer = unknown> {
+export type RichTextPropsBase<TElementRenderer = unknown, TLeafRenderer = unknown> = {
   /**
    * Slate.js compatible JSON content to render.
    *
@@ -200,7 +200,7 @@ export interface RichTextPropsBase<TElementRenderer = unknown, TLeafRenderer = u
    * Whether to decode HTML entities in text content
    */
   decodeHtmlEntities?: boolean;
-}
+};
 
 /**
  * Available element types in the default implementation
@@ -239,13 +239,9 @@ export const RESERVED_PROPS = new Set(['url', 'children', 'type', 'internal', 'b
  * Maps CMS attributes to standard HTML attributes
  */
 export function mapAttributes(node: Element): Record<string, unknown> {
-  const nodeProps: Record<string, unknown> = {};
-
-  Object.keys(node).forEach(k => {
-    if (!RESERVED_PROPS.has(k)) {
-      nodeProps[k] = node[k as keyof Element];
-    }
-  });
+  const nodeProps: Record<string, unknown> = Object.fromEntries(
+    Object.entries(node).filter(([key]) => !RESERVED_PROPS.has(key)),
+  );
 
   // Map `class` attribute (standard HTML)
   if ('class' in node) {
@@ -295,26 +291,17 @@ export function mapAttributes(node: Element): Record<string, unknown> {
 /**
  * Gets text marks from a text node
  */
-export function getTextMarks(leaf: Text): string[] {
-  return Object.keys(leaf).filter(k => k !== 'text' && leaf[k as keyof Text] === true);
-}
+export const getTextMarks = (leaf: Text): string[] =>
+  Object.keys(leaf).filter(key => key !== 'text' && leaf[key] === true);
 
 /**
  * Extracts plain text content from element children recursively
  * This provides a developer-friendly way to access text without traversing the tree
  */
-export function extractTextContent(children: Node[]): string {
-  return children
-    .map(child => {
-      if (isText(child)) {
-        return child.text;
-      } else {
-        // Recursively extract text from nested elements
-        return extractTextContent(child.children);
-      }
-    })
+export const extractTextContent = (children: Node[]): string =>
+  children
+    .map(child => (isText(child) ? child.text : extractTextContent(child.children)))
     .join('');
-}
 
 /**
  * Creates type-safe element data based on element type and attributes
@@ -331,7 +318,7 @@ export function createElementData(
       return {
         type: 'link',
         url: (attributes.url as string) || (attributes.href as string) || '',
-        target: attributes.target as any,
+        target: attributes.target as LinkElement['target'],
         rel: attributes.rel as string,
         title: attributes.title as string,
         ...baseProps,
@@ -363,37 +350,31 @@ export function createElementData(
         type: type as 'td' | 'th',
         colspan: attributes.colspan as number,
         rowspan: attributes.rowspan as number,
-        scope: attributes.scope as any,
+        scope: attributes.scope as TableCellElement['scope'],
         ...baseProps,
       };
     default:
-      // For generic elements, we need to cast to the proper generic type
-      return {
-        type: type as any, // Type assertion for generic elements
-        ...baseProps,
-      } as Element;
+      return { type: type as GenericElementType, ...baseProps };
   }
 }
 
 /**
  * Decode HTML entities using custom htmlDecode implementation
  */
-export function decodeHTML(input: string): string {
-  return decode(input);
-}
+export const decodeHtml = (input: string): string => decode(input);
 
 /**
  * Framework-agnostic rendering traversal logic
  * Returns a tree structure that can be consumed by any framework
  */
-export interface RenderNode {
+export type RenderNode = {
   type: 'element' | 'text';
   content?: string; // for text nodes
   elementType?: string; // for element nodes
   attributes?: Record<string, unknown>; // for element nodes
   marks?: string[]; // for text nodes
   children?: RenderNode[];
-}
+};
 
 /**
  * Converts Slate JSON to framework-agnostic render tree
@@ -412,7 +393,7 @@ function buildRenderNode(node: Node, config: RendererConfig): RenderNode {
   if (isText(node)) {
     const content =
       config.decodeHtmlEntities && typeof node.text === 'string' ?
-        decodeHTML(node.text)
+        decodeHtml(node.text)
       : node.text;
 
     return {
@@ -420,103 +401,14 @@ function buildRenderNode(node: Node, config: RendererConfig): RenderNode {
       content,
       marks: getTextMarks(node),
     };
-  } else {
-    return {
-      type: 'element',
-      elementType: node.type,
-      attributes: mapAttributes(node),
-      children: buildRenderTree(node.children, config),
-    };
   }
+  return {
+    type: 'element',
+    elementType: node.type,
+    attributes: mapAttributes(node),
+    children: buildRenderTree(node.children, config),
+  };
 }
-
-/**
- * Default element type mapping
- */
-export const defaultElementTypeMap: Record<
-  string,
-  { tag: string; config?: HtmlComponentConfig }
-> = {
-  // Blocks
-  paragraph: { tag: 'p' },
-  div: { tag: 'div' },
-  'heading-one': { tag: 'h1' },
-  'heading-two': { tag: 'h2' },
-  'heading-three': { tag: 'h3' },
-  'heading-four': { tag: 'h4' },
-  'heading-five': { tag: 'h5' },
-  'heading-six': { tag: 'h6' },
-
-  // Lists
-  'bulleted-list': { tag: 'ul' },
-  'numbered-list': { tag: 'ol' },
-  'list-item': { tag: 'li' },
-
-  quote: { tag: 'blockquote' },
-
-  // Code-related elements
-  code: { tag: 'code' },
-  pre: { tag: 'pre' },
-  var: { tag: 'var' },
-  samp: { tag: 'samp' },
-
-  // Text-level semantics (inline)
-  span: { tag: 'span' },
-  mark: { tag: 'mark' },
-  strong: { tag: 'strong' },
-  em: { tag: 'em' },
-  u: { tag: 'u' },
-  s: { tag: 's' },
-  i: { tag: 'i' },
-  b: { tag: 'b' },
-  small: { tag: 'small' },
-  sub: { tag: 'sub' },
-  sup: { tag: 'sup' },
-  ins: { tag: 'ins' },
-  del: { tag: 'del' },
-  kbd: { tag: 'kbd' },
-  abbr: { tag: 'abbr' },
-  cite: { tag: 'cite' },
-  dfn: { tag: 'dfn' },
-  q: { tag: 'q' },
-  data: { tag: 'data' },
-  bdo: { tag: 'bdo' },
-  bdi: { tag: 'bdi' },
-
-  // Interactive elements
-  link: { tag: 'a' },
-  a: { tag: 'a' },
-  button: { tag: 'button' },
-  label: { tag: 'label' },
-
-  // Media (when inline)
-  image: { tag: 'img', config: { selfClosing: true } },
-  img: { tag: 'img', config: { selfClosing: true } },
-  canvas: { tag: 'canvas' },
-
-  // Form elements
-  input: { tag: 'input', config: { selfClosing: true } },
-  select: { tag: 'select' },
-  option: { tag: 'option' },
-  textarea: { tag: 'textarea' },
-
-  // Other inline elements
-  br: { tag: 'br', config: { selfClosing: true } },
-  wbr: { tag: 'wbr', config: { selfClosing: true } },
-
-  // Table
-  table: { tag: 'table' },
-  thead: { tag: 'thead' },
-  tbody: { tag: 'tbody' },
-  tfoot: { tag: 'tfoot' },
-  caption: { tag: 'caption' },
-  tr: { tag: 'tr' },
-  td: { tag: 'td' },
-  th: { tag: 'th' },
-
-  // Root wrapper
-  richText: { tag: 'div', config: { className: 'cms:rich-text' } },
-} as const;
 
 /**
  * Available types for generic elements that don't need special properties
@@ -526,14 +418,3 @@ export type GenericElementType = Exclude<
   keyof typeof defaultElementTypeMap,
   'link' | 'image' | 'td' | 'th'
 >;
-
-/**
- * Default text mark mapping
- */
-export const defaultMarkTypeMap: Record<string, string> = {
-  bold: 'strong',
-  italic: 'em',
-  underline: 'u',
-  strikethrough: 's',
-  code: 'code',
-};

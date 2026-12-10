@@ -8,9 +8,14 @@ const NEXT_URL = 'http://localhost:3000/preview?token=new';
 const page = (content: string) =>
   `<html><body><nav>Nav</nav><main data-optimizely-preview-root>${content}</main></body></html>`;
 
+const defined = <T>(value: T | null | undefined): T => {
+  if (value == null) throw new Error('Expected a value');
+  return value;
+};
+
 const render = (content: string) => {
   document.body.innerHTML = `<aside>Outside</aside><main data-optimizely-preview-root>${content}</main>`;
-  return document.querySelector('main')!;
+  return defined(document.querySelector('main'));
 };
 
 const response = (body: string, status = 200) => ({
@@ -21,7 +26,7 @@ const response = (body: string, status = 200) => ({
 
 const respondWith = (...bodies: string[]) => {
   const fetchMock = vi.fn();
-  bodies.forEach(body => fetchMock.mockResolvedValueOnce(response(body)));
+  for (const body of bodies) fetchMock.mockResolvedValueOnce(response(body));
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 };
@@ -56,7 +61,7 @@ describe('patching', () => {
 
     await refresh();
 
-    expect(root.querySelector('h2')!.textContent).toBe('New');
+    expect(root.querySelector('h2')?.textContent).toBe('New');
     expect(root.querySelector('p')).toBe(paragraph);
     expect(root.querySelector('footer')).toBe(footer);
   });
@@ -76,7 +81,7 @@ describe('patching', () => {
 
     await refresh();
 
-    expect(document.querySelector('aside')!.textContent).toBe('Outside');
+    expect(document.querySelector('aside')?.textContent).toBe('Outside');
     expect(document.querySelector('nav')).toBeNull();
   });
 
@@ -86,7 +91,7 @@ describe('patching', () => {
 
     await refresh(NEXT_URL, { root: '#content' });
 
-    expect(document.querySelector('#content')!.innerHTML).toBe('<h1>New</h1>');
+    expect(document.querySelector('#content')?.innerHTML).toBe('<h1>New</h1>');
   });
 });
 
@@ -99,7 +104,7 @@ describe('media', () => {
     await refresh();
 
     expect(root.querySelector('img')).toBe(image);
-    expect(image!.getAttribute('src')).toBe('/a.png?preview_token=old');
+    expect(image?.getAttribute('src')).toBe('/a.png?preview_token=old');
   });
 
   test('a srcset that differs only by preview token is kept', async () => {
@@ -120,7 +125,7 @@ describe('media', () => {
 
     await refresh();
 
-    expect(root.querySelector('img')!.getAttribute('src')).toBe(
+    expect(root.querySelector('img')?.getAttribute('src')).toBe(
       '/b.png?preview_token=new',
     );
   });
@@ -138,7 +143,7 @@ describe('Astro islands', () => {
     await refresh();
 
     expect(root.querySelector('astro-island')).toBe(live);
-    expect(live!.textContent).toBe('3');
+    expect(live?.textContent).toBe('3');
   });
 
   test('changed props are handed to the live island', async () => {
@@ -149,13 +154,13 @@ describe('Astro islands', () => {
     await refresh();
 
     expect(root.querySelector('astro-island')).toBe(live);
-    expect(live!.getAttribute('props')).toBe('{"label":[0,"New"]}');
+    expect(live?.getAttribute('props')).toBe('{"label":[0,"New"]}');
   });
 
   test('an island replaced by another component is unmounted', async () => {
     const root = render(island(`props="{}"`));
     const onUnmount = vi.fn();
-    root.querySelector('astro-island')!.addEventListener('astro:unmount', onUnmount);
+    root.querySelector('astro-island')?.addEventListener('astro:unmount', onUnmount);
     respondWith(
       page(
         `<astro-island component-url="/Other.js" component-export="default" ssr></astro-island>`,
@@ -165,7 +170,7 @@ describe('Astro islands', () => {
     await refresh();
 
     expect(onUnmount).toHaveBeenCalledOnce();
-    expect(root.querySelector('astro-island')!.getAttribute('component-url')).toBe(
+    expect(root.querySelector('astro-island')?.getAttribute('component-url')).toBe(
       '/Other.js',
     );
   });
@@ -173,7 +178,7 @@ describe('Astro islands', () => {
   test('islands inside removed nodes are unmounted', async () => {
     const root = render(`<p>Kept</p><section>${island(`props="{}"`)}</section>`);
     const onUnmount = vi.fn();
-    root.querySelector('astro-island')!.addEventListener('astro:unmount', onUnmount);
+    root.querySelector('astro-island')?.addEventListener('astro:unmount', onUnmount);
     respondWith(page('<p>Kept</p>'));
 
     await refresh();
@@ -220,7 +225,7 @@ describe('request', () => {
       vi.fn(
         (url: URL, { signal }: { signal: AbortSignal }) =>
           new Promise((resolve, reject) => {
-            const token = url.searchParams.get('token')!;
+            const token = defined(url.searchParams.get('token'));
             resolvers[token] = () => resolve(response(page(`<h1>${token}</h1>`)));
             signal.addEventListener('abort', () =>
               reject(new DOMException('Aborted', 'AbortError')),

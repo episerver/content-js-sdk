@@ -16,13 +16,18 @@ export function dropShadowedBlanks(formData: FormData): FormData {
     [...formData].filter(([, value]) => value !== '').map(([name]) => name),
   );
 
-  [...formData]
-    .filter(([name, value]) => value === '' && answered.has(name))
-    .forEach(([name]) => {
-      const kept = formData.getAll(name).filter(value => value !== '');
-      formData.delete(name);
-      kept.forEach(value => formData.append(name, value));
-    });
+  const shadowedNames = new Set(
+    [...formData]
+      .filter(([name, value]) => value === '' && answered.has(name))
+      .map(([name]) => name),
+  );
+
+  for (const name of shadowedNames) {
+    const kept = formData.getAll(name).filter(value => value !== '');
+
+    formData.delete(name);
+    for (const value of kept) formData.append(name, value);
+  }
 
   return formData;
 }

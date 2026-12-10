@@ -1,6 +1,6 @@
 'use client';
 
-import { ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useFormRules } from './FormRulesContext.js';
 import { getElementIds } from '../../core/forms/elementId.js';
 
@@ -21,7 +21,7 @@ type FormElementProps = {
  * field to change it. Returning nothing left an empty, selectable block in the
  * CMS with no indication of what it was.
  */
-export function FormElement({ content, children }: FormElementProps) {
+export function FormElement({ content, children }: FormElementProps): ReactNode {
   const { isElementVisible } = useFormRules();
   const elementIds = getElementIds(content);
 

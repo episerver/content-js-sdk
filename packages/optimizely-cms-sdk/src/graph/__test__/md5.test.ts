@@ -31,10 +31,10 @@ describe('md5', () => {
   test('agrees with node:crypto across the padding boundaries', () => {
     const lengths = Array.from({ length: 130 }, (_, i) => i);
 
-    lengths.forEach(length => {
+    for (const length of lengths) {
       const input = 'x'.repeat(length);
       expect(hex(md5(input))).toBe(createHash('md5').update(input).digest('hex'));
-    });
+    }
   });
 
   test('hashes multi-byte characters as UTF-8', () => {

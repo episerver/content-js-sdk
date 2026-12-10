@@ -91,6 +91,36 @@ const restrictedSyntax = (/** @type {string[]} */ except = []) => [
     .map(([, entry]) => entry),
 ];
 
+// RESTRICTED IMPORTS
+
+/**
+ * Builds the no-restricted-imports rule, allowing relative paths up to `maxDepth` levels up.
+ * @returns {import('eslint').Linter.RuleEntry}
+ */
+const restrictedImports = (maxDepth = 2) => [
+  LEVEL,
+  {
+    paths: UNPREFIXED_BUILTINS.map(name => ({
+      name,
+      message: `Import Node built-ins with the node: prefix: 'node:${name}' (§3.4).`,
+    })),
+    patterns: [
+      {
+        group: ['**/packages/*/src/**', '**/optimizely-cms-*/src/**'],
+        message: 'Import other packages by package name (§3.2).',
+      },
+      {
+        group: [`${'../'.repeat(maxDepth + 1)}**`],
+        message: 'Keep relative paths short (§3.3).',
+      },
+      {
+        group: ['**/utils', '**/utils/**'],
+        message: 'The helper folder is called util, not utils (§3.7).',
+      },
+    ],
+  },
+];
+
 // NAMING
 
 /** @type {import('eslint').Linter.RuleEntry} */
@@ -136,7 +166,7 @@ const NAMING_CONVENTION = [
   // §2.6
   {
     selector: 'typeParameter',
-    format: ['StrictPascalCase'],
+    format: ['PascalCase'], // `TElement` is not StrictPascalCase
     custom: { regex: '^T([A-Z][a-zA-Z0-9]*)?$', match: true },
   },
   // §2.5
@@ -147,6 +177,14 @@ const NAMING_CONVENTION = [
     prefix: ['is', 'has', 'can', 'should'],
   },
   { selector: 'variable', types: ['boolean'], modifiers: ['destructured'], format: null },
+  // UPPER_CASE constants keep their name, as `DEFAULT_EXPAND_CONTRACTS`
+  {
+    selector: 'variable',
+    types: ['boolean'],
+    modifiers: ['const', 'global'],
+    filter: { regex: '^[A-Z][A-Z0-9_]*$', match: true },
+    format: ['UPPER_CASE'],
+  },
 ];
 
 // MAGIC NUMBERS
@@ -239,29 +277,7 @@ export default defineConfig([
 
       // 3. Modules, imports and exports
       'no-restricted-syntax': restrictedSyntax(),
-      'no-restricted-imports': [
-        LEVEL,
-        {
-          paths: UNPREFIXED_BUILTINS.map(name => ({
-            name,
-            message: `Import Node built-ins with the node: prefix: 'node:${name}' (§3.4).`,
-          })),
-          patterns: [
-            {
-              group: ['**/packages/*/src/**', '**/optimizely-cms-*/src/**'],
-              message: 'Import other packages by package name (§3.2).',
-            },
-            {
-              group: ['../../../**'],
-              message: 'Keep relative paths short (§3.3).',
-            },
-            {
-              group: ['**/utils', '**/utils/**'],
-              message: 'The helper folder is called util, not utils (§3.7).',
-            },
-          ],
-        },
-      ],
+      'no-restricted-imports': restrictedImports(),
       '@typescript-eslint/consistent-type-imports': [
         LEVEL,
         { fixStyle: 'separate-type-imports' },
@@ -352,8 +368,9 @@ export default defineConfig([
           // The fixer inserts empty /** */ blocks
           enableFixer: false,
           publicOnly: true,
+          // Arrow methods of exported objects are covered by the object's doc
+          contexts: ['VariableDeclarator > ArrowFunctionExpression'],
           require: {
-            ArrowFunctionExpression: true,
             ClassDeclaration: true,
             FunctionDeclaration: true,
             FunctionExpression: true,
@@ -396,6 +413,7 @@ export default defineConfig([
         { '*.test.{ts,tsx}': '**/__test__/', '*.test-d.ts': '**/__test__/' },
       ], // §8.1
       'no-restricted-syntax': restrictedSyntax(['genericError']),
+      'no-restricted-imports': restrictedImports(3), // §3.3: tests sit one folder deeper
       '@typescript-eslint/explicit-module-boundary-types': 'off',
       '@typescript-eslint/consistent-type-assertions': [
         LEVEL,

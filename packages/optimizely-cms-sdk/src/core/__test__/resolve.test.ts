@@ -167,8 +167,8 @@ describe('resolveContentComponent', () => {
     initComponentRegistry({ resolver: { Hero: 'GlobalHero', Banner: 'GlobalBanner' } });
 
     const registry = new ComponentRegistry<string>({ Hero: 'LocalHero' });
-    const resolve = (__typename: string) =>
-      resolveContentComponent<string>({ __typename }, { registry }).component;
+    const resolve = (typename: string) =>
+      resolveContentComponent<string>({ __typename: typename }, { registry }).component;
 
     expect(resolve('Hero')).toBe('LocalHero');
     expect(resolve('Banner')).toBeUndefined();

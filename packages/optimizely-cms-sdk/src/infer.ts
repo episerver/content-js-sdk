@@ -5,7 +5,7 @@
  */
 // Read https://zackoverflow.dev/writing/write-your-own-zod/ for an explanation of how this works
 
-import {
+import type {
   AnyProperty,
   ArrayProperty,
   BinaryProperty,
@@ -23,19 +23,19 @@ import {
   StringProperty,
   UrlProperty,
 } from './model/properties.js';
-import {
+import type {
   AnyContentType,
   ExperienceContentType,
   MediaContentType,
   SectionContentType,
 } from './model/contentTypes.js';
-import { Node } from './components/richText/renderer.js';
-import {
+import type { Node } from './components/richText/renderer.js';
+import type {
   PublicImageAsset,
   PublicRawFileAsset,
   PublicVideoAsset,
 } from './model/assets.js';
-import { DisplayTemplate } from './model/displayTemplates.js';
+import type { DisplayTemplate } from './model/displayTemplates.js';
 import type { TaxonomyTerm } from './graph/options.js';
 
 /** Forces Intellisense to resolve types */
@@ -112,6 +112,7 @@ export type InferredContentReference = {
    * The referenced asset: a DAM asset, or the CMS media itself. Absent for a
    * reference that allows no media, which the query does not resolve.
    */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- public API
   item?: ((ContentReferenceItem | InferredReferencedMedia) & Record<string, any>) | null;
   key: string;
 };
@@ -130,7 +131,7 @@ export type InferFromProperty<T extends AnyProperty> =
   : T extends IntegerProperty ? number
   : T extends FloatProperty ? number
   : T extends ContentReferenceProperty ? InferredContentReference
-  : T extends ArrayProperty<infer E> ? InferFromProperty<E>[]
+  : T extends ArrayProperty<infer E> ? Array<InferFromProperty<E>>
   : T extends ContentProperty ? {__typename: string, __viewname: string}
   : T extends ComponentProperty<infer E> ? ContentProps<E>
   : unknown
@@ -266,7 +267,7 @@ type InferFromDisplayTemplate<T extends DisplayTemplate> =
     {
       [K in keyof S]: S[K] extends (
         {
-          choices: Record<string, any>;
+          choices: Record<string, unknown>;
           editor: infer E;
         }
       ) ?

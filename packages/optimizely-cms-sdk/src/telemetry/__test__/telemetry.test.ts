@@ -46,7 +46,7 @@ import { SDK_VERSION } from '../../generated/version.js';
 type RecordedSpan = {
   name: string;
   attributes: Attributes;
-  events: { name: string; attributes?: Attributes }[];
+  events: Array<{ name: string; attributes?: Attributes }>;
   exceptions: unknown[];
   status?: SpanStatus;
   ended: boolean;
@@ -111,20 +111,21 @@ const recordingTracer = {
 } as unknown as Tracer;
 
 class AsyncContextManager implements ContextManager {
-  private storage = new AsyncLocalStorage<Context>();
+  private readonly storage = new AsyncLocalStorage<Context>();
 
   active = () => this.storage.getStore() ?? ROOT_CONTEXT;
 
-  with<A extends unknown[], F extends (...args: A) => ReturnType<F>>(
+  // eslint-disable-next-line @typescript-eslint/max-params -- ContextManager's signature
+  with<TArgs extends unknown[], TFn extends (...args: TArgs) => ReturnType<TFn>>(
     activeContext: Context,
-    fn: F,
-    thisArg?: ThisParameterType<F>,
-    ...args: A
-  ): ReturnType<F> {
+    fn: TFn,
+    thisArg?: ThisParameterType<TFn>,
+    ...args: TArgs
+  ): ReturnType<TFn> {
     return this.storage.run(activeContext, () => fn.call(thisArg, ...args));
   }
 
-  bind = <T>(_context: Context, target: T) => target;
+  bind = <T>(_: Context, target: T) => target;
   enable = () => this;
   disable = () => this;
 }

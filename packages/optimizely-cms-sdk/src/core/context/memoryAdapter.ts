@@ -51,8 +51,8 @@ function createSharedStorage(): AsyncContextStorage {
  * ```
  */
 export class MemoryAdapter implements ContextAdapter {
-  private storage: AsyncContextStorage;
-  private fallback: ContextData = {};
+  private readonly storage: AsyncContextStorage;
+  private readonly fallback: ContextData = {};
 
   constructor(storage: AsyncContextStorage = createSharedStorage()) {
     this.storage = storage;
@@ -70,14 +70,14 @@ export class MemoryAdapter implements ContextAdapter {
 
   initializeContext(): void {
     const data = this.current();
-    Object.keys(data).forEach(key => delete data[key as keyof ContextData]);
+    for (const key of Object.keys(data)) delete data[key as keyof ContextData];
   }
 
-  set<K extends keyof ContextData>(key: K, value: ContextData[K]): void {
+  set<TKey extends keyof ContextData>(key: TKey, value: ContextData[TKey]): void {
     this.current()[key] = value;
   }
 
-  get<K extends keyof ContextData>(key: K): ContextData[K] | undefined {
+  get<TKey extends keyof ContextData>(key: TKey): ContextData[TKey] | undefined {
     return this.current()[key];
   }
 

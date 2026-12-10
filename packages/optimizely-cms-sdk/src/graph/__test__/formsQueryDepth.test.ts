@@ -1,5 +1,5 @@
 import { describe, expect, test, beforeEach } from 'vitest';
-import { createFragment } from '../createQuery.js';
+import { createFragment } from '../createFragment.js';
 import { contentType, initContentTypeRegistry } from '../../model/index.js';
 import { createQueryContext, refreshCache } from '../../util/queryUtils.js';
 
@@ -28,18 +28,15 @@ function compositionDepth(fragments: string[]): number {
 
 const depthFor = (formsEnabled: boolean) =>
   compositionDepth(
-    createFragment(
-      'FormsDepthExperience',
-      new Set(),
-      '',
-      createQueryContext({
+    createFragment('FormsDepthExperience', {
+      ctx: createQueryContext({
         damEnabled: false,
         maxThreshold: 100,
         expandContracts: false,
         formsEnabled,
       }),
-      { includeBaseFragments: true },
-    ).fragments,
+      includeBaseFragments: true,
+    }).fragments,
   );
 
 beforeEach(() => {
@@ -72,18 +69,15 @@ describe('shared fragments', () => {
     initContentTypeRegistry([Host, Nested, ElementType]);
     refreshCache();
 
-    const { fragments } = createFragment(
-      'HostExperience',
-      new Set(),
-      '',
-      createQueryContext({
+    const { fragments } = createFragment('HostExperience', {
+      ctx: createQueryContext({
         damEnabled: false,
         maxThreshold: 100,
         expandContracts: false,
         formsEnabled: true,
       }),
-      { includeBaseFragments: true },
-    );
+      includeBaseFragments: true,
+    });
 
     const definitions = fragments.filter(f => f.startsWith('fragment ICompositionNode'));
 

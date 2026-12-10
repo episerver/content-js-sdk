@@ -8,10 +8,11 @@ import {
   setContext,
   setContextData,
 } from '../../../context/config.js';
+import type * as ReactModule from 'react';
 
 // Outside a server request React.cache does not memoise, so stand in for the per-request cache.
 vi.mock('react', async importOriginal => ({
-  ...(await importOriginal<typeof import('react')>()),
+  ...(await importOriginal<typeof ReactModule>()),
   cache: <T>(factory: () => T) => {
     const value = factory();
     return () => value;

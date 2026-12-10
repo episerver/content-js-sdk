@@ -1,10 +1,10 @@
-import { ExperienceComponentNode, ExperienceNode } from '../infer.js';
-import {
+import type { ExperienceComponentNode, ExperienceNode } from '../infer.js';
+import type {
   AnyContentType,
-  MEDIA_BASE_TYPES,
   PermittedTypes,
   MediaStringTypes,
 } from '../model/contentTypes.js';
+import { MEDIA_BASE_TYPES } from '../model/contentTypes.js';
 import { DEFAULT_COMPOSITION_DEPTH } from '../graph/constants.js';
 
 export type BaseTypeFragments = {
@@ -123,7 +123,7 @@ export const getFixedFragments = (
   formsEnabled = false,
   includeExperienceFragment = true,
   compositionDepth = DEFAULT_COMPOSITION_DEPTH,
-) => [
+): string[] => [
   ...(includeExperienceFragment ?
     ['fragment _IExperience on _IExperience { composition {...ICompositionNode }}']
   : []),
@@ -134,19 +134,18 @@ export const getFixedFragments = (
   )} }`,
 ];
 
-function buildCommonFragments() {
-  return [
-    'fragment MediaMetadata on MediaMetadata { mimeType thumbnail content }',
-    'fragment ItemMetadata on ItemMetadata { changeset displayOption }',
-    'fragment InstanceMetadata on InstanceMetadata { changeset locales expired container owner routeSegment lastModifiedBy path createdBy }',
-    CONTENT_URL_FRAGMENT,
-    'fragment IContentMetadata on IContentMetadata { key locale fallbackForLocale version displayName url {...ContentUrl} types published status created lastModified sortOrder variation ...MediaMetadata ...ItemMetadata ...InstanceMetadata }',
-    'fragment _IContent on _IContent { _id _metadata {...IContentMetadata} }',
-  ];
-}
+const buildCommonFragments = (): string[] => [
+  'fragment MediaMetadata on MediaMetadata { mimeType thumbnail content }',
+  'fragment ItemMetadata on ItemMetadata { changeset displayOption }',
+  'fragment InstanceMetadata on InstanceMetadata { changeset locales expired container owner routeSegment lastModifiedBy path createdBy }',
+  CONTENT_URL_FRAGMENT,
+  'fragment IContentMetadata on IContentMetadata { key locale fallbackForLocale version displayName url {...ContentUrl} types published status created lastModified sortOrder variation ...MediaMetadata ...ItemMetadata ...InstanceMetadata }',
+  'fragment _IContent on _IContent { _id _metadata {...IContentMetadata} }',
+];
 
 const COMMON_FIELDS = '..._IContent';
 
+/** The fields and fragments every content of a base type selects */
 export function getBaseTypeFragments(
   baseType: string,
   contentTypeName?: string,

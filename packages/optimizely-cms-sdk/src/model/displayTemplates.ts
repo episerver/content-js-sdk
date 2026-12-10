@@ -1,5 +1,5 @@
-import { DisplaySettingsType } from '../infer.js';
-import { BaseTypes } from './contentTypes.js';
+import type { DisplaySettingsType } from '../infer.js';
+import type { BaseTypes } from './contentTypes.js';
 
 // section node types
 export const NODE_TYPES = ['row', 'column'] as const;
@@ -65,6 +65,7 @@ export type DisplayTemplate<T = DisplayTemplateVariant> = T & {
   __type: 'displayTemplate';
 };
 
+/** Turns the CMS's display settings list into a key-value object, with `"true"`/`"false"` as booleans */
 export function parseDisplaySettings(
   displaySettings?: DisplaySettingsType[] | null,
 ): Record<string, string | boolean> | undefined {

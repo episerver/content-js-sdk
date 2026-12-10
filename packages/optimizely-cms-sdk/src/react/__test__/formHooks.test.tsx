@@ -85,11 +85,9 @@ describe('hooks used outside their providers', () => {
 
 describe('FormValidationProvider', () => {
   test('validates fields mounted outside a FormWrapper', () => {
-    function HasErrors() {
-      return (
-        <span data-testid='has-errors'>{String(useFormValidation().hasAnyErrors)}</span>
-      );
-    }
+    const HasErrors = () => (
+      <span data-testid='has-errors'>{String(useFormValidation().hasAnyErrors)}</span>
+    );
 
     render(
       <FormValidationProvider>
@@ -108,7 +106,7 @@ describe('FormValidationProvider', () => {
 
 describe('FormRulesProvider.setFieldValue', () => {
   test('publishes a new value but not an unchanged one or an empty id list', () => {
-    const seen: ReturnType<typeof useFormRules>[] = [];
+    const seen: Array<ReturnType<typeof useFormRules>> = [];
     function Reader() {
       seen.push(useFormRules());
       return null;

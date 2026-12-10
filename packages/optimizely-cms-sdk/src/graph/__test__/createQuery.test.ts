@@ -1,9 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import {
-  createFragment,
-  createSingleContentQuery,
-  createMultipleContentQuery,
-} from '../createQuery.js';
+import { createFragment } from '../createFragment.js';
+import { createSingleContentQuery, createMultipleContentQuery } from '../createQuery.js';
 import { contentType, initContentTypeRegistry } from '../../model/index.js';
 import { createQueryContext } from '../../util/queryUtils.js';
 
@@ -105,28 +102,19 @@ describe('createFragment() simple cases', () => {
     });
     initContentTypeRegistry([ct1]);
 
-    const htmlOnly = createFragment(
-      'ct1',
-      new Set(),
-      '',
-      createQueryContext({ richTextFormat: 'html' }),
-    );
+    const htmlOnly = createFragment('ct1', {
+      ctx: createQueryContext({ richTextFormat: 'html' }),
+    });
     expect(htmlOnly.fragments.at(-1)).toContain('ct1__ric:ric { html }');
 
-    const jsonOnly = createFragment(
-      'ct1',
-      new Set(),
-      '',
-      createQueryContext({ richTextFormat: 'json' }),
-    );
+    const jsonOnly = createFragment('ct1', {
+      ctx: createQueryContext({ richTextFormat: 'json' }),
+    });
     expect(jsonOnly.fragments.at(-1)).toContain('ct1__ric:ric { json }');
 
-    const both = createFragment(
-      'ct1',
-      new Set(),
-      '',
-      createQueryContext({ richTextFormat: 'both' }),
-    );
+    const both = createFragment('ct1', {
+      ctx: createQueryContext({ richTextFormat: 'both' }),
+    });
     expect(both.fragments.at(-1)).toContain('ct1__ric:ric { html, json }');
   });
 
@@ -745,14 +733,10 @@ describe('createFragment() with string key references', () => {
 
     initContentTypeRegistry([ctA, ctB]);
     const result = createFragment('ctB');
-    const ctBFragment = result.fragments.find((f: string) =>
-      f.startsWith('fragment ctB '),
-    );
-    expect(ctBFragment).toContain('...ctA');
-    const ctAFragment = result.fragments.find((f: string) =>
-      f.startsWith('fragment ctA '),
-    );
-    expect(ctAFragment).toContain('ctA__title:title');
+    const fragmentB = result.fragments.find((f: string) => f.startsWith('fragment ctB '));
+    expect(fragmentB).toContain('...ctA');
+    const fragmentA = result.fragments.find((f: string) => f.startsWith('fragment ctA '));
+    expect(fragmentA).toContain('ctA__title:title');
   });
 
   test('circular references using string keys', () => {
@@ -775,14 +759,10 @@ describe('createFragment() with string key references', () => {
 
     initContentTypeRegistry([ctA, ctB]);
     const result = createFragment('ctA');
-    const ctAFragment = result.fragments.find((f: string) =>
-      f.startsWith('fragment ctA '),
-    );
-    const ctBFragment = result.fragments.find((f: string) =>
-      f.startsWith('fragment ctB '),
-    );
-    expect(ctAFragment).toContain('...ctB');
-    expect(ctBFragment).toContain('...ctA');
+    const fragmentA = result.fragments.find((f: string) => f.startsWith('fragment ctA '));
+    const fragmentB = result.fragments.find((f: string) => f.startsWith('fragment ctB '));
+    expect(fragmentA).toContain('...ctB');
+    expect(fragmentB).toContain('...ctA');
   });
 
   test('mix of ContentType objects and string keys', () => {
@@ -809,11 +789,9 @@ describe('createFragment() with string key references', () => {
 
     initContentTypeRegistry([ctA, ctB, ctC]);
     const result = createFragment('ctC');
-    const ctCFragment = result.fragments.find((f: string) =>
-      f.startsWith('fragment ctC '),
-    );
-    expect(ctCFragment).toContain('...ctA');
-    expect(ctCFragment).toContain('...ctB');
+    const fragmentC = result.fragments.find((f: string) => f.startsWith('fragment ctC '));
+    expect(fragmentC).toContain('...ctA');
+    expect(fragmentC).toContain('...ctB');
   });
 });
 

@@ -26,7 +26,11 @@ const FieldType = contentType({
 });
 
 /** Stands in for a form field: marks its label editable, as the real ones do. */
-function Field({ content }: { content: any }) {
+function Field({
+  content,
+}: {
+  content: Parameters<typeof getPreviewUtils>[0] & { Label?: string };
+}) {
   const { pa } = getPreviewUtils(content);
   return (
     <label data-testid='label' {...pa('Label')}>
@@ -72,7 +76,10 @@ describe('preview attributes on a form field', () => {
   });
 
   test('adds nothing outside edit mode', async () => {
-    const node = componentNode('block-1') as any;
+    const node = componentNode('block-1') as ExperienceNode & {
+      __context: unknown;
+      component: { __context: unknown };
+    };
     node.__context = { edit: false, preview_token: '' };
     node.component.__context = { edit: false, preview_token: '' };
 

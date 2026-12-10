@@ -19,7 +19,10 @@ export type GetHostOptions = {
 const EXPLICIT_PORT = /:\d+$/;
 const QUOTED_VALUE = /^"(.*)"$/;
 
-const firstValue = (value?: string | null) => value?.split(',')[0].trim() || undefined;
+// An empty first value counts as absent, so `||` is deliberate
+const firstValue = (value?: string | null) =>
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
+  value?.split(',')[0].trim() || undefined;
 
 const unquote = (value: string) => value.replace(QUOTED_VALUE, '$1');
 
@@ -28,8 +31,8 @@ function asProtocol(value?: string): Protocol | undefined {
   return protocol === 'http' || protocol === 'https' ? protocol : undefined;
 }
 
-function parseForwarded(value: string | null): Record<string, string> {
-  return Object.fromEntries(
+const parseForwarded = (value: string | null): Record<string, string> =>
+  Object.fromEntries(
     (firstValue(value) ?? '')
       .split(';')
       .map(pair => pair.split('='))
@@ -39,7 +42,6 @@ function parseForwarded(value: string | null): Record<string, string> {
         unquote(rest.join('=').trim()),
       ]),
   );
-}
 
 function readProxyHeaders(headers: HeaderSource): ProxyInfo {
   const forwarded = parseForwarded(headers.get('forwarded'));

@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import type { GraphClient } from '../index.js';
-import { createFragment } from '../createQuery.js';
+import { createFragment } from '../createFragment.js';
 import { contentType, contract } from '../../model/index.js';
 import { createQueryContext } from '../../util/queryUtils.js';
 
@@ -30,7 +30,7 @@ export const NewsArticle = contentType({
 
 // GRAPH STUB
 
-type Variables = Record<string, any>;
+type Variables = Record<string, unknown>;
 type ResponderFn = (variables: Variables, query: string) => unknown;
 type Responder = ResponderFn | object | null;
 
@@ -101,9 +101,5 @@ export const fragmentsFor = (
   key: string,
   context: Parameters<typeof createQueryContext>[0] = {},
 ): string[] =>
-  createFragment(
-    key,
-    new Set(),
-    '',
-    createQueryContext({ maxThreshold: 100, ...context }),
-  ).fragments;
+  createFragment(key, { ctx: createQueryContext({ maxThreshold: 100, ...context }) })
+    .fragments;

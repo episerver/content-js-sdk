@@ -28,6 +28,7 @@ export type DependencyRule = {
 /** One identifier, or every identifier an element is known by. */
 export type ElementId = string | string[];
 
+/** Whether a single dependency condition holds for the current field values */
 export function evaluateCondition(
   condition: DependencyCondition,
   values: Map<string, unknown>,
@@ -36,8 +37,9 @@ export function evaluateCondition(
     !condition.DependsOnField ||
     !condition.ComparisonValue ||
     !condition.ComparisonOperator
-  )
+  ) {
     return false;
+  }
 
   const fieldValue = values.get(condition.DependsOnField);
   const compareValue = condition.ComparisonValue;

@@ -16,14 +16,15 @@ import {
   type ElementMap,
   type LeafMap,
 } from './lib.js';
+import { OptimizelyReactError } from '../error.js';
 
 /**
  * React-specific renderer configuration
  */
-export interface ReactRendererConfig extends BaseRendererConfig {
+export type ReactRendererConfig = {
   elements?: ElementMap;
   leafs?: LeafMap;
-}
+} & BaseRendererConfig;
 
 /**
  * React implementation of the rich text renderer using the base class
@@ -33,8 +34,8 @@ export class ReactRichTextRenderer extends BaseRichTextRenderer<
   LeafRenderer,
   ReactNode
 > {
-  private elements: ElementMap;
-  private leafs: LeafMap;
+  private readonly elements: ElementMap;
+  private readonly leafs: LeafMap;
 
   constructor(config: Partial<ReactRendererConfig> = {}) {
     super(config);
@@ -85,8 +86,12 @@ export class ReactRichTextRenderer extends BaseRichTextRenderer<
     children: ReactNode[],
     index: number,
   ): ReactNode {
+    if (node.elementType === undefined) {
+      throw new OptimizelyReactError('Rich text element node has no elementType');
+    }
+
     // Normalize element type to lowercase for consistent lookup
-    const normalizedElementType = node.elementType!.toLowerCase();
+    const normalizedElementType = node.elementType.toLowerCase();
 
     const ElementComponent =
       this.elements[normalizedElementType] ||
@@ -115,7 +120,7 @@ export class ReactRichTextRenderer extends BaseRichTextRenderer<
    * Create a React text node with marks
    */
   protected createTextNode(node: RenderNode, index: number): ReactNode {
-    const decodedText = this.decodeEntities(node.content || ''); // Using base class method
+    const decodedText = this.decodeEntities(node.content ?? ''); // Using base class method
 
     // If no marks, return plain text
     if (!node.marks || node.marks.length === 0) {
@@ -161,7 +166,7 @@ export class ReactRichTextRenderer extends BaseRichTextRenderer<
     return nodes
       .map(node => {
         if (node.type === 'text') {
-          return this.decodeEntities(node.content || '');
+          return this.decodeEntities(node.content ?? '');
         } else if (node.children) {
           return this.extractTextFromRenderNodes(node.children);
         }
@@ -176,9 +181,7 @@ export class ReactRichTextRenderer extends BaseRichTextRenderer<
    */
   private getDefaultElement(elementType: string): ElementRenderer {
     // Always use span for all unknown elements - safe everywhere
-    return ({ children }) => {
-      return React.createElement('span', {}, children);
-    };
+    return ({ children }) => React.createElement('span', {}, children);
   }
 
   /**
@@ -186,17 +189,13 @@ export class ReactRichTextRenderer extends BaseRichTextRenderer<
    * Always uses span for safe rendering
    */
   private getDefaultLeaf(mark: string): LeafRenderer {
-    return ({ children }) => {
-      return React.createElement('span', {}, children);
-    };
+    return ({ children }) => React.createElement('span', {}, children);
   }
 }
 
 /**
  * Factory function to create a React renderer
  */
-export function createReactRenderer(
+export const createReactRenderer = (
   config?: Partial<ReactRendererConfig>,
-): ReactRichTextRenderer {
-  return new ReactRichTextRenderer(config);
-}
+): ReactRichTextRenderer => new ReactRichTextRenderer(config);

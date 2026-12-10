@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { contentType, initContentTypeRegistry } from '../../model/index.js';
-import { createFragment } from '../createQuery.js';
+import { createFragment } from '../createFragment.js';
 
 const ctImage = contentType({
   key: 'ctImage',
@@ -17,7 +17,7 @@ const ctArticle = contentType({
 });
 
 /** The fragment of the type under test, which is always the last one. */
-const rootFragment = (fragments: string[]) => fragments.at(-1)!;
+const rootFragment = (fragments: string[]) => fragments.at(-1) ?? '';
 
 describe('contentReference resolves its item', () => {
   test('a reference to a media type fetches the referenced content', async () => {

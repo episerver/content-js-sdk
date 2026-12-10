@@ -1,4 +1,4 @@
-import { describe, expect, test, vi, beforeEach } from 'vitest';
+import { type MockInstance, describe, expect, test, vi, beforeEach } from 'vitest';
 import { GraphClient } from '../index.js';
 import { contentType, initContentTypeRegistry } from '../../model/index.js';
 import { refreshCache } from '../../util/queryUtils.js';
@@ -28,27 +28,29 @@ const Plain = contentType({
 });
 
 let client: GraphClient;
-let request: any;
+let request: MockInstance<GraphClient['request']>;
+
+const respond = async (query: string) => {
+  if (query.includes('GetSectionTypes')) {
+    return {
+      sectionTypes: { possibleTypes: [{ name: 'MySection' }, { name: '_Section' }] },
+    };
+  }
+  if (query.includes('GetContentMetadata')) {
+    return {
+      _Content: { item: { _metadata: { types: ['PlainPage'] } } },
+      damAssetType: null,
+    };
+  }
+  return { _Content: { item: { __typename: 'PlainPage' } } };
+};
 
 const stub = () => {
-  request = vi.spyOn(client, 'request').mockImplementation(async (query: string) => {
-    if (query.includes('GetSectionTypes')) {
-      return {
-        sectionTypes: { possibleTypes: [{ name: 'MySection' }, { name: '_Section' }] },
-      };
-    }
-    if (query.includes('GetContentMetadata')) {
-      return {
-        _Content: { item: { _metadata: { types: ['PlainPage'] } } },
-        damAssetType: null,
-      };
-    }
-    return { _Content: { item: { __typename: 'PlainPage' } } };
-  });
+  request = vi.spyOn(client, 'request').mockImplementation(respond);
 };
 
 const schemaLookups = () =>
-  request.mock.calls.filter((call: any[]) => String(call[0]).includes('GetSectionTypes'));
+  request.mock.calls.filter(call => String(call[0]).includes('GetSectionTypes'));
 
 beforeEach(() => {
   client = new GraphClient('test-key');
@@ -75,7 +77,7 @@ describe('looking up which types are sections', () => {
     await client.getContent({ key: 'b' });
     // A framework builds a fresh client per request; the answer is still shared.
     const second = new GraphClient('test-key');
-    vi.spyOn(second, 'request').mockImplementation(request.getMockImplementation()!);
+    vi.spyOn(second, 'request').mockImplementation(respond);
     await second.getContent({ key: 'c' });
 
     expect(schemaLookups()).toHaveLength(1);
@@ -123,7 +125,7 @@ describe('looking up which types are sections', () => {
 
       const contentQuery = spy.mock.calls
         .map(call => String(call[0]))
-        .find(q => !q.includes('GetSectionTypes') && !q.includes('GetContentMetadata'))!;
+        .find(q => !q.includes('GetSectionTypes') && !q.includes('GetContentMetadata'));
       expect(contentQuery).toContain('fragment MySection on');
       expect(contentQuery).not.toContain('composition');
     } finally {
@@ -135,9 +137,9 @@ describe('looking up which types are sections', () => {
     const slow = new GraphClient('slow-key', { requestTimeout: 20 });
     vi.stubGlobal(
       'fetch',
-      (_url: any, init: any) =>
+      (input: unknown, init: RequestInit) =>
         new Promise((_, reject) =>
-          init.signal.addEventListener('abort', () => reject(init.signal.reason)),
+          init.signal?.addEventListener('abort', () => reject(init.signal?.reason)),
         ),
     );
     try {

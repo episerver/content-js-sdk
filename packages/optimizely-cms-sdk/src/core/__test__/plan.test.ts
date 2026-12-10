@@ -175,8 +175,8 @@ describe('planGridSection', () => {
       nodes: [structureNode({ key: 'column', nodeType: 'column', nodes: [leaf] })],
     });
 
-    const [row] = planGridSection([grid]) as StructureRenderItem<string>[];
-    const [column] = row.children as StructureRenderItem<string>[];
+    const [row] = planGridSection([grid]) as Array<StructureRenderItem<string>>;
+    const [column] = row.children as Array<StructureRenderItem<string>>;
 
     expect(row).toMatchObject({ kind: 'structure', nodeType: 'row', index: 0 });
     expect(column).toMatchObject({ kind: 'structure', nodeType: 'column', index: 0 });
@@ -193,7 +193,7 @@ describe('planGridSection', () => {
       nodes: [structureNode({ key: 'column', nodeType: 'column' })],
     });
 
-    const [row] = planGridSection<string>([grid]) as StructureRenderItem<string>[];
+    const [row] = planGridSection<string>([grid]) as Array<StructureRenderItem<string>>;
 
     expect(row.globalComponent).toBe('RowComponent');
     expect((row.children[0] as StructureRenderItem<string>).globalComponent).toBe(
@@ -212,7 +212,7 @@ describe('planGridSection', () => {
 
     const [row] = planGridSection<string>([grid], {
       registry,
-    }) as StructureRenderItem<string>[];
+    }) as Array<StructureRenderItem<string>>;
 
     expect(row.globalComponent).toBe('LocalRow');
     expect(
@@ -225,7 +225,7 @@ describe('planGridSection', () => {
 
     const [item] = planGridSection<string>([
       structureNode({ nodeType: 'step' }),
-    ]) as StructureRenderItem<string>[];
+    ]) as Array<StructureRenderItem<string>>;
 
     expect(item.globalComponent).toBeUndefined();
     expect(item.children).toEqual([]);
@@ -235,7 +235,7 @@ describe('planGridSection', () => {
     const items = planGridSection([
       structureNode({ key: 'a', nodes: [structureNode({ key: 'a1' })] }),
       structureNode({ key: 'b' }),
-    ]) as StructureRenderItem<string>[];
+    ]) as Array<StructureRenderItem<string>>;
 
     expect(items.map(it => it.index)).toEqual([0, 1]);
     expect((items[0].children[0] as StructureRenderItem<string>).index).toBe(0);

@@ -41,7 +41,7 @@ describe('parseDisplaySettings', () => {
   test.each([
     ['null', null],
     ['undefined', undefined],
-  ])('returns undefined for %s', (_label, input) => {
+  ])('returns undefined for %s', (_, input) => {
     expect(parseDisplaySettings(input)).toBeUndefined();
   });
 });

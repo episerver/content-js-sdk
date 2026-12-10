@@ -119,7 +119,7 @@ describe('PreviewComponent', () => {
     );
 
     save();
-    act(() => void container.querySelector('img')!.dispatchEvent(new Event('error')));
+    act(() => void container.querySelector('img')?.dispatchEvent(new Event('error')));
 
     expect(container.querySelector('img')).toHaveAttribute(
       'src',

@@ -38,7 +38,7 @@ describe('RichText Component', () => {
   });
 
   test('renders nothing for null content', () => {
-    const { container } = render(<RichText content={null as any} />);
+    const { container } = render(<RichText content={null as never} />);
 
     expect(container).toBeEmptyDOMElement();
   });
@@ -116,12 +116,12 @@ describe('RichText Component', () => {
   });
 
   test('renders content delivered as a serialized JSON string', () => {
-    render(<RichText content={JSON.stringify(simpleTextContent) as any} />);
+    render(<RichText content={JSON.stringify(simpleTextContent)} />);
     expect(screen.getByText('Hello, World!')).toBeInTheDocument();
   });
 
   test('renders nothing for a malformed JSON string instead of throwing', () => {
-    expect(() => render(<RichText content={'{"children":' as any} />)).not.toThrow();
+    expect(() => render(<RichText content={'{"children":'} />)).not.toThrow();
   });
 
   test('renders a link with its url, target, rel and title', () => {

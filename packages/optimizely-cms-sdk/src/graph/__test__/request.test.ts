@@ -195,7 +195,7 @@ describe('an HTTP 200 response', () => {
 });
 
 describe('GraphContentResponseError message', () => {
-  const messageFor = (errors: { message: string }[]) =>
+  const messageFor = (errors: Array<{ message: string }>) =>
     new GraphContentResponseError(errors, {
       status: 400,
       request: { query: QUERY, variables: {} },

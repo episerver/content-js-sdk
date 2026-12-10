@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { GraphClient } from '../index.js';
 import { GraphResponseError } from '../error.js';
-import { clearTaxonomyCache } from '../operations.js';
+import { clearTaxonomyCache } from '../taxonomy.js';
 import { contentType, contract, initContentTypeRegistry } from '../../model/index.js';
 import { FormContentTypes } from '../../model/formContentTypes.js';
 import { refreshCache } from '../../util/queryUtils.js';
@@ -30,6 +30,16 @@ const TAXONOMY_SCHEMA = { taxonomyType: { fields: [{ name: 'categories' }] } };
 const STEPS = [
   { __typename: 'CompositionStructureNode', nodeType: 'step', key: 'step-1' },
 ];
+
+/** The error a call rejects with; fails the test if it resolves. */
+async function rejectionOf(promise: Promise<unknown>): Promise<GraphResponseError> {
+  try {
+    await promise;
+  } catch (caught) {
+    return caught as GraphResponseError;
+  }
+  throw new Error('Expected the call to reject');
+}
 
 const previewParams = {
   preview_token: 'token',
@@ -181,7 +191,7 @@ describe('getContentByPath', () => {
       },
     });
 
-    const [page]: any[] = await client.getContentByPath('/contact/');
+    const [page] = await client.getContentByPath('/contact/');
 
     expect(page.extras[0].nodes).toEqual(STEPS);
   });
@@ -205,7 +215,7 @@ describe('getContentByPath', () => {
       },
     });
 
-    const [item]: any[] = await client.getContentByPath('/news/', {
+    const [item] = await client.getContentByPath('/news/', {
       resolveTaxonomy: true,
     });
 
@@ -242,7 +252,7 @@ describe('getPreviewContent', () => {
       content: { _Content: { item: { __typename: 'Article', Article__title: 'Draft' } } },
     });
 
-    const content: any = await client.getPreviewContent(previewParams, {
+    const content = await client.getPreviewContent(previewParams, {
       forceMediaToken: true,
     });
 
@@ -256,7 +266,7 @@ describe('getPreviewContent', () => {
   test('throws a GraphResponseError naming the key when the content is not found', async () => {
     stubGraph(client, { metadata: { _Content: { item: null }, damAssetType: null } });
 
-    const error = await client.getPreviewContent(previewParams).catch(caught => caught);
+    const error = await rejectionOf(client.getPreviewContent(previewParams));
 
     expect(error).toBeInstanceOf(GraphResponseError);
     expect(error.message).toBe(
@@ -303,7 +313,7 @@ describe('getContent', () => {
   test('throws a GraphResponseError when Graph reports a type that is not a string', async () => {
     stubGraph(client, { metadata: metadataResponse([42 as unknown as string]) });
 
-    const error = await client.getContent({ key: 'a' }).catch(caught => caught);
+    const error = await rejectionOf(client.getContent({ key: 'a' }));
 
     expect(error).toBeInstanceOf(GraphResponseError);
     expect(error.message).toContain("Returned type is not 'string'");
@@ -338,7 +348,7 @@ describe('getPath', () => {
   test('throws a GraphResponseError when the item has no path', async () => {
     stubLinks(linksResponse(undefined, ['block']));
 
-    const error = await client.getPath({ key: 'block' }).catch(caught => caught);
+    const error = await rejectionOf(client.getPath({ key: 'block' }));
 
     expect(error).toBeInstanceOf(GraphResponseError);
     expect(error.message).toContain('does not contain any `path` field');

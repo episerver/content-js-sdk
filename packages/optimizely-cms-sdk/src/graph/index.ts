@@ -37,8 +37,8 @@ import { type PlatformAdapter, resolvePlatform } from './platform.js';
 
 // PUBLIC TYPES
 
-export { GraphVariationInput } from './filters.js';
-export {
+export type { GraphVariationInput } from './filters.js';
+export type {
   GraphGetContentOptions,
   GraphGetItemOptions,
   GraphGetItemsOptions,
@@ -55,14 +55,13 @@ export {
   ItemMetadataOrderByInput,
   ChangesetMetadataOrderByInput,
 } from './options.js';
-export {
-  createTypedClient,
-  createTypedClientFromRegistry,
+export type {
   ContentTypeMap,
   TypedClient,
   TypedContentMethods,
   TypedOrderBy,
-} from './typed-client.js';
+} from './typedClient.js';
+export { createTypedClient, createTypedClientFromRegistry } from './typedClient.js';
 export type {
   DamMode,
   GraphActingUser,
@@ -80,11 +79,13 @@ export type {
 
 // RESPONSES
 
+type GraphResponseBody = { data?: unknown; errors?: Array<{ message: string }> };
+
 /** Surfaces the `errors` array Graph can return alongside an HTTP 200. */
 function reportResponseErrors(
-  json: any,
+  json: GraphResponseBody,
   status: number,
-  request: { query: string; variables: any },
+  request: { query: string; variables: Record<string, unknown> },
 ): void {
   // Without this, an auth or permission failure returns no data and reads as
   // "content not found" at the call site.
@@ -95,14 +96,52 @@ function reportResponseErrors(
   // Partial data is still usable, so this stays a warning rather than a throw.
   logWarning('Graph returned errors alongside partial data', {
     [SemanticAttributes.HTTP_STATUS_CODE]: status,
-    'graph.errors': json.errors
-      .map((error: { message: string }) => error.message)
-      .join('; '),
+    'graph.errors': json.errors.map(error => error.message).join('; '),
   });
+}
+
+/** The error a failed `fetch` becomes: a timeout or network failure gets an actionable message. */
+function fetchError(error: unknown, requestTimeout: number): unknown {
+  const isTimeout = (error as { name?: unknown } | null)?.name === 'TimeoutError';
+  if (!(error instanceof TypeError) && !isTimeout) return error;
+
+  const wrapped = new OptimizelyGraphError(
+    isTimeout ?
+      `Error when calling \`fetch\`: no response from Graph within ${requestTimeout} ms (\`requestTimeout\`). Try again later or raise the timeout.`
+    : 'Error when calling `fetch`. Ensure the Graph URL is correct or try again later.',
+  );
+  wrapped.cause = error;
+
+  return wrapped;
+}
+
+/** The error a non-2xx response becomes, using Graph's `errors` array when the body has one. */
+function httpError(
+  text: string,
+  response: Response,
+  request: { query: string; variables: Record<string, unknown> },
+): GraphHttpResponseError {
+  const options = { status: response.status, request };
+
+  try {
+    const json = JSON.parse(text) as GraphResponseBody;
+    return json.errors ?
+        new GraphContentResponseError(json.errors, options)
+      : new GraphHttpResponseError(response.statusText, options);
+  } catch {
+    // When the response is not JSON
+    return new GraphHttpResponseError(text, options);
+  }
 }
 
 // GRAPH CLIENT
 
+/** What a client method resolves to: whatever the operation it delegates to resolves to. */
+type OperationResult<TOperation extends (...args: never[]) => Promise<unknown>> = Promise<
+  Awaited<ReturnType<TOperation>>
+>;
+
+/** Fetches content from Optimizely Graph. */
 export class GraphClient {
   apiKey: string;
   graphUrl: string;
@@ -134,6 +173,7 @@ export class GraphClient {
     validateAuth(options.auth, options.secrets);
 
     this.apiKey = apiKey;
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- an empty URL (unset env var) falls back too
     this.graphUrl = normalizeGraphUrl(options.graphUrl || DEFAULT_GRAPH_URL);
     this.userAgent = options.userAgent ?? DEFAULT_USER_AGENT;
     this.auth = options.auth;
@@ -148,22 +188,27 @@ export class GraphClient {
   // TRANSPORT
 
   /** Perform a GraphQL query with variables */
+  // eslint-disable-next-line @typescript-eslint/max-params -- public API
   async request(
     query: string,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/explicit-module-boundary-types -- public API
     variables: any,
     previewToken?: string,
     cache: boolean = true,
     slot?: GraphSlot,
     stored: boolean = false,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- public API
   ): Promise<any> {
     return withRequestSpan(
-      this.graphUrl,
-      this.userAgent,
-      cache,
-      slot || 'Current',
-      !!previewToken,
-      authModeFor(this.auth, previewToken),
-      this.platform.name,
+      {
+        graphUrl: this.graphUrl,
+        userAgent: this.userAgent,
+        cache,
+        slot: slot ?? 'Current',
+        hasPreviewToken: !!previewToken,
+        authMode: authModeFor(this.auth, previewToken),
+        platform: this.platform.name,
+      },
       async span => {
         const url = new URL(this.graphUrl);
 
@@ -182,11 +227,8 @@ export class GraphClient {
           'Content-Type': 'application/json',
           'User-Agent': this.userAgent,
           ...(await resolveAuthHeaders(
-            this.apiKey,
-            this.auth,
-            previewToken,
             { url: url.toString(), method: 'POST', body },
-            this.secrets,
+            { apiKey: this.apiKey, auth: this.auth, previewToken, secrets: this.secrets },
           )),
         };
 
@@ -198,61 +240,31 @@ export class GraphClient {
           headers['cg-query-new'] = 'true';
         }
 
+        // The thrown error is recorded on the span by `createSpan`.
         const response = await fetch(url, {
           method: 'POST',
           headers,
           body,
           signal: AbortSignal.timeout(this.requestTimeout),
-        }).catch(err => {
-          if (err instanceof TypeError || err?.name === 'TimeoutError') {
-            const optiErr = new OptimizelyGraphError(
-              err.name === 'TimeoutError' ?
-                `Error when calling \`fetch\`: no response from Graph within ${this.requestTimeout} ms (\`requestTimeout\`). Try again later or raise the timeout.`
-              : 'Error when calling `fetch`. Ensure the Graph URL is correct or try again later.',
-            );
-            optiErr.cause = err;
-            // Exception is automatically recorded by createSpan wrapper
-            throw optiErr;
-          }
-          throw err;
+        }).catch((error: unknown) => {
+          throw fetchError(error, this.requestTimeout);
         });
 
         // Record HTTP status code
         span.setAttribute(SemanticAttributes.HTTP_STATUS_CODE, response.status);
 
         if (!response.ok) {
-          const text = await response.text().catch(err => {
-            logError('Error reading response text', err as Error, {
+          const text = await response.text().catch((error: unknown) => {
+            logError('Error reading response text', error as Error, {
               [SemanticAttributes.HTTP_STATUS_CODE]: response.status,
             });
             return response.statusText;
           });
 
-          let json;
-          try {
-            json = JSON.parse(text);
-          } catch (err) {
-            // When the response is not JSON
-            throw new GraphHttpResponseError(text, {
-              status: response.status,
-              request: { query, variables },
-            });
-          }
-
-          if (json.errors) {
-            throw new GraphContentResponseError(json.errors, {
-              status: response.status,
-              request: { query, variables },
-            });
-          } else {
-            throw new GraphHttpResponseError(response.statusText, {
-              status: response.status,
-              request: { query, variables },
-            });
-          }
+          throw httpError(text, response, { query, variables });
         }
 
-        const json = (await response.json()) as any;
+        const json = (await response.json()) as GraphResponseBody;
         reportResponseErrors(json, response.status, { query, variables });
 
         return json.data;
@@ -276,11 +288,19 @@ export class GraphClient {
    *
    * @returns An array of all items matching the path and options. Returns an empty array if no content is found.
    */
-  async getContentByPath<T = any>(path: string, options?: GraphGetContentOptions) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- public API
+  async getContentByPath<T = any>(
+    path: string,
+    options?: GraphGetContentOptions,
+  ): OperationResult<typeof operations.getContentByPath<T>> {
     return operations.getContentByPath<T>(this, path, options);
   }
 
-  async getPreviewContent(params: PreviewParams, options?: GraphGetPreviewOptions) {
+  /** The draft content a preview token points at. */
+  async getPreviewContent(
+    params: PreviewParams,
+    options?: GraphGetPreviewOptions,
+  ): OperationResult<typeof operations.getPreviewContent> {
     return operations.getPreviewContent(this, params, options);
   }
 
@@ -325,7 +345,10 @@ export class GraphClient {
    * const content = await client.getContent({ key: '880777d5a2824399b07e93e3ca70668e', version: '123' }, { previewToken: 'token' });
    * ```
    */
-  async getContent(reference: string | GraphReference, options?: GraphGetItemOptions) {
+  async getContent(
+    reference: string | GraphReference,
+    options?: GraphGetItemOptions,
+  ): OperationResult<typeof operations.getContent> {
     return operations.getContent(this, reference, options);
   }
 
@@ -355,7 +378,10 @@ export class GraphClient {
    * const path = await client.getPath('graph://Page/880777d5a2824399b07e93e3ca70668e?loc=en');
    * ```
    */
-  async getPath(reference: string | GraphReference, options?: GraphGetLinksOptions) {
+  async getPath(
+    reference: string | GraphReference,
+    options?: GraphGetLinksOptions,
+  ): OperationResult<typeof operations.getPath> {
     return operations.getPath(this, reference, options);
   }
 
@@ -388,7 +414,10 @@ export class GraphClient {
    * });
    * ```
    */
-  async getItems(reference: string | GraphReference, options?: GraphGetItemsOptions) {
+  async getItems(
+    reference: string | GraphReference,
+    options?: GraphGetItemsOptions,
+  ): OperationResult<typeof operations.getItems> {
     return operations.getItems(this, reference, options);
   }
 }
@@ -412,9 +441,7 @@ function setGraphConfig(config: GraphOptions | undefined) {
  * Gets the global graph configuration
  * @internal
  */
-export function getGraphConfig(): GraphOptions | null {
-  return globalGraphConfig;
-}
+export const getGraphConfig = (): GraphOptions | null => globalGraphConfig;
 
 /**
  * Configure the Optimizely Graph client with your settings.
@@ -445,7 +472,7 @@ export function getGraphConfig(): GraphOptions | null {
 export function config({
   telemetry,
   ...options
-}: GraphOptions & { telemetry?: TelemetryOptions }) {
+}: GraphOptions & { telemetry?: TelemetryOptions }): void {
   if (
     !options.apiKey ||
     typeof options.apiKey !== 'string' ||

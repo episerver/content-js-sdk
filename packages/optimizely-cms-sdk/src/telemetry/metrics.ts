@@ -1,4 +1,4 @@
-import { Histogram, Counter, Attributes } from '@opentelemetry/api';
+import type { Histogram, Counter, Attributes } from '@opentelemetry/api';
 import { getMeter } from './meter.js';
 import { isComponentMetricsEnabled } from './settings.js';
 
@@ -73,15 +73,17 @@ const componentResolveHistogram = meter.createHistogram(
 // Recording reads Date.now(), which aborts a Next.js cacheComponents prerender, so render-path
 // measurements are buffered and replayed by the metric reader during collection
 const MAX_PENDING_DURATIONS = 10_000;
-const pendingResolveDurations: { value: number; attributes?: Attributes }[] = [];
+const pendingResolveDurations: Array<{ value: number; attributes?: Attributes }> = [];
 const lookupTotals = new Map<string, { value: number; attributes?: Attributes }>();
 
-// No-op while `componentMetrics` is off; checked per call because config() runs after this module loads
+/** Component resolve times, buffered until the metric reader collects them. */
 export const componentResolveDuration: Histogram = {
+  /** No-op while `componentMetrics` is off; checked per call because config() runs after this module loads. */
   record: (value, attributes) => {
     if (!isComponentMetricsEnabled()) return;
-    if (pendingResolveDurations.length < MAX_PENDING_DURATIONS)
+    if (pendingResolveDurations.length < MAX_PENDING_DURATIONS) {
       pendingResolveDurations.push({ value, attributes });
+    }
   },
 };
 
@@ -117,14 +119,15 @@ meter
     description: 'Total component resolution attempts',
   })
   .addCallback(observer => {
-    pendingResolveDurations
-      .splice(0)
-      .forEach(it => componentResolveHistogram.record(it.value, it.attributes));
-    lookupTotals.forEach(it => observer.observe(it.value, it.attributes));
+    for (const it of pendingResolveDurations.splice(0)) {
+      componentResolveHistogram.record(it.value, it.attributes);
+    }
+    for (const it of lookupTotals.values()) observer.observe(it.value, it.attributes);
   });
 
-// No-op while `componentMetrics` is off, like componentResolveDuration
+/** Component lookup totals, kept until the metric reader collects them. */
 export const componentLookupCount: Counter = {
+  /** No-op while `componentMetrics` is off, like componentResolveDuration. */
   add: (value, attributes) => {
     if (!isComponentMetricsEnabled()) return;
     const key = JSON.stringify(attributes ?? {});
@@ -133,11 +136,14 @@ export const componentLookupCount: Counter = {
   },
 };
 
+/** Records the time since `startTime` on `histogram` and one occurrence on `counter`. */
 export const recordMetrics = (
   histogram: Histogram,
   counter: Counter,
   startTime: number,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- public API
   attributes: Record<string, any>,
+  // eslint-disable-next-line @typescript-eslint/max-params -- public API
 ): void => {
   const duration = performance.now() - startTime;
   histogram.record(duration, attributes);

@@ -1,4 +1,4 @@
-import { GraphVariationInput } from './filters.js';
+import type { GraphVariationInput } from './filters.js';
 import type { InferredContentMetadata } from '../infer.js';
 import {
   DEFAULT_MAX_FRAGMENT_THRESHOLD,
@@ -7,8 +7,9 @@ import {
   DEFAULT_RICH_TEXT_FORMAT,
   GRAPH_PATH,
 } from './constants.js';
-import { RichTextFormat } from '../util/queryUtils.js';
+import type { RichTextFormat } from '../util/queryUtils.js';
 import type { PlatformAdapter } from './platform.js';
+import { OptimizelyGraphError } from './error.js';
 
 // PUBLIC TYPES
 
@@ -448,7 +449,7 @@ export type ResolvedQueryOptions = Required<Omit<GraphQueryOptions, 'slot' | 'ho
  * the class without importing it — which keeps the dependencies between the
  * graph modules pointing one way.
  */
-export interface GraphClientContext {
+export type GraphClientContext = {
   readonly apiKey: string;
   readonly graphUrl: string;
   readonly userAgent: string;
@@ -457,13 +458,13 @@ export interface GraphClientContext {
   readonly platform: PlatformAdapter;
   request(
     query: string,
-    variables: any,
+    variables: Record<string, unknown>,
     previewToken?: string,
     cache?: boolean,
     slot?: GraphSlot,
     stored?: boolean,
-  ): Promise<any>;
-}
+  ): Promise<unknown>;
+};
 
 export const DEFAULT_FRAGMENT_OPTIONS: ResolvedFragmentOptions = {
   richTextFormat: DEFAULT_RICH_TEXT_FORMAT,
@@ -487,8 +488,10 @@ export const defaultQueryOptions = (auth?: GraphAuth): ResolvedQueryOptions =>
     { ...DEFAULT_QUERY_OPTIONS, cache: false, stored: false }
   : DEFAULT_QUERY_OPTIONS;
 
-// Skips keys explicitly set to `undefined`, which a plain spread would copy over
-// the default. Keeps `{ maxThreshold: undefined }` meaning "unset", not "clear it".
+/**
+ * Applies overrides on top of defaults, skipping keys set to `undefined` so
+ * `{ maxThreshold: undefined }` means "unset", not "clear it".
+ */
 export const withDefaults = <T extends object>(
   defaults: T,
   overrides: Partial<T> = {},
@@ -536,10 +539,28 @@ export function fragmentContext(
   context: GraphClientContext,
   damEnabled: boolean,
   taxonomyEnabled: boolean = false,
-) {
+): Omit<ResolvedFragmentOptions, 'dam' | 'taxonomy'> & {
+  damEnabled: boolean;
+  taxonomyEnabled: boolean;
+} {
   const { dam, taxonomy, ...fragment } = context.fragmentDefaults;
 
   return { ...fragment, damEnabled, taxonomyEnabled };
+}
+
+const FULL_REFERENCE_SEGMENTS = 3;
+
+// `source/type/key`, `type/key`, or just `key`; any other count reads the first segment as the key
+function referenceFromSegments(
+  segments: string[],
+): Omit<GraphReference, 'locale' | 'version'> {
+  const [first, second, third] = segments;
+
+  if (segments.length === FULL_REFERENCE_SEGMENTS) {
+    return { source: first, type: second, key: third };
+  }
+  if (segments.length === 2) return { type: first, key: second };
+  return { key: first };
 }
 
 /**
@@ -559,41 +580,26 @@ export function parseGraphReference(referenceString: string): GraphReference {
   const graphProtocol = 'graph://';
 
   if (!referenceString.startsWith(graphProtocol)) {
-    throw new Error(
+    throw new OptimizelyGraphError(
       `Invalid graph reference format. Expected to start with "${graphProtocol}", got: "${referenceString}"`,
     );
   }
 
   const withoutProtocol = referenceString.slice(graphProtocol.length);
   const [pathPart, queryPart] = withoutProtocol.split('?');
-  const pathSegments = pathPart.split('/').filter(s => s.length > 0);
+  const pathSegments = pathPart.split('/').filter(segment => segment.length > 0);
 
   if (pathSegments.length < 1) {
-    throw new Error(
+    throw new OptimizelyGraphError(
       `Invalid graph reference format. Expected at least key to be present, got: "${referenceString}"`,
     );
   }
 
-  let source: string | undefined;
-  let type: string | undefined;
-  let key: string;
-
-  if (pathSegments.length === 3) {
-    [source, type, key] = pathSegments;
-  } else if (pathSegments.length === 2) {
-    [type, key] = pathSegments;
-  } else {
-    key = pathSegments[0];
-  }
-
-  let locale: string | undefined;
-  let version: string | undefined;
-
-  if (queryPart) {
-    const params = new URLSearchParams(queryPart);
-    locale = params.get('loc') || undefined;
-    version = params.get('ver') || undefined;
-  }
+  const { source, type, key } = referenceFromSegments(pathSegments);
+  const params = new URLSearchParams(queryPart);
+  // Empty values are dropped by the spreads below
+  const locale = params.get('loc');
+  const version = params.get('ver');
 
   return {
     key,

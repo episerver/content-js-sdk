@@ -1,5 +1,5 @@
-import { BuildConfig } from './buildConfig.js';
-import {
+import type { BuildConfig } from './buildConfig.js';
+import type {
   AnyContentType,
   AnyContract,
   ContentType,
@@ -7,12 +7,10 @@ import {
   PropertiesRecord,
   SuppliedContractValues,
 } from './contentTypes.js';
-import { DisplayTemplate, DisplayTemplateVariant } from './displayTemplates.js';
+import type { DisplayTemplate, DisplayTemplateVariant } from './displayTemplates.js';
 import { getAllContentTypes } from './contentTypeRegistry.js';
 
-function getMergedProps<T extends AnyContentType>(
-  options: T,
-): PropertiesRecord | undefined {
+function getMergedProps(options: AnyContentType): PropertiesRecord | undefined {
   if (!options.extends && !options.properties) return undefined;
 
   const contracts = Array.isArray(options.extends) ? options.extends : [options.extends];
@@ -72,64 +70,43 @@ export function contentType<T extends AnyContentType>(options: T): ContentType<T
  */
 // `= {}` avoids falling back to `PropertiesRecord`'s index signature, which
 // would swallow other properties once merged
-export function contract<P extends PropertiesRecord = {}>(
-  options: SuppliedContractValues<P>,
-): Contract<P> {
-  return { ...options, __type: 'contract', isContract: true };
-}
+export const contract = <TProperties extends PropertiesRecord = {}>(
+  options: SuppliedContractValues<TProperties>,
+): Contract<TProperties> => ({ ...options, __type: 'contract', isContract: true });
 
 /** Defines a Optimizely CMS display template */
-export function displayTemplate<T extends DisplayTemplateVariant>(
+export const displayTemplate = <T extends DisplayTemplateVariant>(
   options: T,
-): DisplayTemplate<T> {
-  return { ...options, __type: 'displayTemplate' };
-}
+): DisplayTemplate<T> => ({ ...options, __type: 'displayTemplate' });
 
 /** Defines a Optimizely CMS build configuration */
-export function buildConfig<T extends BuildConfig>(
+export const buildConfig = <T extends BuildConfig>(
   options: T,
-): T & { __type: 'buildConfig' } {
-  return { ...options, __type: 'buildConfig' };
-}
+): T & { __type: 'buildConfig' } => ({ ...options, __type: 'buildConfig' });
+
+const hasType = (obj: unknown, type: string): boolean =>
+  typeof obj === 'object' &&
+  obj !== null &&
+  '__type' in obj &&
+  obj.__type === type &&
+  'key' in obj;
 
 /**
  * Checks if `obj` is a content type.
  */
-export function isContentType(obj: unknown): obj is AnyContentType {
-  return (
-    typeof obj === 'object' &&
-    obj !== null &&
-    '__type' in obj &&
-    (obj as any).__type === 'contentType' &&
-    'key' in obj
-  );
-}
+export const isContentType = (obj: unknown): obj is AnyContentType =>
+  hasType(obj, 'contentType');
 
 /**
  * Checks if `obj` is a contract.
  */
-export function isContract(obj: unknown): obj is AnyContract {
-  return (
-    typeof obj === 'object' &&
-    obj !== null &&
-    '__type' in obj &&
-    (obj as any).__type === 'contract' &&
-    'key' in obj
-  );
-}
+export const isContract = (obj: unknown): obj is AnyContract => hasType(obj, 'contract');
 
 /**
  * Checks if `obj` is a display template.
  */
-export function isDisplayTemplate(obj: unknown): obj is DisplayTemplate {
-  return (
-    typeof obj === 'object' &&
-    obj !== null &&
-    '__type' in obj &&
-    (obj as any).__type === 'displayTemplate' &&
-    'key' in obj
-  );
-}
+export const isDisplayTemplate = (obj: unknown): obj is DisplayTemplate =>
+  hasType(obj, 'displayTemplate');
 
 /**
  * Finds all content types that extend a given contract.
@@ -146,7 +123,7 @@ export const findExtendingContentTypes = (contract: AnyContract): AnyContentType
     return extendedContracts.some(c => c?.key === contract.key);
   });
 
-export {
+export type {
   PropertyGroupType,
   ApplicationsType,
   ApplicationHostType,

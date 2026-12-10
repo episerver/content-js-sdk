@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { contentType, initContentTypeRegistry } from '../../model/index.js';
+import type { AnyProperty } from '../../model/properties.js';
 import { createSingleContentQuery } from '../createQuery.js';
 
-const page = (properties: Record<string, any>) =>
+const page = (properties: Record<string, AnyProperty>) =>
   contentType({
     key: 'ctPage',
     displayName: 'CT Page',

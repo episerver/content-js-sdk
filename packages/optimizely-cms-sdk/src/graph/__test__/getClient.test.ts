@@ -341,7 +341,7 @@ describe('getClient - Critical Edge Cases', () => {
       initContentTypeRegistry([Categorizable, HomePage]);
       refreshCache();
       configureAdapter(new MemoryAdapter());
-      mockFetch.mockImplementation(async (_url, init) => {
+      mockFetch.mockImplementation(async (_, init) => {
         const data =
           String(init?.body).includes('GetContentMetadata') ?
             metadataResponse(['HomePage'])
@@ -358,10 +358,10 @@ describe('getClient - Critical Edge Cases', () => {
       });
 
       expect(mockFetch).toHaveBeenCalledTimes(2);
-      [0, 1].forEach(index => {
+      for (const index of [0, 1]) {
         expect(requestUrl(index).searchParams.get('cache')).toBe('false');
         expect(requestUrl(index).searchParams.get('stored')).toBe('true');
-      });
+      }
     });
 
     test('should send cg-stored-query header when stored is true', async () => {

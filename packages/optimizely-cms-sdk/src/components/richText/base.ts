@@ -1,6 +1,6 @@
 import {
   buildRenderTree,
-  decodeHTML,
+  decodeHtml,
   type Node,
   type RenderNode,
   type RendererConfig,
@@ -9,7 +9,7 @@ import {
 /**
  * Configuration for rich text renderers
  */
-export interface BaseRendererConfig extends RendererConfig {}
+export type BaseRendererConfig = {} & RendererConfig;
 
 /**
  * Base class for rich text renderers that provides common functionality
@@ -45,16 +45,16 @@ export abstract class BaseRichTextRenderer<
    * Framework-agnostic HTML entity decoding (shared across all implementations)
    */
   protected decodeEntities(text: string): string {
-    return this.config.decodeHtmlEntities ? decodeHTML(text) : text;
+    return this.config.decodeHtmlEntities ? decodeHtml(text) : text;
   }
 
   /**
    * Get configuration value with fallback
    */
-  protected getConfig<K extends keyof BaseRendererConfig>(
-    key: K,
-    fallback?: BaseRendererConfig[K],
-  ): BaseRendererConfig[K] {
+  protected getConfig<TKey extends keyof BaseRendererConfig>(
+    key: TKey,
+    fallback?: BaseRendererConfig[TKey],
+  ): BaseRendererConfig[TKey] {
     return this.config[key] ?? fallback;
   }
 
@@ -85,9 +85,8 @@ export abstract class BaseRichTextRenderer<
   protected renderNode(node: RenderNode, index: number): TNode {
     if (node.type === 'text') {
       return this.createTextNode(node, index);
-    } else {
-      const children = node.children ? this.renderNodes(node.children) : [];
-      return this.createElement(node, children, index);
     }
+    const children = node.children ? this.renderNodes(node.children) : [];
+    return this.createElement(node, children, index);
   }
 }

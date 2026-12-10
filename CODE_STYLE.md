@@ -286,7 +286,7 @@ import { GraphClient } from '@optimizely/cms-sdk';
 A relative import **must** end in `.js`, even though the source file is `.ts`. The packages
 compile with `NodeNext` module resolution, and the published ESM build breaks without the
 extension. Keep relative paths short. A `../../../` chain usually means the file is in the
-wrong folder.
+wrong folder. Tests get one level more, since they sit in a `__test__` folder.
 
 ```ts
 // Inside packages/optimizely-cms-sdk/src/graph/
@@ -860,7 +860,8 @@ Never commit `debugger` statements or commented-out code.
 Exports that are part of a package's public API **must** have a JSDoc comment. Other
 exported functions **should** have one. The first line says what the thing does or returns.
 Examples and longer text are only for the public API. oclif command classes need none:
-their `description` documents them.
+their `description` documents them. Neither do the methods of an exported object; the
+object's own JSDoc covers them.
 
 ```ts
 /** Returns the content item at the given path, or `null` if there is none. */

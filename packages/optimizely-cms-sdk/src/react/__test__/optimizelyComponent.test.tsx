@@ -12,17 +12,15 @@ type CardProps = {
   variant?: string;
 };
 
-function Card({ content, displaySettings, variant }: CardProps) {
-  return (
-    <p
-      data-testid='card'
-      data-settings={JSON.stringify(displaySettings ?? null)}
-      data-variant={variant}
-    >
-      {content.title}
-    </p>
-  );
-}
+const Card = ({ content, displaySettings, variant }: CardProps) => (
+  <p
+    data-testid='card'
+    data-settings={JSON.stringify(displaySettings ?? null)}
+    data-variant={variant}
+  >
+    {content.title}
+  </p>
+);
 
 const card = { __typename: 'Card', title: 'Hello' };
 

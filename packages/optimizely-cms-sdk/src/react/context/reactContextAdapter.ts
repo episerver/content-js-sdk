@@ -1,9 +1,14 @@
 import { cache } from 'react';
-import { ContextData, ContextAdapter } from '../../context/baseContext.js';
+import type { ContextData, ContextAdapter } from '../../context/baseContext.js';
 
 // Module-level cache - React.cache() ensures this is request-scoped in server components
 // All calls within the same request share this cached data
 const getContextData = cache((): ContextData => ({}));
+
+function clearContextData(): void {
+  const data = getContextData();
+  for (const key of Object.keys(data)) delete data[key as keyof ContextData];
+}
 
 /**
  * React Context Adapter using React.cache() for request-scoped storage.
@@ -16,22 +21,21 @@ export class ReactContextAdapter implements ContextAdapter {
   /**
    * Initialize context (clears existing data)
    */
-  initializeContext() {
-    const data = getContextData();
-    Object.keys(data).forEach(key => delete data[key as keyof ContextData]);
+  initializeContext(): void {
+    clearContextData();
   }
 
   /**
    * Set a specific piece of context data by key
    */
-  set<K extends keyof ContextData>(key: K, value: ContextData[K]): void {
+  set<TKey extends keyof ContextData>(key: TKey, value: ContextData[TKey]): void {
     getContextData()[key] = value;
   }
 
   /**
    * Get a specific piece of context data by key
    */
-  get<K extends keyof ContextData>(key: K): ContextData[K] | undefined {
+  get<TKey extends keyof ContextData>(key: TKey): ContextData[TKey] | undefined {
     return getContextData()[key];
   }
 
@@ -53,9 +57,6 @@ export class ReactContextAdapter implements ContextAdapter {
    * Clear all context data
    */
   clear(): void {
-    const data = getContextData();
-    Object.keys(data).forEach(key => delete data[key as keyof ContextData]);
+    clearContextData();
   }
 }
-
-export default ReactContextAdapter;

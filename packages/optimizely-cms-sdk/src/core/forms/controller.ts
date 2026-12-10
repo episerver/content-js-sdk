@@ -10,6 +10,7 @@
 
 import { createStore, type ReadableStore, type Store } from '../store.js';
 import { dropShadowedBlanks } from './formData.js';
+import { OptimizelyCoreError } from '../error.js';
 
 export type FormStatus = 'idle' | 'submitting' | 'success' | 'error';
 
@@ -203,6 +204,7 @@ export type FormController = ReadableStore<FormState> & {
   submit(formData: FormData, form?: { reset(): void }): Promise<void>;
 };
 
+/** Creates the framework-agnostic state machine behind a multi-step form */
 export function createFormController(options: FormControllerOptions): FormController {
   const { submission } = options;
   const effects: FormEffects = { ...domEffects, ...options.effects };
@@ -245,6 +247,7 @@ export function createFormController(options: FormControllerOptions): FormContro
     getSnapshot: store.getSnapshot,
     subscribe: store.subscribe,
 
+    // eslint-disable-next-line @typescript-eslint/max-params -- public API
     registerField(name, ref, validate, stepIndex) {
       if (!fieldOrder.has(name)) fieldOrder.set(name, nextOrder++);
       fields.set(name, { ref, validate, stepIndex });
@@ -367,7 +370,9 @@ export function createFormController(options: FormControllerOptions): FormContro
 
           // Thrown rather than branched, so both routes share one failure path.
           if (!response.ok) {
-            throw new Error(`Submission failed with status ${response.status}`);
+            throw new OptimizelyCoreError(
+              `Submission failed with status ${response.status}`,
+            );
           }
         }
 

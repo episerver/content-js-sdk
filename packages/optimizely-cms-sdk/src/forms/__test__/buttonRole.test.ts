@@ -31,7 +31,7 @@ describe('getFormButtonRole', () => {
     ['null', null],
     ['undefined', undefined],
     ['blank', '   '],
-  ])('a %s label is a submit button', (_label, Label) => {
+  ])('a %s label is a submit button', (_, Label) => {
     expect(getFormButtonRole({ Label })).toBe('submit');
   });
 });

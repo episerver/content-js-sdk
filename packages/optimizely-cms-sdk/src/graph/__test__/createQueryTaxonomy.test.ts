@@ -32,7 +32,7 @@ describe('createSingleContentQuery with taxonomy', () => {
       /fragment ItemMetadata on ItemMetadata \{([^}]+)\}/,
     );
     expect(itemMetadataMatch).not.toBeNull();
-    expect(itemMetadataMatch![1]).not.toContain('categories');
+    expect(itemMetadataMatch?.[1]).not.toContain('categories');
   });
 
   test('excludes categories by default (taxonomyEnabled defaults to false)', () => {
@@ -42,7 +42,7 @@ describe('createSingleContentQuery with taxonomy', () => {
       /fragment ItemMetadata on ItemMetadata \{([^}]+)\}/,
     );
     expect(itemMetadataMatch).not.toBeNull();
-    expect(itemMetadataMatch![1]).not.toContain('categories');
+    expect(itemMetadataMatch?.[1]).not.toContain('categories');
   });
 });
 
@@ -61,6 +61,6 @@ describe('createMultipleContentQuery with taxonomy', () => {
       /fragment ItemMetadata on ItemMetadata \{([^}]+)\}/,
     );
     expect(itemMetadataMatch).not.toBeNull();
-    expect(itemMetadataMatch![1]).not.toContain('categories');
+    expect(itemMetadataMatch?.[1]).not.toContain('categories');
   });
 });

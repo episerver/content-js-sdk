@@ -30,19 +30,17 @@ const componentNode = (
     ...extra,
   }) as ExperienceNode;
 
-function CardView({
+const CardView = ({
   content,
   displaySettings,
 }: {
   content: { title: string };
   displaySettings?: object;
-}) {
-  return (
-    <p data-testid='card' data-settings={JSON.stringify(displaySettings ?? null)}>
-      {content.title}
-    </p>
-  );
-}
+}) => (
+  <p data-testid='card' data-settings={JSON.stringify(displaySettings ?? null)}>
+    {content.title}
+  </p>
+);
 const Card = withEditableRoot(CardView);
 
 beforeEach(() => initReactComponentRegistry({ resolver: { Card } }));
@@ -198,9 +196,7 @@ describe('OptimizelyComposition', () => {
   });
 
   test('names the wrapped component after the original', () => {
-    function Named() {
-      return <p />;
-    }
+    const Named = () => <p />;
 
     expect(withEditableRoot(Named).displayName).toBe('withEditableRoot(Named)');
   });

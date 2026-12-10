@@ -51,12 +51,12 @@ export type ComponentRenderItem = RenderItemBase & {
  * `_Column`). A binding is free to prefer its own override and to fall back to
  * something of its own when both are absent.
  */
-export type StructureRenderItem<C> = RenderItemBase & {
+export type StructureRenderItem<TComponent> = RenderItemBase & {
   kind: 'structure';
   nodeType: string;
   index: number;
-  globalComponent: C | undefined;
-  children: GridRenderItem<C>[];
+  globalComponent: TComponent | undefined;
+  children: Array<GridRenderItem<TComponent>>;
 };
 
 /** A node whose content type the CMS did not resolve. */
@@ -65,30 +65,30 @@ export type UnknownRenderItem = RenderItemBase & {
 };
 
 /** What {@linkcode planGridSection} produces, at every depth. */
-export type GridRenderItem<C> = ComponentRenderItem | StructureRenderItem<C>;
+export type GridRenderItem<TComponent> =
+  | ComponentRenderItem
+  | StructureRenderItem<TComponent>;
 
-export type RenderItem<C> = GridRenderItem<C> | UnknownRenderItem;
+export type RenderItem<TComponent> = GridRenderItem<TComponent> | UnknownRenderItem;
 
 /** Whether the item is a component node, which a binding renders inside a wrapper carrying its preview attributes. */
-export function isWrappedComponent<C>(
-  item: RenderItem<C>,
-): item is ComponentRenderItem & { source: 'component' } {
-  return item.kind === 'component' && item.source === 'component';
-}
+export const isWrappedComponent = <TComponent>(
+  item: RenderItem<TComponent>,
+): item is ComponentRenderItem & { source: 'component' } =>
+  item.kind === 'component' && item.source === 'component';
 
 /** Picks the container for a structure item: the binding's override, then the registered `_Row`/`_Column`, then the binding's fallback. */
-export function getStructureContainer<C>(
-  item: StructureRenderItem<C>,
+export const getStructureContainer = <TComponent>(
+  item: StructureRenderItem<TComponent>,
   {
     overrides = {},
     fallbacks = {},
   }: {
-    overrides?: Partial<Record<string, C>>;
-    fallbacks?: Partial<Record<string, C>>;
+    overrides?: Partial<Record<string, TComponent>>;
+    fallbacks?: Partial<Record<string, TComponent>>;
   } = {},
-): C | undefined {
-  return overrides[item.nodeType] ?? item.globalComponent ?? fallbacks[item.nodeType];
-}
+): TComponent | undefined =>
+  overrides[item.nodeType] ?? item.globalComponent ?? fallbacks[item.nodeType];
 
 /** The registry keys used for globally registered row and column components. */
 const GLOBAL_STRUCTURE_NAMES: Record<string, string> = {
@@ -117,10 +117,10 @@ function readNode(node: ExperienceNode) {
  * Structure nodes are rendered as content in their own right here — a section has
  * its own content type and its own component.
  */
-export function planComposition(
+export const planComposition = (
   nodes: ExperienceNode[],
-): (ComponentRenderItem | UnknownRenderItem)[] {
-  return nodes.map(node => {
+): Array<ComponentRenderItem | UnknownRenderItem> =>
+  nodes.map(node => {
     const base = readNode(node);
 
     if (isComponentNode(node)) {
@@ -153,7 +153,6 @@ export function planComposition(
       },
     };
   });
-}
 
 /**
  * Plans a grid section, recursing through rows and columns.
@@ -164,11 +163,11 @@ export function planComposition(
  *
  * @param options.registry Looked up for `_Row` / `_Column` instead of the global registries.
  */
-export function planGridSection<C>(
+export const planGridSection = <TComponent>(
   nodes: ExperienceNode[],
-  options: { registry?: ComponentRegistry<C> } = {},
-): GridRenderItem<C>[] {
-  return nodes.map((node, index) => {
+  options: { registry?: ComponentRegistry<TComponent> } = {},
+): Array<GridRenderItem<TComponent>> =>
+  nodes.map((node, index) => {
     const base = readNode(node);
 
     if (isComponentNode(node)) {
@@ -197,10 +196,12 @@ export function planGridSection<C>(
       // Lazy, so the registry isn't consulted when the binding has its own override
       get globalComponent() {
         return globalName ?
-            resolveComponent<C>(globalName, { tag: base.tag, registry: options.registry })
+            resolveComponent<TComponent>(globalName, {
+              tag: base.tag,
+              registry: options.registry,
+            })
           : undefined;
       },
-      children: planGridSection<C>(node.nodes ?? [], options),
+      children: planGridSection<TComponent>(node.nodes ?? [], options),
     };
   });
-}

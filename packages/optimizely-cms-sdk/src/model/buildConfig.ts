@@ -60,9 +60,9 @@ export type ContentType = {
 export type BuildConfig = {
   components: string[];
   locale: string[];
-  propertyGroups: Array<PropertyGroupType>;
-  applications?: Array<ApplicationsType>;
-  content?: Array<ContentType>;
+  propertyGroups: PropertyGroupType[];
+  applications?: ApplicationsType[];
+  content?: ContentType[];
 };
 
 // Built-in/default property groups that all users get
@@ -75,9 +75,9 @@ export type BuiltInPropertyGroups =
   | 'DynamicBlocks';
 
 // Global registry for custom property group keys - can be augmented per project
-export interface PropertyGroupRegistry {
+export type PropertyGroupRegistry = {
   // Developers can add custom property groups here via module augmentation
-}
+};
 
 // Type that combines built-in groups, registered custom groups
 export type PropertyGroupKey =

@@ -7,10 +7,20 @@ import {
   getFormButtonRole,
   type FormButtonContent,
   type FormButtonLabelOptions,
+  type FormButtonRole,
 } from '../../forms/buttonRole.js';
 
 export type { FormButtonRole } from '../../forms/buttonRole.js';
 export { getFormButtonRole, DEFAULT_STEP_BUTTON_LABELS } from '../../forms/buttonRole.js';
+
+type FormButtonResult = {
+  role: FormButtonRole;
+  isSubmitting: boolean;
+  label: string;
+  buttonProps: ReturnType<typeof buildButtonProps> & {
+    onClick: (() => void) | undefined;
+  };
+};
 
 /**
  * Works out what a form button does and wires it up.
@@ -21,7 +31,7 @@ export { getFormButtonRole, DEFAULT_STEP_BUTTON_LABELS } from '../../forms/butto
 export function useFormButton(
   content: FormButtonContent,
   options: FormButtonLabelOptions = {},
-) {
+): FormButtonResult {
   const { isSubmitting } = useFormSubmission();
   const { nextStep, prevStep } = useFormSteps();
 

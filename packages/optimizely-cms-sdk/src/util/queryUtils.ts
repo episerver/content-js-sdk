@@ -1,27 +1,10 @@
-import {
-  AnyContentType,
-  PermittedTypes,
-  MAIN_BASE_TYPES,
-} from '../model/contentTypes.js';
+import type { AnyProperty } from '../model/properties.js';
+import type { RegistryEntry } from '../model/contentTypeRegistry.js';
 import {
   getAllContentTypes,
   getContentType,
-  getContentTypeByBaseType,
   getRegistryVersion,
-  RegistryEntry,
 } from '../model/contentTypeRegistry.js';
-import {
-  CONTENT_URL_FRAGMENT,
-  DAM_ITEM_SPREADS,
-  getKeyName,
-  isBaseMediaType,
-  isBaseType,
-  stripSourcePrefix,
-} from './baseTypeUtil.js';
-import { AnyProperty } from '../model/properties.js';
-import { checkTypeConstraintIssues } from './fragmentConstraintChecks.js';
-import { createFragment } from '../graph/createQuery.js';
-import { isContract, findExtendingContentTypes } from '../model/index.js';
 import { isFormContentType } from '../model/formContentTypes.js';
 import {
   DEFAULT_MAX_FRAGMENT_THRESHOLD,
@@ -29,46 +12,11 @@ import {
   DEFAULT_COMPOSITION_DEPTH,
   DEFAULT_RICH_TEXT_FORMAT,
 } from '../graph/constants.js';
+import { getKeyName } from './baseTypeUtil.js';
+import { resolveAllowedTypes } from './allowedTypes.js';
 
 /** Which Rich Text representation(s) a query selects. */
 export type RichTextFormat = 'html' | 'json' | 'both';
-
-const getImplementedContracts = (contentType: AnyContentType): RegistryEntry[] => {
-  if (!contentType.extends) return [];
-  return Array.isArray(contentType.extends) ? contentType.extends : [contentType.extends];
-};
-
-const collectContracts = (type: RegistryEntry): string[] =>
-  getImplementedContracts(type as AnyContentType)
-    .filter((c): c is RegistryEntry => isContract(c))
-    .map(c => c.key);
-
-const collectTypesAndContracts = (
-  allowed: (PermittedTypes | AnyContentType)[],
-  rootName: string,
-) => {
-  const typesToInclude = new Set(
-    allowed.map(type => (getKeyName(type) === '_self' ? rootName : getKeyName(type))),
-  );
-
-  const contractsToInclude = new Set<string>();
-
-  allowed.forEach(type => {
-    if (typeof type === 'object' && !isContract(type) && 'extends' in type) {
-      collectContracts(type).forEach(key => contractsToInclude.add(key));
-    } else if (isContract(type)) {
-      findExtendingContentTypes(type)
-        .flatMap(collectContracts)
-        .forEach(contractKey => {
-          if (contractKey !== type.key) {
-            contractsToInclude.add(contractKey);
-          }
-        });
-    }
-  });
-
-  return { typesToInclude, contractsToInclude };
-};
 
 // TYPE DEFINITIONS
 
@@ -192,15 +140,6 @@ export type FragmentInfo = {
   includesDamAssetsFragments: boolean;
 };
 
-export type PropertyHandler = (
-  name: string,
-  property: AnyProperty,
-  rootName: string,
-  suffix: string,
-  visited: Set<string>,
-  ctx: QueryContext,
-) => FragmentInfo;
-
 // CACHING
 
 let allContentTypes: RegistryEntry[] = [];
@@ -221,21 +160,12 @@ export const getCachedContentTypes = (): RegistryEntry[] => {
 /**
  * Refreshes the cached content type definitions.
  */
-export const refreshCache = () => {
+export const refreshCache = (): void => {
   allContentTypes = getAllContentTypes();
   cachedVersion = getRegistryVersion();
 };
 
 // CONTENT TYPE UTILITIES
-
-const allPropertiesAreDisabled = (contentType: RegistryEntry): boolean => {
-  if (!contentType?.properties) return false;
-  const properties = Object.values(contentType.properties);
-  return (
-    properties.length > 0 &&
-    properties.every(property => property?.indexingType === 'disabled')
-  );
-};
 
 /**
  * Checks if a content type is an experience component.
@@ -246,95 +176,6 @@ export const isExperienceComponent = (contentType: RegistryEntry): boolean =>
     'compositionBehaviors' in contentType &&
     (contentType.compositionBehaviors?.length ?? 0) > 0) ||
     (contentType.baseType === '_section' && contentType.properties !== undefined));
-
-// ALLOWED TYPES
-
-const buildSkipSet = (restricted: PermittedTypes[] | undefined): Set<string> =>
-  new Set(
-    restricted?.flatMap(type => {
-      const key = getKeyName(type);
-      return isBaseType(key) ?
-          [key, ...getContentTypeByBaseType(key).map(contentType => contentType.key)]
-        : [key];
-    }) ?? [],
-  );
-
-const shouldIncludeContentType = (
-  contentType: PermittedTypes | AnyContentType,
-  skipSet: Set<string>,
-): boolean => {
-  const key = getKeyName(contentType);
-  if (skipSet.has(key) || MAIN_BASE_TYPES.includes(key as any)) return false;
-
-  const contentTypeObj =
-    typeof contentType === 'object' && 'key' in contentType ?
-      contentType
-    : getContentType(key);
-  if (contentTypeObj && allPropertiesAreDisabled(contentTypeObj)) return false;
-
-  return true;
-};
-
-const expandBaseType = (
-  entry: PermittedTypes | AnyContentType,
-  shouldExpandBaseTypes: boolean,
-): (PermittedTypes | AnyContentType)[] => {
-  const key = getKeyName(entry);
-
-  if (shouldExpandBaseTypes && isBaseType(key))
-    return [...getContentTypeByBaseType(key), entry];
-
-  return [entry];
-};
-
-const expandContract = (
-  entry: PermittedTypes | AnyContentType,
-  expandContracts: boolean = DEFAULT_EXPAND_CONTRACTS,
-): (PermittedTypes | AnyContentType)[] => {
-  if (typeof entry === 'object' && isContract(entry)) {
-    if (!expandContracts) return [entry];
-    const extendingTypes = findExtendingContentTypes(entry);
-    return [entry, ...extendingTypes];
-  }
-
-  return [entry];
-};
-
-const resolveAllowedTypes = (
-  allowed: PermittedTypes[] | undefined,
-  restricted: PermittedTypes[] | undefined,
-  cached: RegistryEntry[],
-  expandContracts: boolean = DEFAULT_EXPAND_CONTRACTS,
-  includeFormTypes: boolean = true,
-): (PermittedTypes | AnyContentType)[] => {
-  const hasWildcard = allowed?.includes('*');
-  const baseline = hasWildcard || !allowed?.length ? cached : allowed;
-  const skipSet = buildSkipSet(restricted);
-  const shouldExpandBaseTypes = !!allowed?.length && !hasWildcard;
-
-  // Types the content model names outright, as opposed to ones pulled in by a
-  // wildcard or a base type. Asking for a form by name always wins.
-  const namedKeys = new Set(
-    (allowed ?? []).filter(entry => entry !== '*').map(entry => getKeyName(entry)),
-  );
-
-  const seen = new Set<string>();
-
-  return baseline
-    .flatMap(entry => expandContract(entry, expandContracts))
-    .flatMap(entry => expandBaseType(entry, shouldExpandBaseTypes))
-    .filter(contentType => {
-      const key = getKeyName(contentType);
-      if (seen.has(key)) return false;
-      // A content area of `['*']` or `['_component']` would otherwise drag every
-      // form type into the query on pages that have no form.
-      if (!includeFormTypes && !namedKeys.has(key) && isFormContentType(key))
-        return false;
-      if (!shouldIncludeContentType(contentType, skipSet)) return false;
-      seen.add(key);
-      return true;
-    });
-};
 
 /**
  * True when a content type can hold an Optimizely Forms container in one of its
@@ -353,14 +194,10 @@ export const contentTypeCanHoldForms = (contentTypeName: string): boolean => {
 
   const propertyHoldsForm = (property: AnyProperty | undefined): boolean => {
     if (!property) return false;
-    if (property.type === 'array') return propertyHoldsForm((property as any).items);
+    if (property.type === 'array') return propertyHoldsForm(property.items);
     if (property.type !== 'content') return false;
 
-    return resolveAllowedTypes(
-      (property as any).allowedTypes,
-      (property as any).restrictedTypes,
-      cached,
-    ).some(entry => {
+    return resolveAllowedTypes(property, { cached }).some(entry => {
       const key = getKeyName(entry);
       return isFormContentType(key) || walk(key);
     });
@@ -379,294 +216,4 @@ export const contentTypeCanHoldForms = (contentTypeName: string): boolean => {
   }
 
   return walk(contentTypeName);
-};
-
-// PROPERTY HANDLERS
-
-const handleComponentProperty: PropertyHandler = (
-  name: string,
-  property: AnyProperty,
-  rootName: string,
-  suffix: string,
-  visited: Set<string>,
-  ctx: QueryContext,
-) => {
-  const key = (property as any).contentType.key;
-
-  const nameInFragment = `${rootName}${suffix}__${name}:${name}`;
-  const fragmentName = `${stripSourcePrefix(key)}Property`;
-  const fields = [`${nameInFragment} { ...${fragmentName} }`];
-  const result = createFragment(key, visited, 'Property', ctx, {
-    includeBaseFragments: false,
-  });
-
-  return {
-    fields,
-    extraFragments: result.fragments,
-    includesDamAssetsFragments: result.includesDamAssetsFragments,
-  };
-};
-
-/** The content types a `content` or `contentReference` property may hold. */
-const resolvePropertyTypes = (
-  property: AnyProperty,
-  ctx: QueryContext,
-): (PermittedTypes | AnyContentType)[] => {
-  const { expandContracts, typeFilter } = ctx;
-  const contentTypeKey = (property as any).contentType;
-  const allowedTypes = contentTypeKey ? [contentTypeKey] : (property as any).allowedTypes;
-  const resolved = resolveAllowedTypes(
-    allowedTypes,
-    (property as any).restrictedTypes,
-    getCachedContentTypes(),
-    expandContracts,
-    ctx.formsEnabled,
-  );
-
-  return typeFilter ? resolved.filter(type => typeFilter(getKeyName(type))) : resolved;
-};
-
-/**
- * The fragment spreads selecting every allowed type, plus their fragments.
- *
- * A spread is emitted even when it names a fragment that is still being built,
- * so a self-referencing content type produces a cyclic fragment
- * (`fragment A on A { children { ...A } }`). Optimizely Graph supports these and
- * resolves them as deep as the indexed data goes:
- * https://docs.optimizely.com/graph/docs/recursive-queries#circular-referenced-queries-cyclic-fragments
- * Generation itself still terminates, because `visited` builds each fragment once.
- */
-const buildTypeSpreads = (
-  allowed: (PermittedTypes | AnyContentType)[],
-  rootName: string,
-  visited: Set<string>,
-  ctx: QueryContext,
-) => {
-  const { typesToInclude, contractsToInclude } = collectTypesAndContracts(
-    allowed,
-    rootName,
-  );
-
-  const createFragmentFor = (key: string) => {
-    return createFragment(key, visited, '', ctx, { includeBaseFragments: true });
-  };
-
-  let includesDamAssetsFragments = false;
-  const extraFragments: string[] = [];
-  const subfields = ['__typename'];
-
-  typesToInclude.forEach(key => {
-    const strippedKey = stripSourcePrefix(key);
-    const result = createFragmentFor(key);
-    includesDamAssetsFragments =
-      includesDamAssetsFragments || result.includesDamAssetsFragments;
-    extraFragments.push(...result.fragments);
-    subfields.push(`...${strippedKey}`);
-  });
-
-  contractsToInclude.forEach(contractKey => {
-    const strippedKey = stripSourcePrefix(contractKey);
-    const result = createFragmentFor(contractKey);
-    includesDamAssetsFragments =
-      includesDamAssetsFragments || result.includesDamAssetsFragments;
-    extraFragments.push(...result.fragments);
-    subfields.push(`...${strippedKey}`);
-  });
-
-  return {
-    subfields: [...new Set(subfields)].join(' '),
-    extraFragments,
-    includesDamAssetsFragments,
-  };
-};
-
-const handleContentProperty: PropertyHandler = (
-  name: string,
-  property: AnyProperty,
-  rootName: string,
-  suffix: string,
-  visited: Set<string>,
-  ctx: QueryContext,
-) => {
-  const { subfields, extraFragments, includesDamAssetsFragments } = buildTypeSpreads(
-    resolvePropertyTypes(property, ctx),
-    rootName,
-    visited,
-    ctx,
-  );
-
-  return {
-    fields: [`${rootName}${suffix}__${name}:${name} { ${subfields} }`],
-    extraFragments,
-    includesDamAssetsFragments,
-  };
-};
-
-const RICH_TEXT_SELECTION: Record<RichTextFormat, string> = {
-  html: 'html',
-  json: 'json',
-  both: 'html, json',
-};
-
-const handleRichTextProperty: PropertyHandler = (
-  name: string,
-  _property: AnyProperty,
-  rootName: string,
-  suffix: string,
-  _visited: Set<string>,
-  ctx: QueryContext,
-) => ({
-  fields: [
-    `${rootName}${suffix}__${name}:${name} { ${RICH_TEXT_SELECTION[ctx.richTextFormat]} }`,
-  ],
-  extraFragments: [],
-  includesDamAssetsFragments: false,
-});
-
-const handleUrlProperty: PropertyHandler = (
-  name: string,
-  _property: AnyProperty,
-  rootName: string,
-  suffix: string,
-  _visited: Set<string>,
-  _ctx: QueryContext,
-) => ({
-  fields: [`${rootName}${suffix}__${name}:${name} { ...ContentUrl }`],
-  extraFragments: [CONTENT_URL_FRAGMENT],
-  includesDamAssetsFragments: false,
-});
-
-const handleLinkProperty: PropertyHandler = (
-  name: string,
-  _property: AnyProperty,
-  rootName: string,
-  suffix: string,
-  _visited: Set<string>,
-  _ctx: QueryContext,
-) => ({
-  fields: [
-    `${rootName}${suffix}__${name}:${name} { text title target url { ...ContentUrl }}`,
-  ],
-  extraFragments: [CONTENT_URL_FRAGMENT],
-  includesDamAssetsFragments: false,
-});
-
-/** True for a media content type, or for a media base type such as `_image`. */
-const isMediaType = (type: PermittedTypes | AnyContentType): boolean => {
-  const key = getKeyName(type);
-  if (isBaseMediaType(key)) return true;
-
-  const contentType = typeof type === 'object' ? type : getContentType(key);
-  return (
-    !!contentType &&
-    'baseType' in contentType &&
-    isBaseMediaType(contentType.baseType as string)
-  );
-};
-
-const handleContentReferenceProperty: PropertyHandler = (
-  name: string,
-  property: AnyProperty,
-  rootName: string,
-  _suffix: string,
-  visited: Set<string>,
-  ctx: QueryContext,
-) => {
-  const { damEnabled } = ctx;
-
-  // Resolves `item` for references to media, leaving other references at key and url.
-  const mediaTypes = resolvePropertyTypes(property, ctx).filter(isMediaType);
-  const media =
-    mediaTypes.length ? buildTypeSpreads(mediaTypes, rootName, visited, ctx) : undefined;
-
-  const itemSpreads = [
-    ...(damEnabled ? DAM_ITEM_SPREADS : []),
-    ...(media ? media.subfields.split(' ') : []),
-  ];
-  const itemField =
-    itemSpreads.length ?
-      ` item { ${[...new Set(['__typename', ...itemSpreads])].join(' ')} }`
-    : '';
-
-  return {
-    fields: [`${name} { key url { ...ContentUrl }${itemField} }`],
-    extraFragments: [CONTENT_URL_FRAGMENT, ...(media?.extraFragments ?? [])],
-    includesDamAssetsFragments: damEnabled || !!media?.includesDamAssetsFragments,
-  };
-};
-
-const handleArrayProperty: PropertyHandler = (
-  name: string,
-  property: AnyProperty,
-  rootName: string,
-  suffix: string,
-  visited: Set<string>,
-  ctx: QueryContext,
-) => {
-  return convertProperty(name, (property as any).items, rootName, suffix, visited, ctx);
-};
-
-const handleScalarProperty: PropertyHandler = (
-  name: string,
-  _property: AnyProperty,
-  rootName: string,
-  suffix: string,
-  _visited: Set<string>,
-  _ctx: QueryContext,
-) => ({
-  fields: [`${rootName}${suffix}__${name}:${name}`],
-  extraFragments: [],
-  includesDamAssetsFragments: false,
-});
-
-const PROPERTY_HANDLERS: Record<string, PropertyHandler> = {
-  component: handleComponentProperty,
-  content: handleContentProperty,
-  richText: handleRichTextProperty,
-  url: handleUrlProperty,
-  link: handleLinkProperty,
-  contentReference: handleContentReferenceProperty,
-  array: handleArrayProperty,
-};
-
-// PROPERTY CONVERSION
-
-const convertPropertyField: PropertyHandler = (
-  name: string,
-  property: AnyProperty,
-  rootName: string,
-  suffix: string,
-  visited: Set<string>,
-  ctx: QueryContext = createQueryContext(),
-) => {
-  const handler = PROPERTY_HANDLERS[property.type] ?? handleScalarProperty;
-
-  const result = handler(name, property, rootName, suffix, visited, ctx);
-
-  return {
-    ...result,
-    extraFragments: [...new Set(result.extraFragments)],
-  };
-};
-
-/**
- * Converts a property definition into GraphQL fields and fragments.
- */
-export const convertProperty: PropertyHandler = (
-  name: string,
-  property: AnyProperty,
-  rootName: string,
-  suffix: string,
-  visited: Set<string>,
-  ctx: QueryContext = createQueryContext(),
-) => {
-  // Remove the namespace prefix (e.g. `graph:`) from rootName so field aliases
-  // (`{rootName}__{field}`) match the GraphQL __typename, which has no prefix.
-  rootName = stripSourcePrefix(rootName);
-  const { maxThreshold } = ctx;
-  const result = convertPropertyField(name, property, rootName, suffix, visited, ctx);
-
-  checkTypeConstraintIssues(rootName, property, result, maxThreshold);
-
-  return result;
 };

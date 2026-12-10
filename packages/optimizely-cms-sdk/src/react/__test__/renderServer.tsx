@@ -14,26 +14,26 @@ async function resolveServerTree(
 
   if (Array.isArray(awaited)) return Promise.all(awaited.map(resolveServerTree));
   if (!isValidElement<{ children?: ReactNode }>(awaited)) return awaited;
-  if (typeof awaited.type === 'function' && !awaited.type.prototype?.isReactComponent)
+  if (typeof awaited.type === 'function' && !awaited.type.prototype?.isReactComponent) {
     return withKey(
       awaited.key,
       await resolveServerTree((awaited.type as ServerComponent)(awaited.props)),
     );
+  }
 
   const { children } = awaited.props;
   if (children === undefined) return awaited;
-  if (Array.isArray(children))
+  if (Array.isArray(children)) {
     return cloneElement(
       awaited,
       undefined,
       ...(await Promise.all(children.map(resolveServerTree))),
     );
+  }
   return cloneElement(awaited, undefined, await resolveServerTree(children));
 }
 
 /** Renders a tree containing async server components by resolving them first. */
-export async function renderServer(
+export const renderServer = async (
   node: ReactNode | Promise<ReactNode>,
-): Promise<RenderResult> {
-  return render(<>{await resolveServerTree(node)}</>);
-}
+): Promise<RenderResult> => render(<>{await resolveServerTree(node)}</>);

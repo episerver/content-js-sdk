@@ -38,7 +38,7 @@ const shapes = {
   },
 };
 
-describe.each(Object.entries(shapes))('%s', (_label, property) => {
+describe.each(Object.entries(shapes))('%s', (_, property) => {
   test('honours expandContracts', () => {
     const collapsed = pageFragmentsFor(property, { expandContracts: false });
     const expanded = pageFragmentsFor(property, { expandContracts: true });

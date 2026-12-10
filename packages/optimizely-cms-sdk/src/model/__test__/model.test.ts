@@ -116,19 +116,19 @@ describe('type guards', () => {
     ['isContentType', isContentType, Article],
     ['isContract', isContract, Seo],
     ['isDisplayTemplate', isDisplayTemplate, Card],
-  ])('%s recognises only its own kind', (_name, guard, own) => {
+  ])('%s recognises only its own kind', (_, guard, own) => {
     const others = [Article, Seo, Card].filter(it => it !== own);
 
     expect(guard(own)).toBe(true);
-    others.forEach(other => expect(guard(other)).toBe(false));
-    nonObjects.forEach(value => expect(guard(value)).toBe(false));
+    for (const other of others) expect(guard(other)).toBe(false);
+    for (const value of nonObjects) expect(guard(value)).toBe(false);
   });
 
   test.each([
     ['isContentType', isContentType, 'contentType'],
     ['isContract', isContract, 'contract'],
     ['isDisplayTemplate', isDisplayTemplate, 'displayTemplate'],
-  ])('%s needs a key as well as the tag', (_name, guard, tag) => {
+  ])('%s needs a key as well as the tag', (_, guard, tag) => {
     expect(guard({ __type: tag })).toBe(false);
     expect(guard({ __type: tag, key: 'x' })).toBe(true);
   });

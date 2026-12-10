@@ -44,7 +44,8 @@ const resolvedForm = (key: string, nodes: unknown[] = STEPS) => ({
   },
 });
 
-const isFormKey = (key: unknown) => typeof key === 'string' && /^form-\d$/.test(key);
+const isFormKey = (key: unknown): key is string =>
+  typeof key === 'string' && /^form-\d$/.test(key);
 
 let client: GraphClient;
 
@@ -81,7 +82,7 @@ describe('a form reached through a content area', () => {
   test('has its steps filled in', async () => {
     stubPage([nestedForm()]);
 
-    const page: any = await client.getContent({ key: 'page-1' });
+    const page = await client.getContent({ key: 'page-1' });
 
     expect(page.extras[0].nodes).toEqual(STEPS);
   });
@@ -118,7 +119,7 @@ describe('the same shared form referenced twice', () => {
   test('still fills in every reference', async () => {
     stubPage([nestedForm(), nestedForm()]);
 
-    const page: any = await client.getContent({ key: 'page-1' });
+    const page = await client.getContent({ key: 'page-1' });
 
     expect(page.extras[0].nodes).toEqual(STEPS);
     expect(page.extras[1].nodes).toEqual(STEPS);
@@ -131,12 +132,14 @@ describe('the cost of filling forms in', () => {
   test('spends one metadata request no matter how many forms there are', async () => {
     const request = stubPage(['form-0', 'form-1', 'form-2'].map(nestedForm));
 
-    const page: any = await client.getContent({ key: 'page-1' });
+    const page = await client.getContent({ key: 'page-1' });
 
     expect(request.mock.calls.filter(isMetadataCall)).toHaveLength(1);
     // One page query, three form fetches, one metadata.
     expect(request.mock.calls).toHaveLength(5);
-    expect(page.extras.every((extra: any) => extra.nodes?.length === 1)).toBe(true);
+    expect(
+      page.extras.every((extra: { nodes?: unknown[] }) => extra.nodes?.length === 1),
+    ).toBe(true);
   });
 });
 
@@ -146,7 +149,7 @@ describe('a form whose steps already arrived', () => {
   test('is not fetched again', async () => {
     const request = stubForm(STEPS);
 
-    const form: any = await client.getContent({ key: 'form-1' });
+    const form = await client.getContent({ key: 'form-1' });
 
     expect(form.nodes).toEqual(STEPS);
     expect(request.mock.calls).toHaveLength(2);
@@ -157,7 +160,7 @@ describe('a form whose steps already arrived', () => {
   test('an empty form is not mistaken for an unresolved one', async () => {
     const request = stubForm([]);
 
-    const form: any = await client.getContent({ key: 'form-1' });
+    const form = await client.getContent({ key: 'form-1' });
 
     expect(form.nodes).toEqual([]);
     expect(request.mock.calls).toHaveLength(2);

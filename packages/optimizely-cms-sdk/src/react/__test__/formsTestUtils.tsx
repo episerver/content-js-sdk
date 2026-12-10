@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { render, type RenderResult } from '@testing-library/react';
-import FormWrapper, {
+import {
+  FormWrapper,
   useFormSteps,
   type FormSubmitHandler,
 } from '../forms/FormWrapper.js';

@@ -14,17 +14,16 @@ const effects = () => ({
 const addField = (
   controller: FormController,
   name: string,
-  valid: boolean,
-  stepIndex?: number,
-) => controller.registerField(name, null, () => valid, stepIndex);
+  { isValid, stepIndex }: { isValid: boolean; stepIndex?: number },
+) => controller.registerField(name, null, () => isValid, stepIndex);
 
 describe('validation', () => {
   test('validateAllFields reports the failures in page order', () => {
     const controller = createFormController({ submission: createSubmissionStore() });
 
-    addField(controller, 'first', false);
-    addField(controller, 'second', true);
-    addField(controller, 'third', false);
+    addField(controller, 'first', { isValid: false });
+    addField(controller, 'second', { isValid: true });
+    addField(controller, 'third', { isValid: false });
 
     expect(controller.validateAllFields()).toEqual(['first', 'third']);
   });
@@ -32,12 +31,12 @@ describe('validation', () => {
   test('re-registering a field does not move it in page order', () => {
     const controller = createFormController({ submission: createSubmissionStore() });
 
-    addField(controller, 'first', false);
-    addField(controller, 'second', false);
+    addField(controller, 'first', { isValid: false });
+    addField(controller, 'second', { isValid: false });
 
     // What a field does on every validity flip: unregister, then register again.
     controller.unregisterField('first');
-    addField(controller, 'first', false);
+    addField(controller, 'first', { isValid: false });
 
     expect(controller.validateAllFields()).toEqual(['first', 'second']);
   });
@@ -45,8 +44,8 @@ describe('validation', () => {
   test('a stepIndex restricts validation to that step', () => {
     const controller = createFormController({ submission: createSubmissionStore() });
 
-    addField(controller, 'onFirst', false, 0);
-    addField(controller, 'onSecond', false, 1);
+    addField(controller, 'onFirst', { isValid: false, stepIndex: 0 });
+    addField(controller, 'onSecond', { isValid: false, stepIndex: 1 });
 
     expect(controller.validateAllFields({ stepIndex: 0 })).toEqual(['onFirst']);
     expect(controller.validateAllFields()).toEqual(['onFirst', 'onSecond']);
@@ -80,8 +79,8 @@ describe('steps', () => {
       effects: effects(),
     });
 
-    addField(controller, 'onFirst', true, 0);
-    addField(controller, 'onSecond', false, 1);
+    addField(controller, 'onFirst', { isValid: true, stepIndex: 0 });
+    addField(controller, 'onSecond', { isValid: false, stepIndex: 1 });
 
     controller.nextStep();
 
@@ -96,7 +95,7 @@ describe('steps', () => {
       effects: effects(),
     });
 
-    addField(controller, 'onFirst', false, 0);
+    addField(controller, 'onFirst', { isValid: false, stepIndex: 0 });
     controller.nextStep();
 
     expect(controller.getSnapshot().currentStepIndex).toBe(0);
@@ -340,7 +339,7 @@ describe('submit', () => {
       effects: effects(),
     });
 
-    addField(controller, 'onSecond', false, 1);
+    addField(controller, 'onSecond', { isValid: false, stepIndex: 1 });
     await controller.submit(new FormData());
 
     expect(fetchMock).not.toHaveBeenCalled();
@@ -404,6 +403,7 @@ describe('submit', () => {
     const controller = createFormController({
       submission,
       submitHandler: async () => {
+        // eslint-disable-next-line @typescript-eslint/only-throw-error -- the case under test
         throw 'The service is down';
       },
       effects: effects(),
@@ -506,7 +506,7 @@ describe('submit', () => {
     await controller.submit(new FormData());
     expect(formEffects.scrollToElementId).toHaveBeenCalledWith('form-alert');
 
-    addField(controller, 'email', false);
+    addField(controller, 'email', { isValid: false });
     await controller.submit(new FormData());
     expect(formEffects.scrollToElementId).toHaveBeenCalledWith('form-top');
   });

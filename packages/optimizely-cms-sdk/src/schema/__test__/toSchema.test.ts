@@ -362,24 +362,24 @@ describe('toSchema', () => {
 
   describe('component properties', () => {
     it('should validate nested component', () => {
-      const ButtonCT = contentType({
+      const ButtonContentType = contentType({
         key: 'Button',
         baseType: '_component',
         displayName: 'Button',
         properties: { label: { type: 'string' } },
       });
 
-      const HeroCT = contentType({
+      const HeroContentType = contentType({
         key: 'Hero',
         baseType: '_component',
         displayName: 'Hero',
         properties: {
           title: { type: 'string' },
-          cta: { type: 'component', contentType: ButtonCT },
+          cta: { type: 'component', contentType: ButtonContentType },
         },
       });
 
-      const schema = toSchema(HeroCT);
+      const schema = toSchema(HeroContentType);
       const result = schema.safeParse({
         ...validBase,
         title: 'Welcome',
@@ -389,25 +389,25 @@ describe('toSchema', () => {
     });
 
     it('should handle component with string key reference via registry', () => {
-      const BannerCT = contentType({
+      const BannerContentType = contentType({
         key: 'Banner',
         baseType: '_component',
         displayName: 'Banner',
         properties: { text: { type: 'string' } },
       });
 
-      initContentTypeRegistry([BannerCT]);
+      initContentTypeRegistry([BannerContentType]);
 
-      const PageCT = contentType({
+      const PageContentType = contentType({
         key: 'PageWithBanner',
         baseType: '_page',
         displayName: 'Page',
         properties: {
-          banner: { type: 'component', contentType: 'Banner' as any },
+          banner: { type: 'component', contentType: 'Banner' as never },
         },
       });
 
-      const schema = toSchema(PageCT);
+      const schema = toSchema(PageContentType);
       const result = schema.safeParse({
         ...validBase,
         banner: { text: 'Hello' },

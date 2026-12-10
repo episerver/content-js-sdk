@@ -60,8 +60,10 @@ describe('validateField', () => {
       ['example.com', 'not a url'],
     ],
   ])('%s', (type, valid, invalid) => {
-    valid.forEach(value => expect(passes(value, validator(type)), value).toBe(true));
-    invalid.forEach(value => expect(passes(value, validator(type)), value).toBe(false));
+    const passesType = (value: string) => passes(value, validator(type));
+
+    for (const value of valid) expect(passesType(value), value).toBe(true);
+    for (const value of invalid) expect(passesType(value), value).toBe(false);
   });
 
   describe('RegularExpressionValidator', () => {
@@ -218,7 +220,7 @@ describe('getSelectionOptions', () => {
     ['JSON that is not an array', '{"label":"Red"}'],
     ['a missing value', undefined],
     ['a number', 3],
-  ])('returns an empty list for %s', (_label, value) => {
+  ])('returns an empty list for %s', (_, value) => {
     expect(getSelectionOptions({ Options: value })).toEqual([]);
   });
 });

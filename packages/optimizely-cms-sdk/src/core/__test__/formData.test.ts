@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { dropShadowedBlanks } from '../forms/formData.js';
 
-const formData = (entries: [string, string][]) => {
+const formData = (entries: Array<[string, string]>) => {
   const data = new FormData();
-  entries.forEach(([name, value]) => data.append(name, value));
+  for (const [name, value] of entries) data.append(name, value);
   return data;
 };
 

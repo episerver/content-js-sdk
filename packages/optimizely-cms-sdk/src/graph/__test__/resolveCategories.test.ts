@@ -2,7 +2,7 @@ import { describe, expect, test, beforeEach } from 'vitest';
 import { GraphClient } from '../index.js';
 import { contentType, initContentTypeRegistry } from '../../model/index.js';
 import { refreshCache } from '../../util/queryUtils.js';
-import { clearTaxonomyCache } from '../operations.js';
+import { clearTaxonomyCache } from '../taxonomy.js';
 import { type GraphRequestSpy, metadataResponse, stubGraph } from './helpers.js';
 
 const PageType = contentType({
@@ -20,7 +20,7 @@ type TermMetadata = {
   description?: string | null;
   taxonomy?: string | null;
   usage?: string | null;
-  parent?: any;
+  parent?: unknown;
 };
 
 let client: GraphClient;
@@ -60,7 +60,8 @@ function stubTaxonomy(options: {
 const taxonomyCalls = () =>
   mockRequest.mock.calls.filter(call => String(call[0]).includes('ResolveTaxonomyTerms'));
 
-const pathKeys = (term: { path: { key: string }[] }) => term.path.map(entry => entry.key);
+const pathKeys = (term: { path: Array<{ key: string }> }) =>
+  term.path.map(entry => entry.key);
 
 beforeEach(() => {
   initContentTypeRegistry([PageType]);
@@ -93,7 +94,7 @@ describe('resolveTaxonomy: true', () => {
       ],
     });
 
-    const result: any = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
+    const result = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
 
     expect(result._metadata.resolvedCategories).toEqual([
       {
@@ -141,7 +142,7 @@ describe('resolveTaxonomy: true', () => {
       ],
     });
 
-    const result: any = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
+    const result = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
 
     expect(result._metadata.resolvedCategories).toHaveLength(2);
     expect(result._metadata.resolvedCategories[0].key).toBe('term-b');
@@ -154,7 +155,7 @@ describe('resolveTaxonomy: true', () => {
       taxonomyTerms: [],
     });
 
-    const result: any = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
+    const result = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
 
     expect(result._metadata.resolvedCategories).toEqual([
       {
@@ -185,7 +186,7 @@ describe('resolveTaxonomy: true', () => {
       taxonomyTerms: [],
     });
 
-    const result: any = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
+    const result = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
 
     expect(result._metadata.resolvedCategories).toEqual([]);
   });
@@ -196,7 +197,7 @@ describe('resolveTaxonomy: true', () => {
       taxonomyQueryFails: true,
     });
 
-    const result: any = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
+    const result = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
 
     expect(result._metadata.resolvedCategories).toBeUndefined();
   });
@@ -207,7 +208,7 @@ describe('resolveTaxonomy: true', () => {
       taxonomyTerms: [{ key: 'term-root', displayName: 'Root Category', parent: null }],
     });
 
-    const result: any = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
+    const result = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
 
     expect(result._metadata.resolvedCategories[0].path).toEqual([
       {
@@ -231,7 +232,7 @@ describe('category keys', () => {
       },
     });
 
-    const result: any = await client.getContent({ key: 'a' });
+    const result = await client.getContent({ key: 'a' });
 
     expect(result._metadata.categories).toEqual(['term-a']);
     expect(result).not.toHaveProperty('itemMetadata');
@@ -243,7 +244,7 @@ describe('category keys', () => {
       taxonomyTerms: [{ key: 'term-a', displayName: 'A', parent: null }],
     });
 
-    const result: any = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
+    const result = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
 
     expect(result._metadata.categories).toEqual(['term-a']);
     expect(taxonomyCalls()[0][1]).toEqual({ keys: ['term-a'], locale: 'en' });
@@ -270,7 +271,7 @@ describe('ancestor resolution', () => {
       ],
     });
 
-    const result: any = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
+    const result = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
 
     expect(taxonomyCalls().map(call => call[1].keys)).toEqual([
       ['term-c'],
@@ -299,7 +300,7 @@ describe('ancestor resolution', () => {
       ],
     });
 
-    const result: any = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
+    const result = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
 
     expect(taxonomyCalls()).toHaveLength(2);
     expect(pathKeys(result._metadata.resolvedCategories[0])).toEqual([
@@ -324,7 +325,7 @@ describe('ancestor resolution', () => {
       ],
     });
 
-    const result: any = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
+    const result = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
 
     expect(pathKeys(result._metadata.resolvedCategories[0])).toEqual([
       'term-b',
@@ -340,7 +341,7 @@ describe('ancestor resolution', () => {
     }));
     stubTaxonomy({ categories: ['term-0'], taxonomyTerms: chain });
 
-    const result: any = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
+    const result = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
     const path = pathKeys(result._metadata.resolvedCategories[0]);
 
     expect(taxonomyCalls()).toHaveLength(20);
@@ -356,7 +357,7 @@ describe('ancestor resolution', () => {
     }));
     stubTaxonomy({ categories: terms.map(term => term.key), taxonomyTerms: terms });
 
-    const result: any = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
+    const result = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
 
     expect(taxonomyCalls().map(call => call[1].keys.length)).toEqual([100, 50]);
     expect(result._metadata.resolvedCategories).toHaveLength(150);
@@ -374,7 +375,7 @@ describe('resolveTaxonomy: false (default)', () => {
       taxonomyTerms: [{ key: 'term-a', displayName: 'A' }],
     });
 
-    const result: any = await client.getContent({ key: 'a' });
+    const result = await client.getContent({ key: 'a' });
 
     expect(result._metadata.categories).toEqual(['term-a']);
     expect(result._metadata.resolvedCategories).toBeUndefined();
@@ -402,7 +403,7 @@ describe('resolveTaxonomy with taxonomy disabled', () => {
       },
     });
 
-    const result: any = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
+    const result = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
 
     expect(result._metadata.categories).toBeUndefined();
     expect(result._metadata.resolvedCategories).toBeUndefined();
@@ -436,7 +437,7 @@ describe('taxonomy term caching', () => {
       taxonomyTerms: [{ key: 'term-b', displayName: 'B', parent: null }],
     });
 
-    const result: any = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
+    const result = await client.getContent({ key: 'a' }, { resolveTaxonomy: true });
 
     expect(taxonomyCalls().map(call => call[1])).toEqual([
       { keys: ['term-b'], locale: 'en' },

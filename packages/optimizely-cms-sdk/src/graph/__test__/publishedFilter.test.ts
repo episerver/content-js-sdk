@@ -62,11 +62,11 @@ describe('by default', () => {
     ['getContent', () => client.getContent({ key: 'a' })],
     ['getPath', () => client.getPath({ key: 'a' })],
     ['getItems', () => client.getItems({ key: 'a' })],
-  ])('%s filters every query it sends', async (_name, run) => {
+  ])('%s filters every query it sends', async (_, run) => {
     await run();
 
     expect(sentQueries().length).toBeGreaterThan(0);
-    sentQueries().forEach(query => expect(query).toContain(PUBLISHED));
+    for (const query of sentQueries()) expect(query).toContain(PUBLISHED);
   });
 
   // The identity filter is `_or`-shaped for a path, so the two have to be combined.
@@ -82,7 +82,7 @@ describe('opting out', () => {
   test('per request', async () => {
     await client.getContentByPath('/news/', { publishedOnly: false });
 
-    sentQueries().forEach(query => expect(query).not.toContain(PUBLISHED));
+    for (const query of sentQueries()) expect(query).not.toContain(PUBLISHED);
   });
 
   test('per client', async () => {
@@ -91,7 +91,7 @@ describe('opting out', () => {
 
     await draftClient.getContentByPath('/news/');
 
-    sentQueries().forEach(query => expect(query).not.toContain(PUBLISHED));
+    for (const query of sentQueries()) expect(query).not.toContain(PUBLISHED);
   });
 });
 
@@ -106,19 +106,19 @@ describe('requests for a specific version', () => {
       loc: 'en',
     });
 
-    sentQueries().forEach(query => expect(query).not.toContain(PUBLISHED));
+    for (const query of sentQueries()) expect(query).not.toContain(PUBLISHED);
   });
 
   test('a reference pinning a version is not filtered', async () => {
     await client.getContent({ key: 'a', version: '3' });
 
-    sentQueries().forEach(query => expect(query).not.toContain(PUBLISHED));
+    for (const query of sentQueries()) expect(query).not.toContain(PUBLISHED);
   });
 
   test('the same reference without a version is', async () => {
     await client.getContent({ key: 'a' });
 
-    sentQueries().forEach(query => expect(query).toContain(PUBLISHED));
+    for (const query of sentQueries()) expect(query).toContain(PUBLISHED);
   });
 });
 

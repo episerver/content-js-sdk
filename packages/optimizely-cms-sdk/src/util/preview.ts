@@ -11,8 +11,9 @@ const TOKEN_PATTERN = /preview_token=[^&\s,]*/g;
  */
 export const withPreviewToken = (url: string, previewToken?: string): string => {
   if (!url || !previewToken || previewToken.trim() === '') return url;
-  if (TOKEN_PARAM.test(url))
+  if (TOKEN_PARAM.test(url)) {
     return url.replace(TOKEN_PARAM, `$1preview_token=${previewToken}`);
+  }
 
   const separator = url.includes('?') ? '&' : '?';
   return `${url}${separator}preview_token=${previewToken}`;

@@ -9,6 +9,7 @@ import {
 } from './filters.js';
 import { isFormContentType } from '../model/formContentTypes.js';
 import { getCachedContentTypes } from '../util/queryUtils.js';
+import { isRecord } from '../util/general.js';
 import type { PreviewContext } from '../infer.js';
 
 // METADATA QUERY
@@ -60,9 +61,11 @@ const METADATA_OP_NAMES: Record<FilterShape, string> = {
 /** The content type, DAM and forms probe for one piece of content. */
 export function getMetadataQuery(
   shape: FilterShape,
-  variationMode: VariationMode = 'none',
-  withForms: boolean = false,
-  publishedOnly: boolean = false,
+  {
+    variationMode = 'none',
+    withForms = false,
+    publishedOnly = false,
+  }: { variationMode?: VariationMode; withForms?: boolean; publishedOnly?: boolean } = {},
 ): string {
   const varDecls = getFilterVarDecls(shape);
   const variationVars = getVariationVarDecls(variationMode);
@@ -123,10 +126,29 @@ export const hasOwnSectionTypes = (): boolean =>
 /** Content type key of the section Optimizely Forms uses for a form. */
 export const FORM_CONTAINER_TYPE = 'OptiFormsContainerData';
 
+/** A form container in a response, as far as it is read here. */
+export type FormContainer = Record<string, unknown> & {
+  _metadata: { key: string; version?: string; locale?: string };
+};
+
+const metadataOf = (value: Record<string, unknown>): Record<string, unknown> =>
+  isRecord(value._metadata) ? value._metadata : {};
+
+const metadataTypes = (value: Record<string, unknown>): unknown[] => {
+  const { types } = metadataOf(value);
+  return Array.isArray(types) ? types : [];
+};
+
 /** True for a form container anywhere in a response. */
-const isFormContainer = (value: any): boolean =>
-  value?.__typename === FORM_CONTAINER_TYPE ||
-  value?._metadata?.types?.includes?.(FORM_CONTAINER_TYPE) === true;
+const isFormContainer = (value: Record<string, unknown>): boolean =>
+  value.__typename === FORM_CONTAINER_TYPE ||
+  metadataTypes(value).includes(FORM_CONTAINER_TYPE);
+
+const isUnresolvedForm = (value: Record<string, unknown>): value is FormContainer =>
+  !Array.isArray(value) &&
+  isFormContainer(value) &&
+  !Array.isArray(value.nodes) &&
+  !!metadataOf(value).key;
 
 /**
  * Collects the form containers in a response whose steps did not arrive.
@@ -138,24 +160,14 @@ const isFormContainer = (value: any): boolean =>
  * genuinely has no steps still gets `nodes: []` and is not collected here.
  */
 export function findUnresolvedForms(
-  value: any,
-  found: any[] = [],
-  seen = new Set(),
-): any[] {
-  if (typeof value !== 'object' || value === null || seen.has(value)) return found;
+  value: unknown,
+  seen = new Set<unknown>(),
+): FormContainer[] {
+  if (!isRecord(value) || seen.has(value)) return [];
   seen.add(value);
 
-  if (Array.isArray(value)) {
-    value.forEach(entry => findUnresolvedForms(entry, found, seen));
-    return found;
-  }
-
-  if (isFormContainer(value) && !Array.isArray(value.nodes) && value._metadata?.key) {
-    found.push(value);
-  }
-
-  Object.values(value).forEach(entry => findUnresolvedForms(entry, found, seen));
-  return found;
+  const nested = Object.values(value).flatMap(entry => findUnresolvedForms(entry, seen));
+  return isUnresolvedForm(value) ? [value, ...nested] : nested;
 }
 
 // LINKS AND ITEMS QUERIES
@@ -208,8 +220,10 @@ query ${opName}(${allVars}) {
 export function getItemsQuery(
   opName: string,
   shape: FilterShape,
-  publishedOnly = false,
-  orderByClause?: string,
+  {
+    publishedOnly = false,
+    orderByClause,
+  }: { publishedOnly?: boolean; orderByClause?: string } = {},
 ): string {
   const allVars = getFilterVarDecls(shape);
   const whereClause = getFilterWhereClause(shape, publishedOnly);
@@ -267,52 +281,32 @@ export type GetLinksResponse = {
  * Note: this function is exported only on this level for testing purposes.
  * It should not be exported in the user-facing API
  */
-export function removeTypePrefix(obj: any): any {
-  if (Array.isArray(obj)) {
-    return obj.map(removeTypePrefix);
-  }
+export function removeTypePrefix(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(removeTypePrefix);
+  if (!isRecord(value)) return value;
 
-  if (typeof obj === 'object' && obj !== null) {
-    const obj2: Record<string, any> = {};
-    if ('__typename' in obj && typeof obj.__typename === 'string') {
-      // Get all types from metadata (includes contracts/interfaces)
-      const types = obj._metadata?.types || [obj.__typename];
-
-      for (const k in obj) {
-        // skip prefix check for keys without '__'
-        if (!k.includes('__')) {
-          obj2[k] = removeTypePrefix(obj[k]);
-          continue;
-        }
-
-        // Check each type prefix and strip first match
-        let stripped = false;
-        for (let i = 0; i < types.length; i++) {
-          const prefix = types[i] + '__';
-          if (k.startsWith(prefix)) {
-            obj2[k.slice(prefix.length)] = removeTypePrefix(obj[k]);
-            stripped = true;
-            break;
-          }
-        }
-
-        // No prefix matched, copy as-is
-        if (!stripped) {
-          obj2[k] = removeTypePrefix(obj[k]);
-        }
-      }
-    } else {
-      // Traverse recursively for objects without __typename
-      for (const k in obj) {
-        obj2[k] = removeTypePrefix(obj[k]);
-      }
-    }
-
-    return obj2;
-  }
-
-  return obj;
+  const prefixes = aliasPrefixes(value);
+  return Object.fromEntries(
+    Object.entries(value).map(([key, entry]) => [
+      stripAliasPrefix(key, prefixes),
+      removeTypePrefix(entry),
+    ]),
+  );
 }
+
+/** The `{type}__` prefixes an object's keys may carry, from all its types, contracts included */
+function aliasPrefixes(value: Record<string, unknown>): string[] {
+  if (typeof value.__typename !== 'string') return [];
+
+  const { types } = metadataOf(value);
+  const typeNames = Array.isArray(types) ? types : [value.__typename];
+  return typeNames.map(typeName => `${String(typeName)}__`);
+}
+
+const stripAliasPrefix = (key: string, prefixes: string[]): string => {
+  const prefix = key.includes('__') ? prefixes.find(it => key.startsWith(it)) : undefined;
+  return prefix ? key.slice(prefix.length) : key;
+};
 
 /**
  * Puts a section's child nodes where the renderer looks for them.
@@ -323,30 +317,33 @@ export function removeTypePrefix(obj: any): any {
  * `nodes` either way. An experience also has a `composition`, so we only lift
  * when the root node is itself a section.
  */
-export function liftSectionNodes(item: any): any {
-  if (typeof item !== 'object' || item === null) return item;
-  if (Array.isArray(item.nodes)) return item;
+export function liftSectionNodes(item: unknown): unknown {
+  if (!isRecord(item) || Array.isArray(item.nodes)) return item;
 
-  const composition = item.composition;
-  if (composition?.nodeType !== 'section' || !Array.isArray(composition.nodes)) {
+  const { composition } = item;
+  if (
+    !isRecord(composition) ||
+    composition.nodeType !== 'section' ||
+    !Array.isArray(composition.nodes)
+  ) {
     return item;
   }
 
   return { ...item, nodes: composition.nodes };
 }
 
-/** Adds an extra `__context` property next to each `__typename` property */
-export function decorateWithContext(obj: any, context: PreviewContext): any {
-  if (Array.isArray(obj)) {
-    return obj.map(e => decorateWithContext(e, context));
+/** Copies a response, adding a `__context` property next to each `__typename` property */
+export function decorateWithContext(value: unknown, context: PreviewContext): unknown {
+  if (Array.isArray(value)) {
+    return value.map(entry => decorateWithContext(entry, context));
   }
-  if (typeof obj === 'object' && obj !== null) {
-    for (const k in obj) {
-      obj[k] = decorateWithContext(obj[k], context);
-    }
-    if ('__typename' in obj) {
-      obj.__context = { ...context };
-    }
-  }
-  return obj;
+  if (!isRecord(value)) return value;
+
+  const decorated = Object.fromEntries(
+    Object.entries(value).map(([key, entry]) => [
+      key,
+      decorateWithContext(entry, context),
+    ]),
+  );
+  return '__typename' in value ? { ...decorated, __context: { ...context } } : decorated;
 }

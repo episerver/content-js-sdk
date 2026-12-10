@@ -60,7 +60,7 @@ const article = {
 function stubClient(...responses: unknown[]) {
   const client = new GraphClient('key', { platform: 'paas' });
   const request = vi.spyOn(client, 'request');
-  responses.forEach(response => request.mockResolvedValueOnce(response));
+  for (const response of responses) request.mockResolvedValueOnce(response);
   const queries = () => request.mock.calls.map(([query]) => query);
   return { client, queries };
 }

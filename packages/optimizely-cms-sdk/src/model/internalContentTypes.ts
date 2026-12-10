@@ -1,4 +1,4 @@
-import { ExperienceContentType, SectionContentType } from './contentTypes.js';
+import type { ExperienceContentType, SectionContentType } from './contentTypes.js';
 
 export const BlankSectionContentType: SectionContentType = {
   baseType: '_section',

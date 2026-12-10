@@ -3,9 +3,9 @@ import type {
   ContentProps,
   InferredAssetMetadata,
   InferredImageMetadata,
-} from './infer.js';
-import type { TaxonomyTerm } from './graph/index.js';
-import { contentType, contract } from './model/index.js';
+} from '../infer.js';
+import type { TaxonomyTerm } from '../graph/index.js';
+import { contentType, contract } from '../model/index.js';
 
 test('ContentProps works for non-content type', () => {
   expectTypeOf<ContentProps<number>>().toBeUnknown();
@@ -17,7 +17,7 @@ test('ContentProps works for basic properties', () => {
   type ExpectedType = {
     heading: string | null;
     subtitle: string | null;
-    body: { json?: any; html?: string } | null;
+    body: { json?: unknown; html?: string } | null;
     price: number | null;
     units: number | null;
     image: { url: { default: string | null; type: string | null } } | null;
@@ -44,10 +44,10 @@ test('ContentProps works for array properties', () => {
   type ExpectedType = {
     heading: string[] | null;
     subtitle: string[] | null;
-    body: { html?: string; json?: any }[] | null;
+    body: Array<{ html?: string; json?: unknown }> | null;
     price: number[] | null;
     units: number[] | null;
-    image: { url: { default: string | null; type: string | null } }[] | null;
+    image: Array<{ url: { default: string | null; type: string | null } }> | null;
   };
 
   const Article = contentType({

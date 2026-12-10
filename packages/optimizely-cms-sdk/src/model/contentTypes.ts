@@ -1,4 +1,4 @@
-import { AnyProperty } from './properties.js';
+import type { AnyProperty } from './properties.js';
 
 // Main base types
 export const MAIN_BASE_TYPES = [
@@ -30,49 +30,59 @@ export type PropertiesRecord = Record<string, AnyProperty>;
 type BaseContentType = {
   key: string;
   displayName: string;
-  extends?: AnyContract | Array<AnyContract>;
+  extends?: AnyContract | AnyContract[];
   properties?: PropertiesRecord;
 };
 
 /** Represents the required values to be provided to make a Contract type */
-export type SuppliedContractValues<P extends PropertiesRecord = PropertiesRecord> = {
+export type SuppliedContractValues<
+  TProperties extends PropertiesRecord = PropertiesRecord,
+> = {
   key: string;
   displayName: string;
-  properties?: P;
+  properties?: TProperties;
   baseType?: never;
 };
 
-type InnerContractValues<P extends PropertiesRecord = PropertiesRecord> = {
+type InnerContractValues<TProperties extends PropertiesRecord = PropertiesRecord> = {
   isContract: true;
   __type: 'contract';
 
   /**
-   * Phantom property, never set at runtime. It makes `P` invariant, which stops
+   * Phantom property, never set at runtime. It makes `TProperties` invariant, which stops
    * TypeScript from subtype-reducing a union of contracts (as inferred from
    * `extends: [A, B]`) down to the one with the fewest properties.
    */
-  readonly __properties?: (properties: P) => P;
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- public API
+  readonly __properties?: (properties: TProperties) => TProperties;
 };
 
 /** Represents the Contract type in CMS */
-export type Contract<P extends PropertiesRecord = PropertiesRecord> =
-  SuppliedContractValues<P> & InnerContractValues<P>;
+export type Contract<TProperties extends PropertiesRecord = PropertiesRecord> =
+  SuppliedContractValues<TProperties> & InnerContractValues<TProperties>;
 
 /** A contract with any properties. Use this when passing a contract around. */
+// `__properties` is invariant, so no narrower argument would accept every contract
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- public API
 export type AnyContract = SuppliedContractValues & InnerContractValues<any>;
 
 /** Convert union to intersection type */
-type UnionToIntersection<U> =
-  (U extends any ? (k: U) => void : never) extends (k: infer I) => void ? I : never;
+type UnionToIntersection<TUnion> =
+  (TUnion extends unknown ? (k: TUnion) => void : never) extends (
+    (k: infer TIntersection) => void
+  ) ?
+    TIntersection
+  : never;
 
 /** Extract properties from contracts without distributing */
-type ExtractContractProperties<C> = C extends Contract<infer P> ? P : never;
+type ExtractContractProperties<TContract> =
+  TContract extends Contract<infer TProperties> ? TProperties : never;
 
 /** Type-level property merging - mirrors the runtime getMergedProps function */
 type MergedPropertiesType<T extends AnyContentType> = ('extends' extends keyof T ?
-  T['extends'] extends Array<any> ?
+  T['extends'] extends unknown[] ?
     UnionToIntersection<ExtractContractProperties<T['extends'][number]>>
-  : T['extends'] extends Contract<infer P> ? P
+  : T['extends'] extends Contract<infer TProperties> ? TProperties
   : {}
 : {}) &
   ('properties' extends keyof T ? T['properties'] : {});
@@ -115,7 +125,9 @@ export type FolderContentType = SkipCompositionBehaviors<
 /** Represents the "Component" type (also called "Block") in CMS */
 export type ComponentContentType = BaseContentType & {
   baseType: '_component';
-  compositionBehaviors?: ('sectionEnabled' | 'elementEnabled' | 'formsElementEnabled')[];
+  compositionBehaviors?: Array<
+    'sectionEnabled' | 'elementEnabled' | 'formsElementEnabled'
+  >;
   mayContainTypes?: Array<ContentType<ComponentContentType> | '_self' | string>;
 };
 

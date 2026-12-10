@@ -1,8 +1,7 @@
 'use client';
 
+import type { JSX, ReactNode, SyntheticEvent } from 'react';
 import {
-  ReactNode,
-  useRef,
   useState,
   useEffect,
   createContext,
@@ -16,7 +15,7 @@ import { FormRulesProvider, useFormRules } from './FormRulesContext.js';
 import { getElementIds } from '../../core/forms/elementId.js';
 import { createFormController } from '../../core/forms/controller.js';
 import type { FormSubmitHandler } from '../../core/forms/controller.js';
-import { ExperienceNode } from '../../infer.js';
+import type { ExperienceNode } from '../../infer.js';
 
 export type { FormSubmitHandler };
 
@@ -28,7 +27,8 @@ type FormStepsContextType = {
 
 const FormStepsContext = createContext<FormStepsContextType | undefined>(undefined);
 
-export function useFormSteps() {
+/** Returns the current step and step navigation, or a single-step default outside a form. */
+export function useFormSteps(): FormStepsContextType {
   const context = useContext(FormStepsContext);
   if (!context) {
     return { currentStepIndex: 0, nextStep: () => {}, prevStep: () => {} };
@@ -58,7 +58,6 @@ function FormWrapperContent({
 }: Omit<FormWrapperProps, 'rules'>) {
   const submission = useFormSubmissionStore();
   const { getJumpTarget, isStepVisible } = useFormRules();
-  const formRef = useRef<HTMLFormElement>(null);
 
   const stepIds = useMemo(
     () => steps.map(step => getElementIds({ ...step.component, __composition: step })),
@@ -100,12 +99,13 @@ function FormWrapperContent({
     controller.revealPendingField();
   });
 
-  const handleSubmit = (event: React.SyntheticEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
-    void controller.submit(new FormData(formRef.current!), formRef.current ?? undefined);
+    const form = event.currentTarget;
+    void controller.submit(new FormData(form), form);
   };
 
-  const handleReset = (event: React.SyntheticEvent<HTMLFormElement>) => {
+  const handleReset = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
     controller.reset();
   };
@@ -119,7 +119,7 @@ function FormWrapperContent({
           prevStep: controller.prevStep,
         }}
       >
-        <form ref={formRef} onSubmit={handleSubmit} onReset={handleReset}>
+        <form onSubmit={handleSubmit} onReset={handleReset}>
           {children}
         </form>
       </FormStepsContext.Provider>
@@ -127,11 +127,10 @@ function FormWrapperContent({
   );
 }
 
-export default function FormWrapper({ rules, ...props }: FormWrapperProps) {
+/** Renders a CMS form with submission, validation, steps and dependency rules wired up. */
+export const FormWrapper = ({ rules, ...props }: FormWrapperProps): JSX.Element => (
   // Outside the content so it can read the step rules this provider exposes.
-  return (
-    <FormRulesProvider rules={Array.isArray(rules) ? rules : undefined}>
-      <FormWrapperContent {...props} />
-    </FormRulesProvider>
-  );
-}
+  <FormRulesProvider rules={Array.isArray(rules) ? rules : undefined}>
+    <FormWrapperContent {...props} />
+  </FormRulesProvider>
+);

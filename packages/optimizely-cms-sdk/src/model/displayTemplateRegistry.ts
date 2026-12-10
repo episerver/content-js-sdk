@@ -1,16 +1,15 @@
-import { DisplayTemplate } from './displayTemplates.js';
+import type { DisplayTemplate } from './displayTemplates.js';
 
-let _registry: DisplayTemplate[] = [];
+let registeredTemplates: DisplayTemplate[] = [];
 
 /** Initializes the content type registry */
-export function init(registry: DisplayTemplate[]) {
-  _registry = registry;
-}
+export const init = (registry: DisplayTemplate[]): void => {
+  registeredTemplates = registry;
+};
 
 /** Get the DisplayTemplate from a template name */
-export function getDisplayTemplate(name: string) {
-  return _registry.find(c => c.key === name);
-}
+export const getDisplayTemplate = (name: string): DisplayTemplate | undefined =>
+  registeredTemplates.find(c => c.key === name);
 
 /**
  * Get the tag of a {@linkcode DisplayTemplate}. Returns undefined if
@@ -25,11 +24,8 @@ export function getDisplayTemplateTag(key?: string | null): string | undefined {
 }
 
 /** Get all the DisplayTemplates */
-export function getAllDisplayTemplates(): DisplayTemplate[] {
-  return _registry;
-}
+export const getAllDisplayTemplates = (): DisplayTemplate[] => registeredTemplates;
 
 /** Get the DisplayTemplate from a tag */
-export function getDisplayTemplateByTag(tag: string): DisplayTemplate[] {
-  return _registry.filter(c => c.tag === tag) as DisplayTemplate[];
-}
+export const getDisplayTemplateByTag = (tag: string): DisplayTemplate[] =>
+  registeredTemplates.filter(c => c.tag === tag);

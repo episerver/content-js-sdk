@@ -7,7 +7,7 @@
 import { normalizePathname } from '../../util/preview.js';
 import { startMediaTokenRetry } from './mediaTokenRetry.js';
 
-export interface ContentSavedEvent {
+export type ContentSavedEvent = {
   contentLink: string;
   editUrl?: string;
   previewUrl: string;
@@ -15,7 +15,7 @@ export interface ContentSavedEvent {
   /** Where in a composition the edit happened: one or the other, only on the editor's token message. */
   sectionId?: string;
   nodeIds?: string[];
-}
+};
 
 /**
  * Callback for handling navigation/refresh when content is saved.
@@ -126,7 +126,7 @@ export function createContentSavedListener(
       if (onNavigate) {
         const navigation = ++latestNavigation;
         // An earlier navigation settling must not lower busy while a later one runs
-        Promise.resolve(onNavigate(finalUrl, isSameUrl)).finally(() => {
+        void Promise.resolve(onNavigate(finalUrl, isSameUrl)).finally(() => {
           if (navigation === latestNavigation) onBusyChange?.(false);
         });
       } else {
@@ -185,11 +185,11 @@ export function createContentSavedListener(
       }
       subscribers++;
 
-      let stopped = false;
+      let isStopped = false;
 
       return () => {
-        if (stopped) return;
-        stopped = true;
+        if (isStopped) return;
+        isStopped = true;
         subscribers--;
 
         if (subscribers > 0) return;

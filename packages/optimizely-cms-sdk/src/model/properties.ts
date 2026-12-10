@@ -1,5 +1,5 @@
-import { AnyContentType, ContentType, PermittedTypes } from './contentTypes.js';
-import { PropertyGroupKey } from './buildConfig.js';
+import type { AnyContentType, ContentType, PermittedTypes } from './contentTypes.js';
+import type { PropertyGroupKey } from './buildConfig.js';
 
 /** JSON type definitions */
 export type JsonPrimitive = string | number | boolean | null;
@@ -10,11 +10,14 @@ export type JsonValue = JsonPrimitive | JsonObject | JsonArray;
 /** All possible content type properties */
 export type AnyProperty = ArrayProperty<ArrayItems> | ArrayItems;
 
+// eslint-disable-next-line @typescript-eslint/naming-convention -- public API
 export type INDEX_TYPE = 'disabled' | 'queryable' | 'searchable';
 
+// eslint-disable-next-line @typescript-eslint/naming-convention -- public API
 export type RICHTEXT_PRESET = 'default' | 'expanded' | 'minimal';
 
 /** How a property is displayed in the editing interface. Defaults to `available`. */
+// eslint-disable-next-line @typescript-eslint/naming-convention -- public API
 export type DISPLAY_MODE = 'available' | 'hidden';
 
 /** A "Base" content type property that includes all common attributes for all content type properties */
@@ -31,12 +34,12 @@ type BaseProperty = {
 };
 
 type WithEnum<T> = {
-  enum?: { value: T; displayName: string }[];
+  enum?: Array<{ value: T; displayName: string }>;
 };
 
 export type ArrayProperty<T extends ArrayItems> = BaseProperty & {
   type: 'array';
-  items: Exclude<T, ArrayProperty<any>>;
+  items: Exclude<T, ArrayProperty<ArrayItems>>;
   minItems?: number;
   maxItems?: number;
 };
