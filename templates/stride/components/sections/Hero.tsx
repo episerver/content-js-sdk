@@ -18,6 +18,11 @@ export const HeroSection = contentType({
   baseType: '_section',
   displayName: 'Hero Section',
   description: 'Hero section with support for video background',
+  annotations: {
+    instructions:
+      'Use as the first section on a landing page, with a headline and an optional background video. Only one per page.',
+    labels: { role: 'hero', intent: ['introduce'], contentType: ['heading', 'video'] },
+  },
   properties: {
     video: {
       type: 'contentReference',
