@@ -145,7 +145,8 @@
     "dev": "pnpm build && tsc --project tsconfig.esm.json --inlineSources --watch --preserveWatchOutput",
     "clean": "rimraf dist",
     "test": "vitest run --typecheck",
-    "test:watch": "vitest --typecheck"
+    "test:watch": "vitest --typecheck",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "files": [
     "dist",
