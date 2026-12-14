@@ -11,16 +11,27 @@ type Props = {
   }>;
 };
 
-/** The site root has no slug of its own, so it serves the English start page. */
-const defaultSlug = ['en'];
+/** The site root has no slug. A site with one locale serves its start page at `/`, one with several at `/en/`. */
+const rootPaths = ['/', '/en/'];
+
+async function getContent(slug?: string[]) {
+  const client = getClient();
+  const paths = slug ? [`/${slug.join('/')}/`] : rootPaths;
+
+  for (const path of paths) {
+    const content = await client.getContentByPath(path);
+    if (content.length > 0) {
+      return { path, content };
+    }
+  }
+
+  return { path: paths[0], content: [] };
+}
 
 export async function Page({ params }: Props) {
   const { slug } = await params;
 
-  const client = getClient();
-  const path = `/${(slug ?? defaultSlug).join('/')}/`;
-
-  const content = await client.getContentByPath(path);
+  const { path, content } = await getContent(slug);
 
   if (content.length === 0) {
     notFound();

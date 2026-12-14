@@ -12,7 +12,8 @@ type Props = {
   params: Promise<{ slug?: string[] }>;
 };
 
-const defaultSlug = ['en'];
+/** The site root has no slug. A site with one locale serves its start page at `/`, one with several at `/en`. */
+const rootSlugs = [[], ['en']];
 
 const getContentBySlug = cache(async (slug: String[]) => {
   const path = `/${slug.join('/')}`;
@@ -25,9 +26,24 @@ const getContentBySlug = cache(async (slug: String[]) => {
   return result[0];
 });
 
+async function getContent(slug?: string[]) {
+  if (slug) {
+    return getContentBySlug(slug);
+  }
+
+  for (const rootSlug of rootSlugs) {
+    const content = await getContentBySlug(rootSlug);
+    if (content !== null) {
+      return content;
+    }
+  }
+
+  return null;
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const content = await getContentBySlug(slug ?? defaultSlug);
+  const content = await getContent(slug);
 
   if (content === null) {
     return {
@@ -44,7 +60,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export async function Page({ params }: Props) {
   const { slug } = await params;
-  const content = await getContentBySlug(slug ?? defaultSlug);
+  const content = await getContent(slug);
 
   if (content === null) {
     notFound();
