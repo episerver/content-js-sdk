@@ -62,15 +62,15 @@ const classifyWithoutState = (
   : { id, status: 'conflict', reason: 'noState' };
 
 /**
- * Compares local and server item hashes with the ones stored after the last push.
- * `serverAsLocal` hashes the server items as the local ones would look when in sync
- * (defaults to `server`), so server change detection doesn't depend on the local config.
+ * Compares local and server item hashes with the ones stored after the last push, matching
+ * local items against `serverAsLocal` (defaults to `server`).
  * Server items that are neither local nor stored belong to someone else and are left out.
  */
 export const classifyItems = (
   {
     local,
     server,
+    // separate from `server`, so a local edit can't look like a server change
     serverAsLocal = server,
   }: { local: Hashes; server: Hashes; serverAsLocal?: Hashes },
   stored: Record<string, StoredItem>,

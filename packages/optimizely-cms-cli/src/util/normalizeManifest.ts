@@ -22,13 +22,10 @@ const READ_ONLY_FIELDS = [
   'lastModifiedBy',
 ];
 
-/** Turns a field value into the form the server stores it in */
+// turns a field value into the form the server stores it in
 type Format = (value: unknown) => unknown;
 
-/**
- * How the server stores one kind of item: the values it returns for fields the config
- * left out, and the fields it stores in another format than the config wrote them.
- */
+// how the server stores one kind of item: defaults for omitted fields, reformatted fields
 type Rule = { defaults?: Item; formats?: Partial<Record<string, Format>> };
 
 const ISO_DATE_TIME =
