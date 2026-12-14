@@ -38,6 +38,7 @@ const PROPERTY_DEFAULTS: Item = {
   isRequired: false,
   group: 'Content',
   sortOrder: 0,
+  displayMode: 'available',
   allowedTypes: [],
   restrictedTypes: [],
 };

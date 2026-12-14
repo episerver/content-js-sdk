@@ -141,6 +141,22 @@ describe('normalizeItem', () => {
     });
   });
 
+  test('treats the available display mode as the property default', () => {
+    const properties = {
+      title: { type: 'string', displayMode: 'available' },
+      body: { type: 'richText', displayMode: 'available' },
+      secret: { type: 'string', displayMode: 'hidden' },
+    };
+
+    expect(
+      normalizeItem('contentTypes', { key: 'Article', properties }).properties,
+    ).toEqual({
+      body: { type: 'richText' },
+      secret: { displayMode: 'hidden', type: 'string' },
+      title: { type: 'string' },
+    });
+  });
+
   test('removes defaults from array items', () => {
     const list = {
       type: 'array',
