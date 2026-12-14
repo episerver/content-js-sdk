@@ -1,4 +1,4 @@
-import { describe, test, expect } from 'vitest';
+import { describe, test, expect, onTestFinished, vi } from 'vitest';
 import {
   diffItems,
   hashApplications,
@@ -196,10 +196,32 @@ describe('normalizeItem', () => {
     );
   });
 
-  test('leaves limits of other types and unparsable dates as they are', () => {
+  test.each(['America/New_York', 'Asia/Tokyo'])(
+    'reads dateTime limits without an offset as UTC in %s',
+    timeZone => {
+      vi.stubEnv('TZ', timeZone);
+      onTestFinished(() => void vi.unstubAllEnvs());
+      const limits = (minimum: string, maximum: string) => ({
+        key: 'Event',
+        properties: { start: { type: 'dateTime', minimum, maximum } },
+      });
+
+      expect(
+        normalizeItem('contentTypes', limits('2020-01-01', '2030-12-31T23:59:59.250')),
+      ).toEqual(
+        normalizeItem(
+          'contentTypes',
+          limits('2020-01-01T00:00:00+00:00', '2030-12-31T23:59:59.25+00:00'),
+        ),
+      );
+    },
+  );
+
+  test('leaves limits of other types and non-ISO or invalid dates as they are', () => {
     const properties = {
       count: { type: 'integer', minimum: 1, maximum: 10 },
-      start: { type: 'dateTime', minimum: 'not a date' },
+      start: { type: 'dateTime', minimum: 'not a date', maximum: 'March 7 2030' },
+      end: { type: 'dateTime', minimum: '2020', maximum: '2030-13-45T00:00:00Z' },
     };
 
     expect(

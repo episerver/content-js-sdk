@@ -31,10 +31,18 @@ type Format = (value: unknown) => unknown;
  */
 type Rule = { defaults?: Item; formats?: Partial<Record<string, Format>> };
 
-const toUtc: Format = value =>
-  typeof value === 'string' && !Number.isNaN(Date.parse(value)) ?
-    new Date(value).toISOString()
-  : value;
+const ISO_DATE_TIME =
+  /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
+const TIME_WITHOUT_OFFSET = /T[\d:.]+$/;
+
+function toUtc(value: unknown): unknown {
+  if (typeof value !== 'string' || !ISO_DATE_TIME.test(value)) return value;
+
+  // the server reads a time without an offset as UTC, `Date` as local time
+  const date = new Date(TIME_WITHOUT_OFFSET.test(value) ? `${value}Z` : value);
+
+  return Number.isNaN(date.getTime()) ? value : date.toISOString();
+}
 
 // probed against GET /manifest: defaults 2026-11, formats 2026-12
 const CONTENT_TYPE_RULE: Rule = {
