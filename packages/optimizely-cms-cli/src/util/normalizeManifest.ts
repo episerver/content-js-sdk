@@ -223,19 +223,22 @@ export const normalizeManifest = (manifest: AnyManifest): Record<string, Item> =
   mapItemsById(manifest, (item, section) => normalizeItem(section, item));
 
 /**
- * Normalises a server manifest like `normalizeManifest`, also dropping the fields the server
- * sets on its own when the local item doesn't ask for the value.
+ * Drops the fields the server sets on its own from normalised server items, except where the
+ * matching local item asks for the value. Without local items, they are always dropped.
  */
-export const normalizeServerManifest = (
-  manifest: AnyManifest,
-  localItems: Record<string, Item>,
+export const withoutServerManagedFields = (
+  serverItems: Record<string, Item>,
+  localItems: Record<string, Item> = {},
 ): Record<string, Item> =>
-  mapItemsById(manifest, (item, section) =>
-    withoutUnrequestedFields(
-      normalizeItem(section, item),
-      localItems[itemId(section, item.key)],
-      SERVER_MANAGED_FIELDS[section],
-    ),
+  Object.fromEntries(
+    Object.entries(serverItems).map(([id, item]) => [
+      id,
+      withoutUnrequestedFields(
+        item,
+        localItems[id],
+        SERVER_MANAGED_FIELDS[parseItemId(id).section],
+      ),
+    ]),
   );
 
 /** Hashes any JSON value independently of key order. */
@@ -255,6 +258,11 @@ export const hashItems = (items: Record<string, Item>): Record<string, string> =
 /** Hashes every item of a local or server manifest, keyed by item id. */
 export const hashManifest = (manifest: AnyManifest): Record<string, string> =>
   hashItems(normalizeManifest(manifest));
+
+/** Hashes normalised server items without the fields the server sets on its own, to detect server changes. */
+export const hashServerItems = (
+  serverItems: Record<string, Item>,
+): Record<string, string> => hashItems(withoutServerManagedFields(serverItems));
 
 /** Hashes each application, keyed by application key. */
 export const hashApplications = (

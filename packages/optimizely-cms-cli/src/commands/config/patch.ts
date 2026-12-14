@@ -22,10 +22,10 @@ import { isInteractive, pluralize } from '../../util/general.js';
 import {
   hashApplications,
   hashItems,
-  hashManifest,
+  hashServerItems,
   normalizeManifest,
-  normalizeServerManifest,
   pickItems,
+  withoutServerManagedFields,
 } from '../../util/normalizeManifest.js';
 import { classifyItems, hasStatus, type ItemStatus } from '../../util/patchStatus.js';
 import {
@@ -189,10 +189,12 @@ export default class ConfigPatch extends BaseCommand<typeof ConfigPatch> {
     ]);
 
     const localItems = normalizeManifest(manifest);
-    const serverItems = normalizeServerManifest(serverManifest, localItems);
+    const normalizedServerItems = normalizeManifest(serverManifest);
+    // the server items as compared with local ones, for the in-sync check and conflict details
+    const serverItems = withoutServerManagedFields(normalizedServerItems, localItems);
     const localHashes = hashItems(localItems);
-    // server-only, so a local edit can't look like a server change
-    const serverHashes = hashManifest(serverManifest);
+    // independent of the local config, so a local edit can't look like a server change
+    const serverHashes = hashServerItems(normalizedServerItems);
     const statuses = classifyItems(
       { local: localHashes, server: serverHashes, serverAsLocal: hashItems(serverItems) },
       stored.items,

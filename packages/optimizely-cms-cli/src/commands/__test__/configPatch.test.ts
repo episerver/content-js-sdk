@@ -285,6 +285,37 @@ describe('config patch', () => {
         expect(postedKeys()).toEqual(['HeroCard']);
         expectReported('To push', 'HeroCard (display template)', 'changed');
       });
+
+      test('ignores a default the server moved when another template became default', async () => {
+        const heroBanner = {
+          ...heroCard(true),
+          key: 'HeroBanner',
+          displayName: 'Banner',
+        };
+        await writeConfig([hero, heroCard(false)]);
+        server = await localManifest();
+        server = withServerTemplates(true);
+        await patch();
+        await writeConfig([hero, heroCard(false), heroBanner]);
+        // the CMS demotes HeroCard once HeroBanner is the default, which matches the config
+        client.POST.mockImplementation(async () => {
+          server = await localManifest();
+          return apiResponse({ data: { outcomes: [] } });
+        });
+        await patch();
+        client.POST.mockClear();
+        consoleSpies.log.mockClear();
+        await writeConfig([
+          hero,
+          { ...heroCard(false), displayName: 'Hero card (renamed)' },
+          heroBanner,
+        ]);
+
+        await patch();
+
+        expect(postedKeys()).toEqual(['HeroCard']);
+        expectReported('To push', 'HeroCard (display template)', 'changed');
+      });
     });
   });
 

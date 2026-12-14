@@ -3,10 +3,12 @@ import {
   diffItems,
   hashApplications,
   hashItem,
+  hashItems,
   hashManifest,
+  hashServerItems,
   normalizeItem,
   normalizeManifest,
-  normalizeServerManifest,
+  withoutServerManagedFields,
 } from '../normalizeManifest.js';
 
 const readOnly = {
@@ -255,39 +257,45 @@ describe('normalizeItem', () => {
   });
 });
 
-describe('normalizeServerManifest', () => {
-  const template = (isDefault: boolean) => ({
-    key: 'TileCard',
-    contentType: 'Tile',
-    isDefault,
+const template = (isDefault: boolean) =>
+  normalizeManifest({
+    displayTemplates: [{ key: 'TileCard', contentType: 'Tile', isDefault }],
   });
+const templateWithoutDefault = {
+  'displayTemplates:TileCard': { contentType: 'Tile', key: 'TileCard' },
+};
+
+describe('withoutServerManagedFields', () => {
   test.each([
-    [
-      'a non-default local template',
-      normalizeManifest({ displayTemplates: [template(false)] }),
-    ],
+    ['a non-default local template', template(false)],
     ['no local template', {}],
+    ['no local items at all', undefined],
   ])('drops a server-picked default for %s', (_, localItems) => {
-    expect(
-      normalizeServerManifest({ displayTemplates: [template(true)] }, localItems),
-    ).toEqual({ 'displayTemplates:TileCard': { contentType: 'Tile', key: 'TileCard' } });
+    expect(withoutServerManagedFields(template(true), localItems)).toEqual(
+      templateWithoutDefault,
+    );
   });
 
   test('keeps the default when the local template asks for it', () => {
-    const local = normalizeManifest({ displayTemplates: [template(true)] });
-
-    expect(
-      normalizeServerManifest({ displayTemplates: [template(true)] }, local),
-    ).toEqual(local);
-    expect(
-      normalizeServerManifest({ displayTemplates: [template(false)] }, local),
-    ).not.toEqual(local);
+    expect(withoutServerManagedFields(template(true), template(true))).toEqual(
+      template(true),
+    );
+    expect(withoutServerManagedFields(template(false), template(true))).not.toEqual(
+      template(true),
+    );
   });
 
-  test('normalises other sections like normalizeManifest', () => {
-    const manifest = { contentTypes: [serverTile] };
+  test('leaves other sections as they are', () => {
+    const items = normalizeManifest({ contentTypes: [serverTile] });
 
-    expect(normalizeServerManifest(manifest, {})).toEqual(normalizeManifest(manifest));
+    expect(withoutServerManagedFields(items)).toEqual(items);
+  });
+});
+
+describe('hashServerItems', () => {
+  test('ignores fields the server sets on its own', () => {
+    expect(hashServerItems(template(true))).toEqual(hashServerItems(template(false)));
+    expect(hashServerItems(template(true))).toEqual(hashItems(templateWithoutDefault));
   });
 });
 
