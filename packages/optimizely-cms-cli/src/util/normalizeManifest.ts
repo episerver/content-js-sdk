@@ -244,6 +244,10 @@ export const hashItems = (items: Record<string, Item>): Record<string, string> =
     Object.entries(items).map(([id, item]) => [id, digest(JSON.stringify(item))]),
   );
 
+/** Hashes every item of a local or server manifest, keyed by item id. */
+export const hashManifest = (manifest: AnyManifest): Record<string, string> =>
+  hashItems(normalizeManifest(manifest));
+
 /** Hashes each application, keyed by application key. */
 export const hashApplications = (
   applications: Array<{ key?: string }>,

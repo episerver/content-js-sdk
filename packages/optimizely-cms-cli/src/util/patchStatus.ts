@@ -23,7 +23,11 @@ type Hashes = Record<string, string>;
 function classifyWithState(
   id: string,
   stored: StoredItem,
-  { local, server }: { local?: string; server?: string },
+  {
+    local,
+    server,
+    serverAsLocal,
+  }: { local?: string; server?: string; serverAsLocal?: string },
 ): ItemStatus {
   if (local === undefined) {
     return { id, status: server === undefined ? 'gone' : 'removed' };
@@ -40,7 +44,7 @@ function classifyWithState(
   const hasServerChanged = server !== stored.server;
 
   if (!hasLocalChanged && !hasServerChanged) return { id, status: 'unchanged' };
-  if (local === server) return { id, status: 'inSync' };
+  if (local === serverAsLocal) return { id, status: 'inSync' };
   if (hasLocalChanged && hasServerChanged) {
     return { id, status: 'conflict', reason: 'bothChanged' };
   }
@@ -48,27 +52,38 @@ function classifyWithState(
   return { id, status: hasLocalChanged ? 'changed' : 'outdated' };
 }
 
-const classifyWithoutState = (id: string, local: string, server?: string): ItemStatus =>
-  server === undefined ? { id, status: 'new' }
-  : local === server ? { id, status: 'inSync' }
+const classifyWithoutState = (
+  id: string,
+  local: string,
+  serverAsLocal?: string,
+): ItemStatus =>
+  serverAsLocal === undefined ? { id, status: 'new' }
+  : local === serverAsLocal ? { id, status: 'inSync' }
   : { id, status: 'conflict', reason: 'noState' };
 
 /**
  * Compares local and server item hashes with the ones stored after the last push.
+ * `serverAsLocal` hashes the server items as the local ones would look when in sync
+ * (defaults to `server`), so server change detection doesn't depend on the local config.
  * Server items that are neither local nor stored belong to someone else and are left out.
  */
 export const classifyItems = (
-  local: Hashes,
-  server: Hashes,
+  {
+    local,
+    server,
+    serverAsLocal = server,
+  }: { local: Hashes; server: Hashes; serverAsLocal?: Hashes },
   stored: Record<string, StoredItem>,
 ): ItemStatus[] =>
-  [...new Set([...Object.keys(local), ...Object.keys(stored)])]
-    .sort()
-    .map(id =>
-      stored[id] ?
-        classifyWithState(id, stored[id], { local: local[id], server: server[id] })
-      : classifyWithoutState(id, local[id], server[id]),
-    );
+  [...new Set([...Object.keys(local), ...Object.keys(stored)])].sort().map(id =>
+    stored[id] ?
+      classifyWithState(id, stored[id], {
+        local: local[id],
+        server: server[id],
+        serverAsLocal: serverAsLocal[id],
+      })
+    : classifyWithoutState(id, local[id], serverAsLocal[id]),
+  );
 
 /** Matches item statuses that are one of the given kinds, for use with `filter`. */
 export const hasStatus =

@@ -268,6 +268,23 @@ describe('config patch', () => {
           'HeroCard (display template)',
         );
       });
+
+      test('pushes a template made default later as a local change only', async () => {
+        await writeConfig([hero, heroCard(false)]);
+        server = await localManifest();
+        server = withServerTemplates(true);
+        await patch();
+        client.POST.mockClear();
+        await writeConfig([
+          hero,
+          { ...heroCard(true), displayName: 'Hero card (renamed)' },
+        ]);
+
+        await patch();
+
+        expect(postedKeys()).toEqual(['HeroCard']);
+        expectReported('To push', 'HeroCard (display template)', 'changed');
+      });
     });
   });
 

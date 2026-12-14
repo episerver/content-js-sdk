@@ -3,7 +3,7 @@ import {
   diffItems,
   hashApplications,
   hashItem,
-  hashItems,
+  hashManifest,
   normalizeItem,
   normalizeManifest,
   normalizeServerManifest,
@@ -239,22 +239,16 @@ describe('normalizeServerManifest', () => {
     contentType: 'Tile',
     isDefault,
   });
-  const serverTemplate = (isDefault: boolean) =>
-    normalizeServerManifest(
-      { displayTemplates: [template(isDefault)] },
+  test.each([
+    [
+      'a non-default local template',
       normalizeManifest({ displayTemplates: [template(false)] }),
-    );
-
-  test('drops a server-picked default the local template does not ask for', () => {
-    expect(serverTemplate(true)).toEqual({
-      'displayTemplates:TileCard': { contentType: 'Tile', key: 'TileCard' },
-    });
-  });
-
-  test('drops it for server items missing locally too', () => {
-    expect(normalizeServerManifest({ displayTemplates: [template(true)] }, {})).toEqual({
-      'displayTemplates:TileCard': { contentType: 'Tile', key: 'TileCard' },
-    });
+    ],
+    ['no local template', {}],
+  ])('drops a server-picked default for %s', (_, localItems) => {
+    expect(
+      normalizeServerManifest({ displayTemplates: [template(true)] }, localItems),
+    ).toEqual({ 'displayTemplates:TileCard': { contentType: 'Tile', key: 'TileCard' } });
   });
 
   test('keeps the default when the local template asks for it', () => {
@@ -343,13 +337,11 @@ describe('hashItem', () => {
   });
 
   test('hashes every item of a manifest by section and key', () => {
-    const hashes = hashItems(
-      normalizeManifest({
-        contentTypes: [localTile],
-        displayTemplates: null,
-        propertyGroups: [{ key: 'seo', displayName: 'SEO', sortOrder: 1 }],
-      }),
-    );
+    const hashes = hashManifest({
+      contentTypes: [localTile],
+      displayTemplates: null,
+      propertyGroups: [{ key: 'seo', displayName: 'SEO', sortOrder: 1 }],
+    });
 
     expect(hashes).toEqual({
       'contentTypes:Tile': hashItem('contentTypes', localTile),

@@ -22,6 +22,7 @@ import { isInteractive, pluralize } from '../../util/general.js';
 import {
   hashApplications,
   hashItems,
+  hashManifest,
   normalizeManifest,
   normalizeServerManifest,
   pickItems,
@@ -190,8 +191,12 @@ export default class ConfigPatch extends BaseCommand<typeof ConfigPatch> {
     const localItems = normalizeManifest(manifest);
     const serverItems = normalizeServerManifest(serverManifest, localItems);
     const localHashes = hashItems(localItems);
-    const serverHashes = hashItems(serverItems);
-    const statuses = classifyItems(localHashes, serverHashes, stored.items);
+    // server-only, so a local edit can't look like a server change
+    const serverHashes = hashManifest(serverManifest);
+    const statuses = classifyItems(
+      { local: localHashes, server: serverHashes, serverAsLocal: hashItems(serverItems) },
+      stored.items,
+    );
     const serverChanges = serverChangesOf(serverManifest);
 
     const changedApplications = applications.filter(
@@ -264,7 +269,7 @@ export default class ConfigPatch extends BaseCommand<typeof ConfigPatch> {
     const deletedIds =
       isDeletingRemoved ? await deleteRemovedItems(restClient, removedIds) : [];
     const update = {
-      localItems,
+      local: localHashes,
       record: [...pushIds, ...idsWith(statuses, 'inSync')],
       drop: [...idsWith(statuses, 'gone'), ...deletedIds],
       ...(shouldSyncApplications ? { applications: applicationHashes } : {}),

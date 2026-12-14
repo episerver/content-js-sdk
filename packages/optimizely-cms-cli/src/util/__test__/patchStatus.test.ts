@@ -7,8 +7,7 @@ const stored: StoredItem = { local: 'L0', server: 'S0' };
 // one item: local hash, server hash, stored hashes (undefined = absent)
 const classifyOne = (local?: string, server?: string, storedItem?: StoredItem) =>
   classifyItems(
-    local ? { [ID]: local } : {},
-    server ? { [ID]: server } : {},
+    { local: local ? { [ID]: local } : {}, server: server ? { [ID]: server } : {} },
     storedItem ? { [ID]: storedItem } : {},
   );
 
@@ -91,10 +90,45 @@ describe('classifyItems without stored state', () => {
   });
 });
 
+describe('classifyItems with serverAsLocal hashes', () => {
+  const classifyAsLocal = (
+    local: string,
+    serverAsLocal: string,
+    storedItem?: StoredItem,
+  ) =>
+    classifyItems(
+      {
+        local: { [ID]: local },
+        server: { [ID]: 'S0' },
+        serverAsLocal: { [ID]: serverAsLocal },
+      },
+      storedItem ? { [ID]: storedItem } : {},
+    );
+
+  test('matches local hashes against the serverAsLocal ones', () => {
+    expect(classifyAsLocal('X', 'X')).toEqual([{ id: ID, status: 'inSync' }]);
+    expect(classifyAsLocal('L1', 'X', stored)).toEqual([{ id: ID, status: 'changed' }]);
+  });
+
+  test('detects server changes from the server hashes only', () => {
+    expect(classifyAsLocal('L0', 'X', stored)).toEqual([{ id: ID, status: 'unchanged' }]);
+  });
+});
+
 test('classifies every item, sorted by id', () => {
   const result = classifyItems(
-    { 'contentTypes:Tile': 'L1', 'propertyGroups:seo': 'G0', 'contentTypes:Hero': 'H0' },
-    { 'contentTypes:Tile': 'S0', 'contentTypes:Hero': 'H0', 'contentTypes:Other': 'O0' },
+    {
+      local: {
+        'contentTypes:Tile': 'L1',
+        'propertyGroups:seo': 'G0',
+        'contentTypes:Hero': 'H0',
+      },
+      server: {
+        'contentTypes:Tile': 'S0',
+        'contentTypes:Hero': 'H0',
+        'contentTypes:Other': 'O0',
+      },
+    },
     {
       'contentTypes:Tile': stored,
       'displayTemplates:Old': { local: 'D0', server: 'D0' },
