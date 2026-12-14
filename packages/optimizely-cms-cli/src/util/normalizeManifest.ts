@@ -22,32 +22,54 @@ const READ_ONLY_FIELDS = [
   'lastModifiedBy',
 ];
 
-// values GET /manifest returns for fields the config left out (probed 2026-11)
-const CONTENT_TYPE_DEFAULTS: Item = {
-  isContract: false,
-  sortOrder: 0,
-  properties: {},
-  mayContainTypes: [],
-  mediaFileExtensions: [],
-  compositionBehaviors: [],
-  contracts: [],
+/** Turns a field value into the form the server stores it in */
+type Format = (value: unknown) => unknown;
+
+/**
+ * How the server stores one kind of item: the values it returns for fields the config
+ * left out, and the fields it stores in another format than the config wrote them.
+ */
+type Rule = { defaults?: Item; formats?: Partial<Record<string, Format>> };
+
+const toUtc: Format = value =>
+  typeof value === 'string' && !Number.isNaN(Date.parse(value)) ?
+    new Date(value).toISOString()
+  : value;
+
+// probed against GET /manifest: defaults 2026-11, formats 2026-12
+const CONTENT_TYPE_RULE: Rule = {
+  defaults: {
+    isContract: false,
+    sortOrder: 0,
+    properties: {},
+    mayContainTypes: [],
+    mediaFileExtensions: [],
+    compositionBehaviors: [],
+    contracts: [],
+  },
 };
-const CONTRACT_DEFAULTS: Item = { ...CONTENT_TYPE_DEFAULTS, mayContainTypes: ['*'] };
-const PROPERTY_DEFAULTS: Item = {
-  isLocalized: false,
-  isRequired: false,
-  group: 'Content',
-  sortOrder: 0,
-  displayMode: 'available',
-  allowedTypes: [],
-  restrictedTypes: [],
+const CONTRACT_RULE: Rule = {
+  defaults: { ...CONTENT_TYPE_RULE.defaults, mayContainTypes: ['*'] },
 };
-const RICH_TEXT_DEFAULTS: Item = {
-  ...PROPERTY_DEFAULTS,
-  editorSettings: { preset: 'expanded' },
+const PROPERTY_RULE: Rule = {
+  defaults: {
+    isLocalized: false,
+    isRequired: false,
+    group: 'Content',
+    sortOrder: 0,
+    displayMode: 'available',
+    allowedTypes: [],
+    restrictedTypes: [],
+  },
 };
-const ARRAY_ITEMS_DEFAULTS: Item = { allowedTypes: [], restrictedTypes: [] };
-const DISPLAY_TEMPLATE_DEFAULTS: Item = { isDefault: false, settings: {} };
+const ARRAY_ITEMS_RULE: Rule = { defaults: { allowedTypes: [], restrictedTypes: [] } };
+const DISPLAY_TEMPLATE_RULE: Rule = { defaults: { isDefault: false, settings: {} } };
+
+// added to the property rule by property type; only their formats apply to array items
+const PROPERTY_TYPE_RULES: Partial<Record<string, Rule>> = {
+  richText: { defaults: { editorSettings: { preset: 'expanded' } } },
+  dateTime: { formats: { minimum: toUtc, maximum: toUtc } },
+};
 
 // keys sorted and null fields dropped at every level, so equal content serialises equally
 const canonical = (value: unknown): unknown =>
@@ -71,12 +93,18 @@ const withoutReadOnlyFields = (item: Item): Item =>
     Object.entries(item).filter(([key]) => !READ_ONLY_FIELDS.includes(key)),
   );
 
-const withoutDefaults = (item: Item, defaults: Item): Item =>
+// formats first, so a reformatted value can match its default
+const applyRule = (item: Item, { defaults = {}, formats = {} }: Rule): Item =>
   Object.fromEntries(
-    Object.entries(item).filter(
-      ([key, value]) => !(key in defaults && isEqual(value, defaults[key])),
-    ),
+    Object.entries(item)
+      .map(([key, value]) => [key, formats[key]?.(value) ?? value] as const)
+      .filter(([key, value]) => !(key in defaults && isEqual(value, defaults[key]))),
   );
+
+const mergeRules = (base: Rule, extra: Rule = {}): Rule => ({
+  defaults: { ...base.defaults, ...extra.defaults },
+  formats: { ...base.formats, ...extra.formats },
+});
 
 const mapValues = (item: Item, mapper: (value: Item) => Item): Item =>
   Object.fromEntries(
@@ -86,21 +114,24 @@ const mapValues = (item: Item, mapper: (value: Item) => Item): Item =>
     ]),
   );
 
+const typeRule = (property: Item): Rule | undefined =>
+  PROPERTY_TYPE_RULES[String(property.type)];
+
+const normalizeArrayItems = (items: Item): Item =>
+  applyRule(items, mergeRules(ARRAY_ITEMS_RULE, { formats: typeRule(items)?.formats }));
+
 const normalizeProperty = (property: Item): Item => {
-  const normalized = withoutDefaults(
-    property,
-    property.type === 'richText' ? RICH_TEXT_DEFAULTS : PROPERTY_DEFAULTS,
-  );
+  const normalized = applyRule(property, mergeRules(PROPERTY_RULE, typeRule(property)));
 
   return isObject(normalized.items) ?
-      { ...normalized, items: withoutDefaults(normalized.items, ARRAY_ITEMS_DEFAULTS) }
+      { ...normalized, items: normalizeArrayItems(normalized.items) }
     : normalized;
 };
 
 const normalizeContentType = (contentType: Item): Item => {
-  const normalized = withoutDefaults(
+  const normalized = applyRule(
     contentType,
-    contentType.isContract === true ? CONTRACT_DEFAULTS : CONTENT_TYPE_DEFAULTS,
+    contentType.isContract === true ? CONTRACT_RULE : CONTENT_TYPE_RULE,
   );
 
   return isObject(normalized.properties) ?
@@ -110,7 +141,7 @@ const normalizeContentType = (contentType: Item): Item => {
 
 const NORMALIZERS: Record<ManifestSection, (item: Item) => Item> = {
   contentTypes: normalizeContentType,
-  displayTemplates: item => withoutDefaults(item, DISPLAY_TEMPLATE_DEFAULTS),
+  displayTemplates: item => applyRule(item, DISPLAY_TEMPLATE_RULE),
   // the local mapper always sends every property group field
   propertyGroups: item => item,
 };

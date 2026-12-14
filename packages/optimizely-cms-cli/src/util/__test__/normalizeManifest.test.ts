@@ -157,6 +157,54 @@ describe('normalizeItem', () => {
     });
   });
 
+  test('compares dateTime limits as UTC instants', () => {
+    const local = {
+      key: 'Event',
+      properties: {
+        start: {
+          type: 'dateTime',
+          minimum: '2020-01-01T00:00:00Z',
+          maximum: '2030-12-31T23:59:59+02:00',
+        },
+        dates: {
+          type: 'array',
+          items: { type: 'dateTime', minimum: '2020-01-01T00:00:00.500Z' },
+        },
+      },
+    };
+    const server = {
+      key: 'Event',
+      properties: {
+        start: {
+          ...propertyDefaults,
+          type: 'dateTime',
+          minimum: '2020-01-01T00:00:00+00:00',
+          maximum: '2030-12-31T21:59:59+00:00',
+        },
+        dates: {
+          ...propertyDefaults,
+          type: 'array',
+          items: { type: 'dateTime', minimum: '2020-01-01T00:00:00.5+00:00' },
+        },
+      },
+    };
+
+    expect(normalizeItem('contentTypes', server)).toEqual(
+      normalizeItem('contentTypes', local),
+    );
+  });
+
+  test('leaves limits of other types and unparsable dates as they are', () => {
+    const properties = {
+      count: { type: 'integer', minimum: 1, maximum: 10 },
+      start: { type: 'dateTime', minimum: 'not a date' },
+    };
+
+    expect(
+      normalizeItem('contentTypes', { key: 'Event', properties }).properties,
+    ).toEqual(properties);
+  });
+
   test('removes defaults from array items', () => {
     const list = {
       type: 'array',
