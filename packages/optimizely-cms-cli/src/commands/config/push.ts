@@ -10,7 +10,7 @@ import { syncLocales } from '../../service/localeService.js';
 import { buildManifest, uploadManifest } from '../../service/manifestService.js';
 import { recordState } from '../../service/patchState.js';
 import { reportImportResult } from '../../util/errors.js';
-import { hashApplications, hashManifest } from '../../util/normalizeManifest.js';
+import { hashApplications, normalizeManifest } from '../../util/normalizeManifest.js';
 import {
   findUnknownKeys,
   parseOnlyKeys,
@@ -115,7 +115,7 @@ export default class ConfigPush extends BaseCommand<typeof ConfigPush> {
 
     // hashed before syncing: the application sync fills in entry points and preview formats
     const applicationHashes = hashApplications(applications);
-    const localHashes = hashManifest(metaData);
+    const localItems = normalizeManifest(metaData);
 
     const result = await uploadManifest(restClient, metaData, flags.force);
 
@@ -130,8 +130,8 @@ export default class ConfigPush extends BaseCommand<typeof ConfigPush> {
     await recordState(
       { configFilePath, host: flags.host, restClient },
       {
-        local: localHashes,
-        record: Object.keys(localHashes),
+        localItems,
+        record: Object.keys(localItems),
         ...(onlyKeys ? {} : { applications: applicationHashes }),
       },
     );

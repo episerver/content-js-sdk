@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { readEnvCredentials } from './config.js';
 import { resolveHost, type RestApiClient } from './cmsRestClient.js';
 import { fetchManifest } from './manifestService.js';
-import { hashManifest } from '../util/normalizeManifest.js';
+import { hashItems, normalizeServerManifest } from '../util/normalizeManifest.js';
 import type { StoredItem } from '../util/patchStatus.js';
 
 const StoredItemSchema = z.object({
@@ -118,8 +118,9 @@ export const savePatchState = async (
 };
 
 /**
- * Saves the state for the current instance. Without `server` hashes the server copy is read
- * back, as needed after an upload. Only warns on failure: the CMS is already up to date.
+ * Saves the state for the current instance from the normalised local items. Without `server`
+ * hashes the server copy is read back, as needed after an upload. Only warns on failure: the
+ * CMS is already up to date.
  */
 export const recordState = async (
   {
@@ -127,12 +128,21 @@ export const recordState = async (
     host,
     restClient,
   }: { configFilePath: string; host?: string; restClient: RestApiClient },
-  update: Omit<StateUpdate, 'server'> & Partial<Pick<StateUpdate, 'server'>>,
+  {
+    localItems,
+    ...update
+  }: Omit<StateUpdate, 'local' | 'server'> &
+    Partial<Pick<StateUpdate, 'server'>> & {
+      localItems: Record<string, Record<string, unknown>>;
+    },
 ): Promise<void> => {
   try {
     await savePatchState(configFilePath, host, {
       ...update,
-      server: update.server ?? hashManifest(await fetchManifest(restClient)),
+      local: hashItems(localItems),
+      server:
+        update.server ??
+        hashItems(normalizeServerManifest(await fetchManifest(restClient), localItems)),
     });
   } catch (error) {
     console.warn(

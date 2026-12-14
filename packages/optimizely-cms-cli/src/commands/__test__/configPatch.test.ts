@@ -65,7 +65,7 @@ describe('config patch', () => {
   const readState = async () => readFile(patchStateFile(tempDir), 'utf8');
 
   const writeConfig = (
-    components = [hero, banner],
+    components: Array<Record<string, unknown>> = [hero, banner],
     config: Record<string, unknown> = {},
   ) =>
     writeProject(
@@ -200,6 +200,74 @@ describe('config patch', () => {
         'Hero (content type)',
       );
       expect(client.POST).not.toHaveBeenCalled();
+    });
+
+    describe('values the server stores differently', () => {
+      const heroCard = (isDefault: boolean) => ({
+        __type: 'displayTemplate',
+        key: 'HeroCard',
+        displayName: 'Hero card',
+        contentType: 'Hero',
+        isDefault,
+      });
+
+      const withServerTemplates = (isDefault: boolean) => ({
+        ...server,
+        displayTemplates: server.displayTemplates.map(it => ({ ...it, isDefault })),
+      });
+
+      test('treats a default display mode and UTC offsets as in sync', async () => {
+        const event = contentTypeDefinition('Event', {
+          properties: {
+            start: {
+              type: 'dateTime',
+              displayMode: 'available',
+              minimum: '2020-01-01T00:00:00Z',
+              maximum: '2030-12-31T23:59:59+02:00',
+            },
+          },
+        });
+        await writeConfig([event]);
+        server = await localManifest();
+        server = withServerContentType('Event', {
+          properties: {
+            start: {
+              type: 'dateTime',
+              minimum: '2020-01-01T00:00:00+00:00',
+              maximum: '2030-12-31T21:59:59+00:00',
+            },
+          },
+        });
+
+        await patch();
+
+        expect(client.POST).not.toHaveBeenCalled();
+        expect(printed(consoleSpies.log)).toContain('Nothing to push.');
+      });
+
+      test('ignores the default the server picked for a non-default display template', async () => {
+        await writeConfig([hero, heroCard(false)]);
+        server = await localManifest();
+        server = withServerTemplates(true);
+
+        await patch();
+
+        expect(client.POST).not.toHaveBeenCalled();
+        expect(printed(consoleSpies.log)).toContain('Nothing to push.');
+      });
+
+      test('still treats a display template the config makes default as a difference', async () => {
+        await writeConfig([hero, heroCard(true)]);
+        server = await localManifest();
+        server = withServerTemplates(false);
+
+        await expect(patch()).rejects.toThrow(ExitError);
+
+        expectReported(
+          'Conflicts — differs from the server, with no saved state to tell which side changed',
+          'HeroCard (display template)',
+        );
+      });
     });
   });
 

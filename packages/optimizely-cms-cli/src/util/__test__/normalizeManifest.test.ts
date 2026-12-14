@@ -3,8 +3,10 @@ import {
   diffItems,
   hashApplications,
   hashItem,
-  hashManifest,
+  hashItems,
   normalizeItem,
+  normalizeManifest,
+  normalizeServerManifest,
 } from '../normalizeManifest.js';
 
 const readOnly = {
@@ -231,6 +233,48 @@ describe('normalizeItem', () => {
   });
 });
 
+describe('normalizeServerManifest', () => {
+  const template = (isDefault: boolean) => ({
+    key: 'TileCard',
+    contentType: 'Tile',
+    isDefault,
+  });
+  const serverTemplate = (isDefault: boolean) =>
+    normalizeServerManifest(
+      { displayTemplates: [template(isDefault)] },
+      normalizeManifest({ displayTemplates: [template(false)] }),
+    );
+
+  test('drops a server-picked default the local template does not ask for', () => {
+    expect(serverTemplate(true)).toEqual({
+      'displayTemplates:TileCard': { contentType: 'Tile', key: 'TileCard' },
+    });
+  });
+
+  test('drops it for server items missing locally too', () => {
+    expect(normalizeServerManifest({ displayTemplates: [template(true)] }, {})).toEqual({
+      'displayTemplates:TileCard': { contentType: 'Tile', key: 'TileCard' },
+    });
+  });
+
+  test('keeps the default when the local template asks for it', () => {
+    const local = normalizeManifest({ displayTemplates: [template(true)] });
+
+    expect(
+      normalizeServerManifest({ displayTemplates: [template(true)] }, local),
+    ).toEqual(local);
+    expect(
+      normalizeServerManifest({ displayTemplates: [template(false)] }, local),
+    ).not.toEqual(local);
+  });
+
+  test('normalises other sections like normalizeManifest', () => {
+    const manifest = { contentTypes: [serverTile] };
+
+    expect(normalizeServerManifest(manifest, {})).toEqual(normalizeManifest(manifest));
+  });
+});
+
 describe('diffItems', () => {
   test('lists differing fields by dotted path, in key order', () => {
     expect(
@@ -299,11 +343,13 @@ describe('hashItem', () => {
   });
 
   test('hashes every item of a manifest by section and key', () => {
-    const hashes = hashManifest({
-      contentTypes: [localTile],
-      displayTemplates: null,
-      propertyGroups: [{ key: 'seo', displayName: 'SEO', sortOrder: 1 }],
-    });
+    const hashes = hashItems(
+      normalizeManifest({
+        contentTypes: [localTile],
+        displayTemplates: null,
+        propertyGroups: [{ key: 'seo', displayName: 'SEO', sortOrder: 1 }],
+      }),
+    );
 
     expect(hashes).toEqual({
       'contentTypes:Tile': hashItem('contentTypes', localTile),

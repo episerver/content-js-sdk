@@ -23,6 +23,7 @@ import {
   hashApplications,
   hashItems,
   normalizeManifest,
+  normalizeServerManifest,
   pickItems,
 } from '../../util/normalizeManifest.js';
 import { classifyItems, hasStatus, type ItemStatus } from '../../util/patchStatus.js';
@@ -187,7 +188,7 @@ export default class ConfigPatch extends BaseCommand<typeof ConfigPatch> {
     ]);
 
     const localItems = normalizeManifest(manifest);
-    const serverItems = normalizeManifest(serverManifest);
+    const serverItems = normalizeServerManifest(serverManifest, localItems);
     const localHashes = hashItems(localItems);
     const serverHashes = hashItems(serverItems);
     const statuses = classifyItems(localHashes, serverHashes, stored.items);
@@ -263,7 +264,7 @@ export default class ConfigPatch extends BaseCommand<typeof ConfigPatch> {
     const deletedIds =
       isDeletingRemoved ? await deleteRemovedItems(restClient, removedIds) : [];
     const update = {
-      local: localHashes,
+      localItems,
       record: [...pushIds, ...idsWith(statuses, 'inSync')],
       drop: [...idsWith(statuses, 'gone'), ...deletedIds],
       ...(shouldSyncApplications ? { applications: applicationHashes } : {}),

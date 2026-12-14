@@ -71,6 +71,12 @@ const PROPERTY_TYPE_RULES: Partial<Record<string, Rule>> = {
   dateTime: { formats: { minimum: toUtc, maximum: toUtc } },
 };
 
+// fields the server sets on its own, compared only when the local item asks for this value
+const SERVER_MANAGED_FIELDS: Partial<Record<ManifestSection, Item>> = {
+  // the CMS keeps one default template per content type and ignores `isDefault: false`
+  displayTemplates: { isDefault: true },
+};
+
 // keys sorted and null fields dropped at every level, so equal content serialises equally
 const canonical = (value: unknown): unknown =>
   Array.isArray(value) ? value.map(canonical)
@@ -99,6 +105,17 @@ const applyRule = (item: Item, { defaults = {}, formats = {} }: Rule): Item =>
     Object.entries(item)
       .map(([key, value]) => [key, formats[key]?.(value) ?? value] as const)
       .filter(([key, value]) => !(key in defaults && isEqual(value, defaults[key]))),
+  );
+
+const withoutUnrequestedFields = (
+  serverItem: Item,
+  localItem: Item | undefined,
+  managed: Item = {},
+): Item =>
+  Object.fromEntries(
+    Object.entries(serverItem).filter(
+      ([key]) => !(key in managed) || isEqual(localItem?.[key], managed[key]),
+    ),
   );
 
 const mergeRules = (base: Rule, extra: Rule = {}): Rule => ({
@@ -197,6 +214,22 @@ export const normalizeItem = (section: ManifestSection, item: Item): Item =>
 export const normalizeManifest = (manifest: AnyManifest): Record<string, Item> =>
   mapItemsById(manifest, (item, section) => normalizeItem(section, item));
 
+/**
+ * Normalises a server manifest like `normalizeManifest`, also dropping the fields the server
+ * sets on its own when the local item doesn't ask for the value.
+ */
+export const normalizeServerManifest = (
+  manifest: AnyManifest,
+  localItems: Record<string, Item>,
+): Record<string, Item> =>
+  mapItemsById(manifest, (item, section) =>
+    withoutUnrequestedFields(
+      normalizeItem(section, item),
+      localItems[itemId(section, item.key)],
+      SERVER_MANAGED_FIELDS[section],
+    ),
+  );
+
 /** Hashes any JSON value independently of key order. */
 export const hashValue = (value: unknown): string =>
   digest(JSON.stringify(canonical(value)) ?? '');
@@ -210,10 +243,6 @@ export const hashItems = (items: Record<string, Item>): Record<string, string> =
   Object.fromEntries(
     Object.entries(items).map(([id, item]) => [id, digest(JSON.stringify(item))]),
   );
-
-/** Hashes every item of a local or server manifest, keyed by item id. */
-export const hashManifest = (manifest: AnyManifest): Record<string, string> =>
-  hashItems(normalizeManifest(manifest));
 
 /** Hashes each application, keyed by application key. */
 export const hashApplications = (
