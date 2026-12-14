@@ -25,7 +25,11 @@ afterEach(() => vi.unstubAllGlobals());
 
 const sent = () => {
   const [url, init] = fetchMock.mock.calls[0];
-  return { url: url as URL, init: init as RequestInit, body: JSON.parse(init.body as string) };
+  return {
+    url: url as URL,
+    init: init as RequestInit,
+    body: JSON.parse(init.body as string),
+  };
 };
 
 describe('encodeAnnotationId', () => {
@@ -85,17 +89,26 @@ describe('patchAnnotation request', () => {
 
   it('sets take_ownership only when asked', async () => {
     fetchMock.mockResolvedValue(reply(200));
-    await patchAnnotation(connection, target, { instructions: 'x' }, { takeOwnership: true });
+    await patchAnnotation(
+      connection,
+      target,
+      { instructions: 'x' },
+      { takeOwnership: true },
+    );
     expect(sent().url.searchParams.get('take_ownership')).toBe('true');
   });
 
   it('refuses an empty patch, long instructions and a non-https gateway before any request', async () => {
-    await expect(patchAnnotation(connection, target, {})).rejects.toMatchObject({ kind: 'invalid' });
+    await expect(patchAnnotation(connection, target, {})).rejects.toMatchObject({
+      kind: 'invalid',
+    });
     await expect(
       patchAnnotation(connection, target, { instructions: 'x'.repeat(4001) }),
     ).rejects.toMatchObject({ kind: 'invalid' });
     await expect(
-      patchAnnotation({ ...connection, gatewayUrl: 'http://opal.example.com' }, target, { labels: null }),
+      patchAnnotation({ ...connection, gatewayUrl: 'http://opal.example.com' }, target, {
+        labels: null,
+      }),
     ).rejects.toMatchObject({ kind: 'invalid' });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -136,7 +149,9 @@ describe('patchAnnotation errors', () => {
 
   it('names the owner on an ownership conflict', async () => {
     await expect(
-      fails(409, { detail: { code: 'annotation_owned_by_other_origin', owner: 'ads', origin: 'sdk' } }),
+      fails(409, {
+        detail: { code: 'annotation_owned_by_other_origin', owner: 'ads', origin: 'sdk' },
+      }),
     ).rejects.toMatchObject({ kind: 'owned-by-other-origin', owner: 'ads' });
   });
 
@@ -151,7 +166,10 @@ describe('patchAnnotation errors', () => {
       detail: {
         code: 'annotation_labels_invalid',
         taxonomy_version: '0.0.1',
-        errors: ['unknown label ads://label/role/nope', { axis: 'intent', problem: 'required' }],
+        errors: [
+          'unknown label ads://label/role/nope',
+          { axis: 'intent', problem: 'required' },
+        ],
       },
     }).catch(e => e);
     expect(error.kind).toBe('invalid-labels');
@@ -164,13 +182,17 @@ describe('patchAnnotation errors', () => {
     await expect(fails(503)).rejects.toMatchObject({ kind: 'unavailable' });
 
     fetchMock.mockRejectedValue(new TypeError('fetch failed'));
-    const error = await patchAnnotation(connection, target, { instructions: 'x' }).catch(e => e);
+    const error = await patchAnnotation(connection, target, { instructions: 'x' }).catch(
+      e => e,
+    );
     expect(error.kind).toBe('unavailable');
     expect(error.message).not.toContain('secret-token');
   });
 
   it('survives a non-JSON error body', async () => {
-    fetchMock.mockResolvedValue(new Response('<html>bad gateway</html>', { status: 502 }));
+    fetchMock.mockResolvedValue(
+      new Response('<html>bad gateway</html>', { status: 502 }),
+    );
     await expect(
       patchAnnotation(connection, target, { instructions: 'x' }),
     ).rejects.toMatchObject({ kind: 'unavailable' });

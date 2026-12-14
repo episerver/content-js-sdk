@@ -50,7 +50,11 @@ describe('extractAnnotations', () => {
 
     expect(instructionsOnly.patch).toEqual({ instructions: 'x' });
     expect(labelsOnly.patch).toEqual({
-      labels: ['ads://label/role/block', 'ads://label/intent/any', 'ads://label/contentType/none'],
+      labels: [
+        'ads://label/role/block',
+        'ads://label/intent/any',
+        'ads://label/contentType/none',
+      ],
     });
   });
 

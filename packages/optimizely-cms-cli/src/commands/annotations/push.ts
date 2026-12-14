@@ -6,7 +6,11 @@ import { constants } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { findMetaData, readFromPath } from '../../service/utils.js';
 import { extractAnnotations } from '../../mapper/contentToAnnotations.js';
-import { patchAnnotation, type AdsConnection, type AnnotationPatch } from '../../service/ads/annotationClient.js';
+import {
+  patchAnnotation,
+  type AdsConnection,
+  type AnnotationPatch,
+} from '../../service/ads/annotationClient.js';
 import { readAdsConnection } from '../../service/config.js';
 import { adsErrors } from '../../service/error.js';
 
@@ -69,7 +73,9 @@ export default class AnnotationsPush extends Command {
     const { componentPaths } = await readFromPath(pathToFileURL(configFilePath).href);
 
     if (!componentPaths || !Array.isArray(componentPaths)) {
-      console.error(chalk.red('Invalid configuration: "components" field must be an array'));
+      console.error(
+        chalk.red('Invalid configuration: "components" field must be an array'),
+      );
       process.exit(1);
     }
 
@@ -89,7 +95,9 @@ export default class AnnotationsPush extends Command {
       for (const { target, patch } of declarations)
         console.log(`${target}\n${JSON.stringify(patch, null, 2)}`);
       console.log(
-        chalk.dim(`Dry run: ${declarations.length} annotation(s) would be sent. Nothing was sent.`),
+        chalk.dim(
+          `Dry run: ${declarations.length} annotation(s) would be sent. Nothing was sent.`,
+        ),
       );
       return;
     }
