@@ -42,8 +42,9 @@ export function extractAnnotations(
       );
     }
 
-    if (Object.keys(patch).length)
+    if (Object.keys(patch).length) {
       declarations.push({ target: contentTypeTarget(key), patch });
+    }
   }
 
   return declarations;

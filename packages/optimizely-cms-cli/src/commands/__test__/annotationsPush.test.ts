@@ -31,7 +31,7 @@ describe('annotations push', () => {
   let consoleSpies: ReturnType<typeof silenceConsole>;
 
   const run = (...args: string[]) => AnnotationsPush.run(args, import.meta.url);
-  const writeConfig = (components: Record<string, unknown>[]) =>
+  const writeConfig = (components: Array<Record<string, unknown>>) =>
     writeProject(
       tempDir,
       { components: ['./components/*.ts'] },

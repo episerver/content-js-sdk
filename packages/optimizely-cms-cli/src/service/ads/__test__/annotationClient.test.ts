@@ -45,7 +45,7 @@ describe('encodeAnnotationId', () => {
 describe('patchAnnotation request', () => {
   it('sends an authenticated merge patch with origin=sdk and no take_ownership', async () => {
     fetchMock.mockResolvedValue(reply(201, {}, { ETag: '"1"' }));
-    await patchAnnotation(connection, target, { instructions: 'Use on top' });
+    await patchAnnotation(connection, { target, patch: { instructions: 'Use on top' } });
 
     const { url, init } = sent();
     expect(url.pathname).toBe(
@@ -64,51 +64,61 @@ describe('patchAnnotation request', () => {
 
   it('omits fields that are not set, and keeps null and label order', async () => {
     fetchMock.mockResolvedValue(reply(200));
-    await patchAnnotation(connection, target, { instructions: 'x' });
+    await patchAnnotation(connection, { target, patch: { instructions: 'x' } });
     expect(sent().body).toEqual({ instructions: 'x' });
     expect('labels' in sent().body).toBe(false);
 
     fetchMock.mockClear().mockResolvedValue(reply(200));
-    await patchAnnotation(connection, target, { labels: null });
+    await patchAnnotation(connection, { target, patch: { labels: null } });
     expect(fetchMock.mock.calls[0][1].body).toBe('{"labels":null}');
 
     fetchMock.mockClear().mockResolvedValue(reply(200));
     const labels = ['ads://label/role/hero', 'ads://label/intent/introduce'];
-    await patchAnnotation(connection, target, { labels });
+    await patchAnnotation(connection, { target, patch: { labels } });
     expect(sent().body.labels).toEqual(labels);
   });
 
   it('does not forward fields outside the three wire fields', async () => {
     fetchMock.mockResolvedValue(reply(200));
-    await patchAnnotation(connection, target, {
-      instructions: 'x',
-      origin: 'ads',
-    } as never);
+    await patchAnnotation(connection, {
+      target,
+      patch: {
+        instructions: 'x',
+        origin: 'ads',
+      } as never,
+    });
     expect(sent().body).toEqual({ instructions: 'x' });
   });
 
   it('sets take_ownership only when asked', async () => {
     fetchMock.mockResolvedValue(reply(200));
-    await patchAnnotation(
-      connection,
+    await patchAnnotation(connection, {
       target,
-      { instructions: 'x' },
-      { takeOwnership: true },
-    );
+      patch: { instructions: 'x' },
+      takeOwnership: true,
+    });
     expect(sent().url.searchParams.get('take_ownership')).toBe('true');
   });
 
   it('refuses an empty patch, long instructions and a non-https gateway before any request', async () => {
-    await expect(patchAnnotation(connection, target, {})).rejects.toMatchObject({
+    await expect(
+      patchAnnotation(connection, { target, patch: {} }),
+    ).rejects.toMatchObject({
       kind: 'invalid',
     });
     await expect(
-      patchAnnotation(connection, target, { instructions: 'x'.repeat(4001) }),
+      patchAnnotation(connection, { target, patch: { instructions: 'x'.repeat(4001) } }),
     ).rejects.toMatchObject({ kind: 'invalid' });
     await expect(
-      patchAnnotation({ ...connection, gatewayUrl: 'http://opal.example.com' }, target, {
-        labels: null,
-      }),
+      patchAnnotation(
+        { ...connection, gatewayUrl: 'http://opal.example.com' },
+        {
+          target,
+          patch: {
+            labels: null,
+          },
+        },
+      ),
     ).rejects.toMatchObject({ kind: 'invalid' });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -117,22 +127,36 @@ describe('patchAnnotation request', () => {
 describe('patchAnnotation result', () => {
   it('tells created from updated and returns the ETag', async () => {
     fetchMock.mockResolvedValueOnce(reply(201, {}, { ETag: '"1"' }));
-    expect(await patchAnnotation(connection, target, { labels: null })).toEqual({
+    expect(
+      await patchAnnotation(connection, { target, patch: { labels: null } }),
+    ).toEqual({
       outcome: 'created',
       etag: '"1"',
     });
     fetchMock.mockResolvedValueOnce(reply(200, {}, { ETag: '"2"' }));
-    expect(await patchAnnotation(connection, target, { labels: null })).toEqual({
+    expect(
+      await patchAnnotation(connection, { target, patch: { labels: null } }),
+    ).toEqual({
       outcome: 'updated',
       etag: '"2"',
     });
   });
 });
 
+/** The error a promise rejects with */
+const caught = async (promise: Promise<unknown>): Promise<Error & { kind: string }> => {
+  try {
+    await promise;
+  } catch (error) {
+    return error as Error & { kind: string };
+  }
+  throw new Error('Expected the promise to reject');
+};
+
 describe('patchAnnotation errors', () => {
   const fails = (status: number, body: object = {}) => {
     fetchMock.mockResolvedValue(reply(status, body));
-    return patchAnnotation(connection, target, { instructions: 'x' });
+    return patchAnnotation(connection, { target, patch: { instructions: 'x' } });
   };
 
   it('maps 401 and 403 to auth', async () => {
@@ -162,16 +186,18 @@ describe('patchAnnotation errors', () => {
   });
 
   it('lists every invalid label with the taxonomy version', async () => {
-    const error = await fails(422, {
-      detail: {
-        code: 'annotation_labels_invalid',
-        taxonomy_version: '0.0.1',
-        errors: [
-          'unknown label ads://label/role/nope',
-          { axis: 'intent', problem: 'required' },
-        ],
-      },
-    }).catch(e => e);
+    const error = await caught(
+      fails(422, {
+        detail: {
+          code: 'annotation_labels_invalid',
+          taxonomy_version: '0.0.1',
+          errors: [
+            'unknown label ads://label/role/nope',
+            { axis: 'intent', problem: 'required' },
+          ],
+        },
+      }),
+    );
     expect(error.kind).toBe('invalid-labels');
     expect(error.message).toContain('0.0.1');
     expect(error.message).toContain('ads://label/role/nope');
@@ -182,8 +208,8 @@ describe('patchAnnotation errors', () => {
     await expect(fails(503)).rejects.toMatchObject({ kind: 'unavailable' });
 
     fetchMock.mockRejectedValue(new TypeError('fetch failed'));
-    const error = await patchAnnotation(connection, target, { instructions: 'x' }).catch(
-      e => e,
+    const error = await caught(
+      patchAnnotation(connection, { target, patch: { instructions: 'x' } }),
     );
     expect(error.kind).toBe('unavailable');
     expect(error.message).not.toContain('secret-token');
@@ -194,7 +220,7 @@ describe('patchAnnotation errors', () => {
       new Response('<html>bad gateway</html>', { status: 502 }),
     );
     await expect(
-      patchAnnotation(connection, target, { instructions: 'x' }),
+      patchAnnotation(connection, { target, patch: { instructions: 'x' } }),
     ).rejects.toMatchObject({ kind: 'unavailable' });
   });
 });
