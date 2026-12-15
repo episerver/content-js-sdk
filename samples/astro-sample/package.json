@@ -6,7 +6,7 @@
     "node": "^22.23.4 || ^24.22.1"
   },
   "scripts": {
-    "dev": "astro dev --host",
+    "dev": "astro dev",
     "build": "astro build",
     "start": "node ./dist/server/entry.mjs",
     "preview": "astro preview",
