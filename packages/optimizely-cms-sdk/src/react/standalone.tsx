@@ -71,10 +71,7 @@ type PreviewQuery = Record<string, string | string[] | undefined>;
 
 type StandalonePreviewProps = {
   /** A promise (Next's App Router), a plain object, or `URLSearchParams`. */
-  searchParams?:
-    | PreviewQuery
-    | URLSearchParams
-    | Promise<PreviewQuery | URLSearchParams>;
+  searchParams?: PreviewQuery | URLSearchParams | Promise<PreviewQuery | URLSearchParams>;
 };
 
 /** Query parameters the page reads itself. Everything else is a display setting. */

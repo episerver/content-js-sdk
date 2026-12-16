@@ -149,10 +149,7 @@ async function settled(element: Element) {
       .map(imageSettled),
   ]);
 
-  await Promise.race([
-    work,
-    new Promise(resolve => setTimeout(resolve, READY_TIMEOUT)),
-  ]);
+  await Promise.race([work, new Promise(resolve => setTimeout(resolve, READY_TIMEOUT))]);
 
   // One frame with no further work queued, so a layout triggered by the above
   // has been applied before anything is measured.
@@ -280,14 +277,14 @@ export function PreviewReporter({
         .filter(rect => rect.width > 0 && rect.height > 0);
 
       const box =
-        children.length === 0 ? host : (
-          {
+        children.length === 0 ?
+          host
+        : {
             left: Math.min(...children.map(rect => rect.left)),
             top: Math.min(...children.map(rect => rect.top)),
             right: Math.max(...children.map(rect => rect.right)),
             bottom: Math.max(...children.map(rect => rect.bottom)),
-          }
-        );
+          };
 
       return {
         width: Math.max(1, Math.round(box.right - box.left)),

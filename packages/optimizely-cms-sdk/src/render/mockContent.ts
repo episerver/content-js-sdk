@@ -92,8 +92,7 @@ const LOREM =
   'tempor incididunt ut labore et dolore magna aliqua.';
 
 /** The label an editor would see, falling back to the property name. */
-const labelOf = (name: string, property: AnyProperty) =>
-  property.displayName ?? name;
+const labelOf = (name: string, property: AnyProperty) => property.displayName ?? name;
 
 function contentUrl(path: string) {
   return {
@@ -214,11 +213,7 @@ function baseTypeOf(key: string): string | undefined {
   return type && 'baseType' in type ? (type.baseType as string) : undefined;
 }
 
-function mockProperty(
-  name: string,
-  property: AnyProperty,
-  ctx: MockContext,
-): unknown {
+function mockProperty(name: string, property: AnyProperty, ctx: MockContext): unknown {
   const label = labelOf(name, property);
   const enumValues = (property as { enum?: { value: unknown }[] }).enum;
 
@@ -259,7 +254,9 @@ function mockProperty(
       return whole + 0.5 <= max ? whole + 0.5 : whole - 0.5;
     }
     case 'dateTime':
-      return ctx.faker ? ctx.faker.date.past({ refDate: MOCK_DATE }).toISOString() : MOCK_DATE;
+      return ctx.faker ?
+          ctx.faker.date.past({ refDate: MOCK_DATE }).toISOString()
+        : MOCK_DATE;
     case 'json':
       return {};
     case 'binary':
@@ -304,9 +301,9 @@ function mockProperty(
       //
       // Nulls dropped: a component mapping over them would hand `null` to
       // `OptimizelyComponent`, which throws.
-      return Array.from({ length: count }, () =>
-        mockProperty(name, items, ctx),
-      ).filter(item => item !== null);
+      return Array.from({ length: count }, () => mockProperty(name, items, ctx)).filter(
+        item => item !== null,
+      );
     }
     default:
       return null;
@@ -340,14 +337,12 @@ function holdsComposition(contentType: AnyContentType, baseType: string | undefi
   return Array.isArray(behaviors) && behaviors.includes('sectionEnabled');
 }
 
-function build(
-  contentType: AnyContentType,
-  ctx: MockContext,
-): Record<string, unknown> {
+function build(contentType: AnyContentType, ctx: MockContext): Record<string, unknown> {
   const { key, displayName, properties } = contentType as AnyContentType & {
     properties?: Record<string, AnyProperty>;
   };
-  const baseType = 'baseType' in contentType ? (contentType.baseType as string) : undefined;
+  const baseType =
+    'baseType' in contentType ? (contentType.baseType as string) : undefined;
 
   const values = Object.fromEntries(
     Object.entries(properties ?? {}).map(([name, property]) => [
