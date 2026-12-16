@@ -239,7 +239,7 @@ describe('a mock declared on the property', () => {
     expect(content().Kicker).toBe('Kicker');
   });
 
-  test('keeps the property\'s own type', () => {
+  test("keeps the property's own type", () => {
     // `false` is a value, not an absence: the generated default is `true`.
     expect(content().Featured).toBe(false);
     expect(content().Rank).toBe(42);
@@ -351,8 +351,9 @@ describe('values at the edges of a schema', () => {
     });
     initContentTypeRegistry([Rated]);
 
-    expect(Number.isInteger((generateMockContent(Rated, { mockData: faker }) as any).Score))
-      .toBe(false);
+    expect(
+      Number.isInteger((generateMockContent(Rated, { mockData: faker }) as any).Score),
+    ).toBe(false);
   });
 
   test('an array respects maxItems', () => {
@@ -368,7 +369,7 @@ describe('values at the edges of a schema', () => {
 
     expect((generateMockContent(Single) as any).Tags).toHaveLength(1);
   });
-})
+});
 
 describe('what a property is called', () => {
   const build = (properties: Record<string, any>) => {
@@ -400,4 +401,4 @@ describe('what a property is called', () => {
 
     expect(mock.description.split(' ').length).toBeGreaterThan(5);
   });
-})
+});

@@ -112,7 +112,11 @@ export function initReactComponentRegistry(options: InitOptions): void {
 }
 
 /** @internal Shared with the preview entry point, not part of the public API. */
-export const FallbackComponent = ({ children }: { children: ReactNode }): JSX.Element | null =>
+export const FallbackComponent = ({
+  children,
+}: {
+  children: ReactNode;
+}): JSX.Element | null =>
   isDev() ?
     <div
       style={{

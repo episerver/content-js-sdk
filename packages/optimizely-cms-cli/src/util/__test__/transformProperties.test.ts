@@ -262,7 +262,11 @@ describe('mock values', () => {
   test('are stripped: they belong to previews, not to the content model', () => {
     const result = transformProperties(
       {
-        heading: { type: 'string', displayName: 'Heading', mock: 'Built for the long run' },
+        heading: {
+          type: 'string',
+          displayName: 'Heading',
+          mock: 'Built for the long run',
+        },
         featured: { type: 'boolean', mock: true },
       } as any,
       'Hero',

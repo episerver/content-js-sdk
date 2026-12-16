@@ -49,10 +49,7 @@ function Heading({ content, displaySettings }: any) {
   // `data-faded` records the raw type, so a boolean arriving as a string shows up.
   return (
     <>
-      <h2
-        data-size={displaySettings?.size}
-        data-faded={typeof displaySettings?.fadeOut}
-      >
+      <h2 data-size={displaySettings?.size} data-faded={typeof displaySettings?.fadeOut}>
         {content.Text}
       </h2>
       <img src={content.Image?.url?.default} alt='' />
@@ -185,24 +182,21 @@ describe('createStandalonePreview', () => {
 
     // The wrapper is full-width by design, so a component narrower than the
     // page must still report its own width or every tile frames whitespace.
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
-      function (this: Element) {
-        const narrow = this.id !== 'optimizely-preview';
-        return {
-          width: narrow ? 150 : 1280,
-          height: narrow ? 60 : 420,
-          left: narrow ? 565 : 0,
-          top: narrow ? 330 : 0,
-          right: narrow ? 715 : 1280,
-          bottom: narrow ? 390 : 420,
-        } as DOMRect;
-      },
-    );
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      const narrow = this.id !== 'optimizely-preview';
+      return {
+        width: narrow ? 150 : 1280,
+        height: narrow ? 60 : 420,
+        left: narrow ? 565 : 0,
+        top: narrow ? 330 : 0,
+        right: narrow ? 715 : 1280,
+        bottom: narrow ? 390 : 420,
+      } as DOMRect;
+    });
 
-    await renderPage(
-      { type: 'Heading' },
-      { parentOrigin: 'https://cms.test' },
-    );
+    await renderPage({ type: 'Heading' }, { parentOrigin: 'https://cms.test' });
     await vi.waitFor(() => expect(sent).not.toHaveLength(0));
 
     expect(sent[0].data.payload).toMatchObject({
@@ -216,10 +210,7 @@ describe('createStandalonePreview', () => {
   test('reports the component box so the embedding page can size a tile', async () => {
     const sent = framed({ height: 420, width: 1280 });
 
-    await renderPage(
-      { type: 'Heading' },
-      { parentOrigin: 'https://cms.test' },
-    );
+    await renderPage({ type: 'Heading' }, { parentOrigin: 'https://cms.test' });
     await vi.waitFor(() => expect(sent).not.toHaveLength(0));
 
     expect(sent[0].data.type).toBe('optimizely:preview:dimensions');
@@ -239,13 +230,20 @@ describe('createStandalonePreview', () => {
     // never framed and `postMessage` reaches nobody. The DOM is its channel.
     vi.spyOn(HTMLImageElement.prototype, 'decode').mockResolvedValue(undefined);
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
-      width: 257, height: 48, left: 43, top: 72, right: 300, bottom: 120,
+      width: 257,
+      height: 48,
+      left: 43,
+      top: 72,
+      right: 300,
+      bottom: 120,
     } as DOMRect);
 
     await renderPage({ type: 'Heading' });
 
     const element = () => document.getElementById('optimizely-preview');
-    await vi.waitFor(() => expect(element()?.hasAttribute('data-preview-ready')).toBe(true));
+    await vi.waitFor(() =>
+      expect(element()?.hasAttribute('data-preview-ready')).toBe(true),
+    );
 
     expect(element()?.getAttribute('data-preview-width')).toBe('257');
     expect(element()?.getAttribute('data-preview-height')).toBe('48');
@@ -272,10 +270,7 @@ describe('createStandalonePreview', () => {
   test('answers a measure request, so a resized frame is not left stale', async () => {
     const sent = framed({ width: 150, height: 60 });
 
-    await renderPage(
-      { type: 'Heading' },
-      { parentOrigin: 'https://cms.test' },
-    );
+    await renderPage({ type: 'Heading' }, { parentOrigin: 'https://cms.test' });
     await vi.waitFor(() => expect(sent).toHaveLength(1));
 
     // Nothing about the component changed — the frame around it did, which
@@ -293,10 +288,7 @@ describe('createStandalonePreview', () => {
   test('ignores a measure request from an origin the page does not trust', async () => {
     const sent = framed();
 
-    await renderPage(
-      { type: 'Heading' },
-      { parentOrigin: 'https://cms.test' },
-    );
+    await renderPage({ type: 'Heading' }, { parentOrigin: 'https://cms.test' });
     await vi.waitFor(() => expect(sent).toHaveLength(1));
 
     request('https://evil.test', {
@@ -315,24 +307,21 @@ describe('createStandalonePreview', () => {
     // box never changes, so the resize observer stays quiet; an embedder
     // cropping to the old offset would frame the wrong region.
     let left = 565;
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
-      function (this: Element) {
-        const narrow = this.id !== 'optimizely-preview';
-        return {
-          width: narrow ? 150 : 1280,
-          height: narrow ? 60 : 420,
-          left: narrow ? left : 0,
-          top: narrow ? 330 : 0,
-          right: narrow ? left + 150 : 1280,
-          bottom: narrow ? 390 : 420,
-        } as DOMRect;
-      },
-    );
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      const narrow = this.id !== 'optimizely-preview';
+      return {
+        width: narrow ? 150 : 1280,
+        height: narrow ? 60 : 420,
+        left: narrow ? left : 0,
+        top: narrow ? 330 : 0,
+        right: narrow ? left + 150 : 1280,
+        bottom: narrow ? 390 : 420,
+      } as DOMRect;
+    });
 
-    await renderPage(
-      { type: 'Heading' },
-      { parentOrigin: 'https://cms.test' },
-    );
+    await renderPage({ type: 'Heading' }, { parentOrigin: 'https://cms.test' });
     await vi.waitFor(() => expect(sent).toHaveLength(1));
 
     // The frame resizing, not the embedder asking: nothing here is forced,
@@ -353,10 +342,7 @@ describe('createStandalonePreview', () => {
 
     const measured = vi.spyOn(Element.prototype, 'getBoundingClientRect');
 
-    await renderPage(
-      { type: 'Heading' },
-      { parentOrigin: 'https://cms.test' },
-    );
+    await renderPage({ type: 'Heading' }, { parentOrigin: 'https://cms.test' });
     await vi.waitFor(() => expect(sent).toHaveLength(1));
 
     measured.mockClear();
@@ -374,10 +360,7 @@ describe('createStandalonePreview', () => {
   test('posts to the origin it was given, never to a wildcard', async () => {
     const sent = framed();
 
-    await renderPage(
-      { type: 'Heading' },
-      { parentOrigin: 'https://cms.test' },
-    );
+    await renderPage({ type: 'Heading' }, { parentOrigin: 'https://cms.test' });
     await vi.waitFor(() => expect(sent).not.toHaveLength(0));
 
     expect(sent[0].targetOrigin).toBe('https://cms.test');
@@ -417,10 +400,7 @@ describe('createStandalonePreview', () => {
   test('reports an error rather than leaving the parent to time out', async () => {
     const sent = framed();
 
-    await renderPage(
-      { type: 'NotRegistered' },
-      { parentOrigin: 'https://cms.test' },
-    );
+    await renderPage({ type: 'NotRegistered' }, { parentOrigin: 'https://cms.test' });
     await vi.waitFor(() => expect(sent).not.toHaveLength(0));
 
     expect(sent[0].data.type).toBe('optimizely:preview:error');
@@ -474,7 +454,7 @@ describe('display settings', () => {
     // Not the string 'false', which is truthy and would invert the setting.
     expect(container.querySelector('h2')?.dataset.faded).toBe('boolean');
   });
-})
+});
 
 describe('router conventions', () => {
   /** Routers differ in how they hand over the query; all three must work. */
@@ -500,17 +480,23 @@ describe('router conventions', () => {
     const { container } = await renderWith(Promise.resolve({ type: 'Heading' }));
     expect(container.querySelector('h2')?.textContent).toBe('Headline');
   });
-})
+});
 
 describe('parentOrigin', () => {
   function listening() {
     const sent: any[] = [];
     vi.spyOn(HTMLImageElement.prototype, 'decode').mockResolvedValue(undefined);
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
-      width: 200, height: 40, left: 0, top: 0, right: 200, bottom: 40,
+      width: 200,
+      height: 40,
+      left: 0,
+      top: 0,
+      right: 200,
+      bottom: 40,
     } as DOMRect);
     vi.spyOn(window, 'parent', 'get').mockReturnValue({
-      postMessage: (data: unknown, targetOrigin: string) => sent.push({ data, targetOrigin }),
+      postMessage: (data: unknown, targetOrigin: string) =>
+        sent.push({ data, targetOrigin }),
     } as unknown as Window);
     return sent;
   }
@@ -586,7 +572,7 @@ describe('parentOrigin', () => {
     expect(sent).toHaveLength(0);
     vi.restoreAllMocks();
   });
-})
+});
 
 describe('a framed preview with nowhere to report', () => {
   test('says so while developing, instead of going quiet', async () => {
@@ -609,7 +595,7 @@ describe('a framed preview with nowhere to report', () => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
-})
+});
 
 describe('fit', () => {
   const styleOf = async (options: Record<string, unknown>) => {
@@ -633,7 +619,12 @@ describe('fit', () => {
   test('fits inside the edges, not flush against them', async () => {
     vi.spyOn(HTMLImageElement.prototype, 'decode').mockResolvedValue(undefined);
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
-      width: 1000, height: 100, left: 0, top: 0, right: 1000, bottom: 100,
+      width: 1000,
+      height: 100,
+      left: 0,
+      top: 0,
+      right: 1000,
+      bottom: 100,
     } as DOMRect);
     // 516 wide fits a 1000px component flush at 0.516; the 8px inset per side
     // leaves 500 for it, so a gap at the edge shows up as a rounder number.
@@ -649,4 +640,4 @@ describe('fit', () => {
     );
     vi.restoreAllMocks();
   });
-})
+});
