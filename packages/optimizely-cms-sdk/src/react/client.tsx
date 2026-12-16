@@ -140,8 +140,15 @@ function imageSettled(image: HTMLImageElement) {
   });
 }
 
+/** A dev-only trace, so a preview that is not reporting can be diagnosed from its devtools. */
+const trace = (...args: unknown[]): void => {
+  if (!isDev()) return;
+  // eslint-disable-next-line no-console -- dev-only trace, `warn` would read as a fault
+  console.debug(...args);
+};
+
 /** Resolves once fonts have loaded and the images already on screen have decoded. */
-async function settled(element: Element) {
+async function settled(element: Element): Promise<void> {
   const work = Promise.all([
     document.fonts?.ready,
     ...[...element.querySelectorAll('img')]
@@ -170,20 +177,20 @@ export function PreviewReporter({
   parentOrigins,
   error,
   fit,
-}: PreviewReporterProps) {
+}: PreviewReporterProps): null {
   // A new array each render would restart the effect every time.
   const targets = (parentOrigins ?? []).join(' ');
 
   useEffect(() => {
     // Fitting is how the page looks, reporting is who hears about it. They are
     // independent: a preview opened directly in a tab still fits itself.
-    const framed = window.parent !== window;
-    const canPost = framed && targets.length > 0;
+    const isFramed = window.parent !== window;
+    const canPost = isFramed && targets.length > 0;
 
     // Framed but the site named nobody. Staying silent is correct — a
     // measurement must not go to an origin the site has not approved — but
     // from the outside silence is indistinguishable from a broken preview.
-    if (framed && targets.length === 0 && isDev()) {
+    if (isFramed && targets.length === 0 && isDev()) {
       console.warn(
         '[optimizely] This preview is embedded but reports nothing: no ' +
           '`parentOrigin` is configured on the preview page, so there is no ' +
@@ -196,9 +203,7 @@ export function PreviewReporter({
 
       // Logged from inside the frame, so a preview that is not reporting can
       // be diagnosed by opening the devtools on it.
-      if (isDev()) {
-        console.debug('[optimizely] preview →', message.type, message.payload);
-      }
+      trace('[optimizely] preview →', message.type, message.payload);
 
       for (const origin of targets.split(' ')) {
         try {
@@ -226,7 +231,7 @@ export function PreviewReporter({
     if (!element) return;
 
     let last: PreviewDimensions | undefined;
-    let cancelled = false;
+    let isCancelled = false;
     let observer: ResizeObserver | undefined;
     // Listeners live past the measurement they were added for, so they are
     // torn down by signal rather than by hand.
@@ -308,12 +313,13 @@ export function PreviewReporter({
       // Every number the embedder frames with, not just the size: a component
       // that keeps its own size while the frame changes width is recentred,
       // and an embedder cropping to a stale offset frames the wrong region.
-      const moved =
-        !last ||
+      const previous = last;
+      const hasMoved =
+        !previous ||
         (['width', 'height', 'offsetX', 'offsetY'] as const).some(
-          key => Math.abs(next[key] - last![key]) >= RESIZE_MIN_DELTA,
+          key => Math.abs(next[key] - previous[key]) >= RESIZE_MIN_DELTA,
         );
-      if (!moved && !force) return;
+      if (!hasMoved && !force) return;
 
       last = next;
 
@@ -363,14 +369,12 @@ export function PreviewReporter({
         if (!canPost || !targets.split(' ').includes(event.origin)) {
           // Logged: a request dropped on the origin check looks exactly like
           // one that was never delivered.
-          if (isDev()) {
-            console.debug(
-              '[optimizely] preview ✕ measure from',
-              event.origin,
-              '— not in',
-              targets || '(no parentOrigin configured)',
-            );
-          }
+          trace(
+            '[optimizely] preview ✕ measure from',
+            event.origin,
+            '— not in',
+            targets || '(no parentOrigin configured)',
+          );
           return;
         }
 
@@ -378,20 +382,19 @@ export function PreviewReporter({
         // that measurement is still coming, and carries the same numbers a
         // forced answer would. Said out loud, because from the embedder's
         // side an unanswered request and a lost one look identical.
-        if (isDev()) {
-          console.debug(
-            '[optimizely] preview ←',
-            PreviewMessageType.measure,
-            last ? '' : '(not measured yet — the first measurement answers it)',
-          );
-        }
+        trace(
+          '[optimizely] preview ←',
+          PreviewMessageType.measure,
+          last ? '' : '(not measured yet — the first measurement answers it)',
+        );
         if (last) refit({ force: true });
       },
       { signal: listening.signal },
     );
 
-    settled(element).then(() => {
-      if (cancelled) return;
+    const start = async (): Promise<void> => {
+      await settled(element);
+      if (isCancelled) return;
 
       // The first measurement is the readiness signal, and goes out
       // unconditionally — there is nothing yet to compare it against.
@@ -408,10 +411,12 @@ export function PreviewReporter({
       window.addEventListener('resize', scheduleRefit, {
         signal: listening.signal,
       });
-    });
+    };
+
+    void start();
 
     return () => {
-      cancelled = true;
+      isCancelled = true;
       observer?.disconnect();
       listening.abort();
       cancelAnimationFrame(scheduled);

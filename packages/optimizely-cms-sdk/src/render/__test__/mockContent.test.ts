@@ -3,6 +3,10 @@ import { faker } from '@faker-js/faker';
 import { generateMockContent } from '../mockContent.js';
 import { contentType, initContentTypeRegistry } from '../../model/index.js';
 
+/** Mock content has no static shape: tests read whatever field they set up. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- see above
+type Loose = any;
+
 const Author = contentType({
   key: 'Author',
   displayName: 'Author',
@@ -41,7 +45,7 @@ beforeEach(() => {
 });
 
 describe('generateMockContent', () => {
-  const content = () => generateMockContent(Article) as any;
+  const content = () => generateMockContent(Article) as Loose;
 
   test('fills each property with a value of the shape Graph returns', () => {
     const mock = content();
@@ -81,7 +85,7 @@ describe('generateMockContent', () => {
   });
 
   test('a self-referencing type stops instead of recursing forever', () => {
-    const Node: any = contentType({
+    const Node: Loose = contentType({
       key: 'Node',
       displayName: 'Node',
       baseType: '_component',
@@ -90,7 +94,7 @@ describe('generateMockContent', () => {
     Node.properties.Child = { type: 'component', contentType: Node };
     initContentTypeRegistry([Node]);
 
-    const mock = generateMockContent(Node) as any;
+    const mock = generateMockContent(Node) as Loose;
 
     expect(mock.Child.Child.Child.Child).toBeNull();
   });
@@ -112,11 +116,11 @@ describe('composition holders', () => {
   });
 
   test('a section renders with an empty composition rather than crashing', () => {
-    expect((generateMockContent(Section) as any).nodes).toEqual([]);
+    expect((generateMockContent(Section) as Loose).nodes).toEqual([]);
   });
 
   test('an experience carries the composition field Graph gives it', () => {
-    const composition = (generateMockContent(Experience) as any).composition;
+    const composition = (generateMockContent(Experience) as Loose).composition;
 
     expect(composition.nodes).toEqual([]);
     expect(composition.__typename).toBe('CompositionStructureNode');
@@ -139,7 +143,7 @@ describe('with faker', () => {
     },
   });
 
-  const content = () => generateMockContent(Copy, { mockData: faker }) as any;
+  const content = () => generateMockContent(Copy, { mockData: faker }) as Loose;
 
   test('fills text from what the property is called', () => {
     const mock = content();
@@ -164,13 +168,13 @@ describe('with faker', () => {
       properties: { Headline: { type: 'string' } },
     });
 
-    expect((generateMockContent(Other, { mockData: faker }) as any).Headline).not.toBe(
+    expect((generateMockContent(Other, { mockData: faker }) as Loose).Headline).not.toBe(
       content().Headline,
     );
   });
 
   test('without faker the properties still name themselves', () => {
-    expect((generateMockContent(Copy) as any).Headline).toBe('Headline');
+    expect((generateMockContent(Copy) as Loose).Headline).toBe('Headline');
   });
 });
 
@@ -185,7 +189,7 @@ describe('developer-supplied mock data', () => {
   test('predefined data replaces the generated field, and only that field', () => {
     const mock = generateMockContent(Hero, {
       mockData: { Hero: { Headline: 'Set it. Sweat it.' } },
-    }) as any;
+    }) as Loose;
 
     expect(mock.Headline).toBe('Set it. Sweat it.');
     expect(mock.Kicker).toBe('Kicker');
@@ -195,7 +199,7 @@ describe('developer-supplied mock data', () => {
   test('a content type with no entry is generated as usual', () => {
     const mock = generateMockContent(Hero, { mockData: { Other: { Headline: 'x' } } });
 
-    expect((mock as any).Headline).toBe('Headline');
+    expect((mock as Loose).Headline).toBe('Headline');
   });
 
   test('a factory sees what the schema produced and can build on it', () => {
@@ -204,14 +208,14 @@ describe('developer-supplied mock data', () => {
         ...generated,
         Headline: `From ${contentType.key}`,
       }),
-    }) as any;
+    }) as Loose;
 
     expect(mock.Headline).toBe('From Hero');
     expect(mock.Kicker).toBe('Kicker');
   });
 
   test('a factory returning nothing falls back to the generated content', () => {
-    const mock = generateMockContent(Hero, { mockData: () => undefined }) as any;
+    const mock = generateMockContent(Hero, { mockData: () => undefined }) as Loose;
 
     expect(mock.Headline).toBe('Headline');
   });
@@ -232,7 +236,7 @@ describe('a mock declared on the property', () => {
     },
   });
 
-  const content = () => generateMockContent(Hero) as any;
+  const content = () => generateMockContent(Hero) as Loose;
 
   test('fills the property it is written on, and only that one', () => {
     expect(content().Headline).toBe('Built for the long run');
@@ -258,7 +262,7 @@ describe('a mock declared on the property', () => {
   });
 
   test('beats the text source, which only fills what nothing else claims', () => {
-    const mock = generateMockContent(Hero, { mockData: faker }) as any;
+    const mock = generateMockContent(Hero, { mockData: faker }) as Loose;
 
     expect(mock.Headline).toBe('Built for the long run');
     expect(mock.Kicker).not.toBe('Kicker');
@@ -267,7 +271,7 @@ describe('a mock declared on the property', () => {
   test('the preview page still has the last word', () => {
     const mock = generateMockContent(Hero, {
       mockData: { Hero: { Headline: 'from the page' } },
-    }) as any;
+    }) as Loose;
 
     expect(mock.Headline).toBe('from the page');
   });
@@ -275,19 +279,19 @@ describe('a mock declared on the property', () => {
 
 describe('locale', () => {
   test('says the locale it was asked for', () => {
-    const mock = generateMockContent(Article, { locale: 'sv' }) as any;
+    const mock = generateMockContent(Article, { locale: 'sv' }) as Loose;
 
     expect(mock._metadata.locale).toBe('sv');
   });
 
   test('nested content claims the same locale, not a default', () => {
-    const mock = generateMockContent(Article, { locale: 'sv' }) as any;
+    const mock = generateMockContent(Article, { locale: 'sv' }) as Loose;
 
     expect(mock.Writer._metadata.locale).toBe('sv');
   });
 
   test('falls back to `en` when the caller does not say', () => {
-    expect((generateMockContent(Article) as any)._metadata.locale).toBe('en');
+    expect((generateMockContent(Article) as Loose)._metadata.locale).toBe('en');
   });
 });
 
@@ -302,7 +306,7 @@ describe('layered sources', () => {
   test('a text source and pinned values compose', () => {
     const mock = generateMockContent(Hero, {
       mockData: [faker, { Hero: { Headline: 'Set it. Sweat it.' } }],
-    }) as any;
+    }) as Loose;
 
     expect(mock.Headline).toBe('Set it. Sweat it.');
     // Faker still fills what the pinned values do not name. Without that,
@@ -313,7 +317,7 @@ describe('layered sources', () => {
   test('later sources win over earlier ones', () => {
     const mock = generateMockContent(Hero, {
       mockData: [{ Hero: { Headline: 'first' } }, { Hero: { Headline: 'second' } }],
-    }) as any;
+    }) as Loose;
 
     expect(mock.Headline).toBe('second');
   });
@@ -323,7 +327,7 @@ describe('values at the edges of a schema', () => {
   test('an override reaches a nested content type, not just the root', () => {
     const mock = generateMockContent(Article, {
       mockData: { Author: { Name: 'Ada Lovelace' } },
-    }) as any;
+    }) as Loose;
 
     expect(mock.Writer.Name).toBe('Ada Lovelace');
   });
@@ -337,7 +341,7 @@ describe('values at the edges of a schema', () => {
     });
     initContentTypeRegistry([Tiny]);
 
-    const mock = generateMockContent(Tiny, { mockData: faker }) as any;
+    const mock = generateMockContent(Tiny, { mockData: faker }) as Loose;
 
     expect(mock.Weight).toBeLessThanOrEqual(0);
   });
@@ -352,7 +356,7 @@ describe('values at the edges of a schema', () => {
     initContentTypeRegistry([Rated]);
 
     expect(
-      Number.isInteger((generateMockContent(Rated, { mockData: faker }) as any).Score),
+      Number.isInteger((generateMockContent(Rated, { mockData: faker }) as Loose).Score),
     ).toBe(false);
   });
 
@@ -367,12 +371,12 @@ describe('values at the edges of a schema', () => {
     });
     initContentTypeRegistry([Single]);
 
-    expect((generateMockContent(Single) as any).Tags).toHaveLength(1);
+    expect((generateMockContent(Single) as Loose).Tags).toHaveLength(1);
   });
 });
 
 describe('what a property is called', () => {
-  const build = (properties: Record<string, any>) => {
+  const build = (properties: Record<string, Loose>) => {
     const Type = contentType({
       key: 'Widget',
       displayName: 'Widget',
@@ -380,7 +384,7 @@ describe('what a property is called', () => {
       properties,
     });
     initContentTypeRegistry([Type]);
-    return generateMockContent(Type, { mockData: faker }) as any;
+    return generateMockContent(Type, { mockData: faker }) as Loose;
   };
 
   test('a display name sharpens a vague property name', () => {

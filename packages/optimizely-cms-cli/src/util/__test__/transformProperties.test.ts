@@ -6,6 +6,10 @@ import {
   BannerComponentType,
 } from '../../__test__/fixtures.js';
 
+/** Properties are built loosely here to test how mock input is handled. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- see above
+type Loose = any;
+
 describe('Testing transformProperties', () => {
   it('should keep HeroComponentType properties without content type objects unchanged', () => {
     const result = transformProperties(
@@ -268,7 +272,7 @@ describe('mock values', () => {
           mock: 'Built for the long run',
         },
         featured: { type: 'boolean', mock: true },
-      } as any,
+      } as Loose,
       'Hero',
     );
 
@@ -280,7 +284,7 @@ describe('mock values', () => {
 
   test('are stripped from array items as well', () => {
     const result = transformProperties(
-      { tags: { type: 'array', items: { type: 'string', mock: 'running' } } } as any,
+      { tags: { type: 'array', items: { type: 'string', mock: 'running' } } } as Loose,
       'Hero',
     );
 
@@ -288,7 +292,7 @@ describe('mock values', () => {
   });
 
   test('a property with no mock is untouched', () => {
-    const result = transformProperties({ heading: { type: 'string' } } as any, 'Hero');
+    const result = transformProperties({ heading: { type: 'string' } } as Loose, 'Hero');
 
     expect(result).toEqual({ heading: { type: 'string' } });
   });

@@ -94,23 +94,32 @@ const LOREM =
 /** The label an editor would see, falling back to the property name. */
 const labelOf = (name: string, property: AnyProperty) => property.displayName ?? name;
 
-function contentUrl(path: string) {
-  return {
-    type: 'simple',
-    default: path,
-    hierarchical: path,
-    internal: path,
-    graph: path,
-    base: 'https://example.com',
-  };
-}
+const contentUrl = (path: string) => ({
+  type: 'simple',
+  default: path,
+  hierarchical: path,
+  internal: path,
+  graph: path,
+  base: 'https://example.com',
+});
+
+const MAX_LABEL_LENGTH = 40;
+/** A string longer than this is copy an editor writes sentences in */
+const LONG_TEXT_LENGTH = 120;
+const FALLBACK_WORD_COUNT = 3;
+const DEFAULT_MAXIMUM = 100;
+/** Moves a float off the whole number it was drawn as */
+const FLOAT_NUDGE = 0.5;
+/** 32-bit FNV-1a parameters */
+const FNV_OFFSET_BASIS = 2166136261;
+const FNV_PRIME = 16777619;
 
 /**
  * A self-describing grey placeholder, inline so a preview needs no network and
  * no files to be hosted anywhere.
  */
 function placeholderImage(label: string) {
-  const safeLabel = label.replace(/[^\w .-]/g, '').slice(0, 40);
+  const safeLabel = label.replace(/[^\w .-]/g, '').slice(0, MAX_LABEL_LENGTH);
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675">` +
     `<rect width="100%" height="100%" fill="#d8d6dc"/>` +
@@ -130,7 +139,7 @@ const keyOf = (type: PermittedTypes | AnyContentType): string =>
 function allowedKeys(property: AnyProperty): string[] {
   const p = property as {
     contentType?: PermittedTypes | AnyContentType;
-    allowedTypes?: (PermittedTypes | AnyContentType)[];
+    allowedTypes?: Array<PermittedTypes | AnyContentType>;
   };
 
   const types = p.allowedTypes ?? (p.contentType ? [p.contentType] : []);
@@ -139,7 +148,7 @@ function allowedKeys(property: AnyProperty): string[] {
 
 /** True for a field long enough that an editor would write sentences in it. */
 const isLongText = (property: AnyProperty) =>
-  ('maxLength' in property ? (property.maxLength ?? 0) : 0) > 120;
+  ('maxLength' in property ? (property.maxLength ?? 0) : 0) > LONG_TEXT_LENGTH;
 
 /**
  * What a property is called, matched against the kinds of copy a source can
@@ -150,7 +159,7 @@ function fakeText(name: string, property: AnyProperty, faker: FakerLike): string
   // The label an editor sees is often the clearer signal: a property named
   // `text` says nothing, while its display name "Button Text" does.
   const field = `${name} ${property.displayName ?? ''}`.toLowerCase();
-  const long = isLongText(property);
+  const isLong = isLongText(property);
 
   if (/mail/.test(field)) return faker.internet.email();
   if (/url|href|link|slug|website|domain/.test(field)) return faker.internet.url();
@@ -158,12 +167,14 @@ function fakeText(name: string, property: AnyProperty, faker: FakerLike): string
   if (/author|person|customer|\bname\b/.test(field)) return faker.person.fullName();
   // `text` is deliberately absent: it is the most common name for a short
   // label — a button's, a link's — and reads as nonsense as a paragraph.
-  if (long || /body|description|summary|intro|excerpt|content|paragraph/.test(field))
+  if (isLong || /body|description|summary|intro|excerpt|content|paragraph/.test(field)) {
     return faker.lorem.paragraph();
-  if (/title|heading|headline|label|caption|cta|button|eyebrow/.test(field))
+  }
+  if (/title|heading|headline|label|caption|cta|button|eyebrow/.test(field)) {
     return faker.commerce.productName();
+  }
 
-  return faker.lorem.words(3);
+  return faker.lorem.words(FALLBACK_WORD_COUNT);
 }
 
 /** The text a string-ish property gets: from the source, or its own name without one. */
@@ -175,23 +186,19 @@ function textFor(name: string, property: AnyProperty, ctx: MockContext): string 
   return isLongText(property) ? `${label}. ${LOREM}` : label;
 }
 
-function mockRichText(label: string, ctx: MockContext) {
+const mockRichText = (label: string, ctx: MockContext) =>
   // Without a text source a label alone says nothing about how a paragraph
   // wraps, so pad it. A declared mock is already what the author wanted and
   // goes through `richTextOf` instead.
-  return richTextOf(ctx.faker ? label : `${label}. ${LOREM}`);
-}
-
+  richTextOf(ctx.faker ? label : `${label}. ${LOREM}`);
 /** One paragraph of rich text, shaped the way Graph returns it. */
-function richTextOf(text: string) {
+const richTextOf = (text: string) =>
   // A root node wrapping the blocks: the renderer reads `children` off the
   // top level and sees nothing in a bare array.
-  return {
+  ({
     json: { type: 'richText', children: [{ type: 'paragraph', children: [{ text }] }] },
     html: `<p>${text}</p>`,
-  };
-}
-
+  });
 /**
  * A content reference. Media references point at a placeholder image, so an
  * `<img src={ref.url.default}>` renders something visible.
@@ -215,7 +222,7 @@ function baseTypeOf(key: string): string | undefined {
 
 function mockProperty(name: string, property: AnyProperty, ctx: MockContext): unknown {
   const label = labelOf(name, property);
-  const enumValues = (property as { enum?: { value: unknown }[] }).enum;
+  const enumValues = (property as { enum?: Array<{ value: unknown }> }).enum;
 
   // What the content type says this property should look like in a preview.
   // Checked first: nothing the schema could generate beats being told.
@@ -244,14 +251,14 @@ function mockProperty(name: string, property: AnyProperty, ctx: MockContext): un
 
       // `maximum` can be below the default floor, and a source is entitled to
       // throw when handed an inverted range.
-      const max = property.maximum ?? 100;
+      const max = property.maximum ?? DEFAULT_MAXIMUM;
       const min = Math.min(1, max);
       const whole = ctx.faker.number.int({ min, max });
 
       // A float property reading as a whole number hides formatting bugs, so
       // nudge it off the integer — downwards when the maximum is in the way.
       if (property.type !== 'float') return whole;
-      return whole + 0.5 <= max ? whole + 0.5 : whole - 0.5;
+      return whole + FLOAT_NUDGE <= max ? whole + FLOAT_NUDGE : whole - FLOAT_NUDGE;
     }
     case 'dateTime':
       return ctx.faker ?
@@ -314,19 +321,17 @@ function mockProperty(name: string, property: AnyProperty, ctx: MockContext): un
  * An empty composition. Which components an editor would place inside is a
  * guess, so the container renders its own chrome and nothing else.
  */
-function emptyComposition(key: string) {
-  return {
-    __typename: 'CompositionStructureNode',
-    type: null,
-    key: `mock-${key}-composition`,
-    nodeType: 'section',
-    layoutType: null,
-    displayName: key,
-    displayTemplateKey: null,
-    displaySettings: null,
-    nodes: [],
-  };
-}
+const emptyComposition = (key: string) => ({
+  __typename: 'CompositionStructureNode',
+  type: null,
+  key: `mock-${key}-composition`,
+  nodeType: 'section',
+  layoutType: null,
+  displayName: key,
+  displayTemplateKey: null,
+  displaySettings: null,
+  nodes: [],
+});
 
 /** True when Graph gives the type a composition of its own. */
 function holdsComposition(contentType: AnyContentType, baseType: string | undefined) {
@@ -411,9 +416,9 @@ function applyMockData(
 
 /** A stable 32-bit number from a string, to seed the text source with. */
 function hash(value: string): number {
-  let result = 2166136261;
+  let result = FNV_OFFSET_BASIS;
   for (let i = 0; i < value.length; i++) {
-    result = Math.imul(result ^ value.charCodeAt(i), 16777619);
+    result = Math.imul(result ^ value.charCodeAt(i), FNV_PRIME);
   }
   return result >>> 0;
 }
@@ -454,7 +459,7 @@ const isFaker = (source: MockDataSource): source is FakerLike =>
 export function generateMockContent(
   contentType: AnyContentType,
   { mockData, locale = DEFAULT_LOCALE }: MockContentOptions = {},
-) {
+): Record<string, unknown> {
   const sources = mockData === undefined ? [] : [mockData].flat();
   const faker = sources.find(isFaker);
   faker?.seed(hash(contentType.key));

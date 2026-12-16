@@ -10,10 +10,16 @@ import {
   initDisplayTemplateRegistry,
 } from '../../model/index.js';
 
+import type * as GraphModule from '../../graph/index.js';
+
+/** Component props and rendered output are inspected loosely in these tests. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- see above
+type Loose = any;
+
 const getContent = vi.fn();
 
 vi.mock('../../graph/index.js', async importOriginal => ({
-  ...(await importOriginal<typeof import('../../graph/index.js')>()),
+  ...(await importOriginal<typeof GraphModule>()),
   getClient: () => ({ getContent }),
 }));
 
@@ -45,18 +51,15 @@ const HeadingStyles = displayTemplate({
   },
 });
 
-function Heading({ content, displaySettings }: any) {
+const Heading = ({ content, displaySettings }: Loose) => (
   // `data-faded` records the raw type, so a boolean arriving as a string shows up.
-  return (
-    <>
-      <h2 data-size={displaySettings?.size} data-faded={typeof displaySettings?.fadeOut}>
-        {content.Text}
-      </h2>
-      <img src={content.Image?.url?.default} alt='' />
-    </>
-  );
-}
-
+  <>
+    <h2 data-size={displaySettings?.size} data-faded={typeof displaySettings?.fadeOut}>
+      {content.Text}
+    </h2>
+    <img src={content.Image?.url?.default} alt='' />
+  </>
+);
 // jsdom has neither of these. Without `decode` the reporter correctly falls
 // back to waiting out its own image timeout, which would make every test slow.
 HTMLImageElement.prototype.decode ??= () => Promise.resolve();
@@ -76,7 +79,7 @@ beforeEach(() => {
 });
 
 /** Resolves every async server component in a tree, which `render` cannot. */
-async function resolveAsync(node: any): Promise<any> {
+async function resolveAsync(node: Loose): Promise<Loose> {
   if (Array.isArray(node)) return Promise.all(node.map(resolveAsync));
   if (!node || typeof node !== 'object' || !('type' in node)) return node;
 
@@ -97,7 +100,7 @@ async function renderPage(
   searchParams: Record<string, string>,
   options: Record<string, unknown> = {},
 ) {
-  const Page = createStandalonePreview({ defaultLocale: 'en', ...options }) as any;
+  const Page = createStandalonePreview({ defaultLocale: 'en', ...options }) as Loose;
   const element = await Page({ searchParams: Promise.resolve(searchParams) });
 
   return render(await resolveAsync(element));
@@ -158,7 +161,7 @@ describe('createStandalonePreview', () => {
    * the reporter reads as "not framed", so the parent is stood in for too.
    */
   function framed({ height = 420, width = 1280 } = {}) {
-    const sent: any[] = [];
+    const sent: Loose[] = [];
 
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
       width,
@@ -185,14 +188,14 @@ describe('createStandalonePreview', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: Element,
     ) {
-      const narrow = this.id !== 'optimizely-preview';
+      const isNarrow = this.id !== 'optimizely-preview';
       return {
-        width: narrow ? 150 : 1280,
-        height: narrow ? 60 : 420,
-        left: narrow ? 565 : 0,
-        top: narrow ? 330 : 0,
-        right: narrow ? 715 : 1280,
-        bottom: narrow ? 390 : 420,
+        width: isNarrow ? 150 : 1280,
+        height: isNarrow ? 60 : 420,
+        left: isNarrow ? 565 : 0,
+        top: isNarrow ? 330 : 0,
+        right: isNarrow ? 715 : 1280,
+        bottom: isNarrow ? 390 : 420,
       } as DOMRect;
     });
 
@@ -310,14 +313,14 @@ describe('createStandalonePreview', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: Element,
     ) {
-      const narrow = this.id !== 'optimizely-preview';
+      const isNarrow = this.id !== 'optimizely-preview';
       return {
-        width: narrow ? 150 : 1280,
-        height: narrow ? 60 : 420,
-        left: narrow ? left : 0,
-        top: narrow ? 330 : 0,
-        right: narrow ? left + 150 : 1280,
-        bottom: narrow ? 390 : 420,
+        width: isNarrow ? 150 : 1280,
+        height: isNarrow ? 60 : 420,
+        left: isNarrow ? left : 0,
+        top: isNarrow ? 330 : 0,
+        right: isNarrow ? left + 150 : 1280,
+        bottom: isNarrow ? 390 : 420,
       } as DOMRect;
     });
 
@@ -369,7 +372,7 @@ describe('createStandalonePreview', () => {
   test('generated content is in the locale the URL asked for', async () => {
     // Components format dates and numbers from this, so a preview asked for
     // one locale must not hand them another.
-    const Locale = ({ content }: any) => (
+    const Locale = ({ content }: Loose) => (
       <span data-testid='locale'>{content._metadata.locale}</span>
     );
     initReactComponentRegistry({ resolver: { Heading: Locale } });
@@ -459,7 +462,7 @@ describe('display settings', () => {
 describe('router conventions', () => {
   /** Routers differ in how they hand over the query; all three must work. */
   async function renderWith(searchParams: unknown) {
-    const Page = createStandalonePreview({ defaultLocale: 'en' }) as any;
+    const Page = createStandalonePreview({ defaultLocale: 'en' }) as Loose;
     const element = await Page({ searchParams });
     return render(await resolveAsync(element));
   }
@@ -484,7 +487,7 @@ describe('router conventions', () => {
 
 describe('parentOrigin', () => {
   function listening() {
-    const sent: any[] = [];
+    const sent: Loose[] = [];
     vi.spyOn(HTMLImageElement.prototype, 'decode').mockResolvedValue(undefined);
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
       width: 200,
@@ -502,7 +505,7 @@ describe('parentOrigin', () => {
   }
 
   async function renderFor(parentOrigin?: string) {
-    const Page = createStandalonePreview({ defaultLocale: 'en', parentOrigin }) as any;
+    const Page = createStandalonePreview({ defaultLocale: 'en', parentOrigin }) as Loose;
     const element = await Page({
       searchParams: Promise.resolve({ type: 'Heading' }),
     });
@@ -559,7 +562,7 @@ describe('parentOrigin', () => {
   test('a request cannot name itself: the query parameter is ignored', async () => {
     const sent = listening();
 
-    const Page = createStandalonePreview({ defaultLocale: 'en' }) as any;
+    const Page = createStandalonePreview({ defaultLocale: 'en' }) as Loose;
     const element = await Page({
       searchParams: Promise.resolve({
         type: 'Heading',
@@ -582,7 +585,7 @@ describe('a framed preview with nowhere to report', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.stubEnv('NODE_ENV', 'development');
 
-    const Page = createStandalonePreview({ defaultLocale: 'en' }) as any;
+    const Page = createStandalonePreview({ defaultLocale: 'en' }) as Loose;
     render(
       await resolveAsync(
         await Page({ searchParams: Promise.resolve({ type: 'Heading' }) }),
@@ -599,7 +602,7 @@ describe('a framed preview with nowhere to report', () => {
 
 describe('fit', () => {
   const styleOf = async (options: Record<string, unknown>) => {
-    const Page = createStandalonePreview({ defaultLocale: 'en', ...options }) as any;
+    const Page = createStandalonePreview({ defaultLocale: 'en', ...options }) as Loose;
     const { container } = render(
       await resolveAsync(
         await Page({ searchParams: Promise.resolve({ type: 'Heading' }) }),

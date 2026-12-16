@@ -1,4 +1,4 @@
-// Content type and display template
+// Content type and display templatewa
 export type { PropertyGroupType } from './model/index.js';
 export {
   buildConfig,
