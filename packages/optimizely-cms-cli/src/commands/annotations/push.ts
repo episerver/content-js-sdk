@@ -9,7 +9,8 @@ import { extractAnnotations } from '../../mapper/contentToAnnotations.js';
 import {
   patchAnnotation,
   type AdsConnection,
-  type AnnotationPatch,
+  type AnnotationWrite,
+  type AnnotationWriteResult,
 } from '../../service/ads/annotationClient.js';
 import { readAdsConnection } from '../../service/config.js';
 import { adsErrors } from '../../service/error.js';
@@ -22,15 +23,14 @@ const STOPS_THE_RUN = ['auth', 'source-not-found', 'unavailable'];
 /** Writes one annotation; a contended write is retried once, as Opal advises */
 const write = async (
   connection: AdsConnection,
-  target: string,
-  patch: AnnotationPatch,
-  takeOwnership: boolean,
-) => {
+  request: AnnotationWrite,
+): Promise<AnnotationWriteResult> => {
   try {
-    return await patchAnnotation(connection, target, patch, { takeOwnership });
+    return await patchAnnotation(connection, request);
   } catch (error) {
-    if (error instanceof AnnotationError && error.kind === 'contended')
-      return patchAnnotation(connection, target, patch, { takeOwnership });
+    if (error instanceof AnnotationError && error.kind === 'contended') {
+      return patchAnnotation(connection, request);
+    }
     throw error;
   }
 };
@@ -59,7 +59,7 @@ export default class AnnotationsPush extends Command {
     '<%= config.bin %> <%= command.id %> --takeOwnership',
   ];
 
-  public async run(): Promise<void> {
+  async run(): Promise<void> {
     const { args, flags } = await this.parse(AnnotationsPush);
     const configFilePath = path.resolve(process.cwd(), args.file);
 
@@ -92,8 +92,9 @@ export default class AnnotationsPush extends Command {
     }
 
     if (flags.dryRun) {
-      for (const { target, patch } of declarations)
+      for (const { target, patch } of declarations) {
         console.log(`${target}\n${JSON.stringify(patch, null, 2)}`);
+      }
       console.log(
         chalk.dim(
           `Dry run: ${declarations.length} annotation(s) would be sent. Nothing was sent.`,
@@ -107,7 +108,11 @@ export default class AnnotationsPush extends Command {
 
     for (const { target, patch } of declarations) {
       try {
-        const { outcome } = await write(connection, target, patch, flags.takeOwnership);
+        const { outcome } = await write(connection, {
+          target,
+          patch,
+          takeOwnership: flags.takeOwnership,
+        });
         counts[outcome]++;
         console.log(`${chalk.green('✔')} ${outcome} ${target}`);
       } catch (error) {
@@ -116,8 +121,9 @@ export default class AnnotationsPush extends Command {
         counts.failed++;
         console.error(chalk.red(`✖ ${target}`));
         console.error(error.message.replace(/^/gm, '  '));
-        if (error.kind === 'owned-by-other-origin')
+        if (error.kind === 'owned-by-other-origin') {
           console.error(chalk.dim('  Run again with --takeOwnership to overwrite it.'));
+        }
         if (STOPS_THE_RUN.includes(error.kind)) {
           console.error(chalk.dim('Stopping: this would fail for every annotation.'));
           break;
