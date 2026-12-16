@@ -85,23 +85,32 @@ function buildBody(patch: AnnotationPatch): string {
   return JSON.stringify({ labels, instructions, target_revision });
 }
 
+/** The gateway origin. Throws unless the URL is valid https: the token must never travel over plain HTTP */
+export function gatewayOrigin(gatewayUrl: string): string {
+  if (!URL.canParse(gatewayUrl)) {
+    throw new AnnotationError('invalid', 'The Opal gateway URL is not a valid URL');
+  }
+
+  const gateway = new URL(gatewayUrl);
+  if (gateway.protocol !== 'https:') {
+    throw new AnnotationError('invalid', 'The Opal gateway URL must use https');
+  }
+  return gateway.origin;
+}
+
+/** Throws what a real write would throw before any request: empty patch, long instructions, bad target */
+export function checkWrite(target: string, patch: AnnotationPatch): void {
+  buildBody(patch);
+  encodeAnnotationId(target);
+}
+
 function buildUrl(
   connection: AdsConnection,
   target: string,
   takeOwnership: boolean,
 ): URL {
-  if (!URL.canParse(connection.gatewayUrl)) {
-    throw new AnnotationError('invalid', 'The Opal gateway URL is not a valid URL');
-  }
-
-  const gateway = new URL(connection.gatewayUrl);
-  // The bearer token must never travel over plain HTTP
-  if (gateway.protocol !== 'https:') {
-    throw new AnnotationError('invalid', 'The Opal gateway URL must use https');
-  }
-
   const url = new URL(
-    `${gateway.origin}/instructions-service/api/v1/design-systems/sources/${encodeURIComponent(connection.sourceId)}/annotations/${encodeAnnotationId(target)}`,
+    `${gatewayOrigin(connection.gatewayUrl)}/instructions-service/api/v1/design-systems/sources/${encodeURIComponent(connection.sourceId)}/annotations/${encodeAnnotationId(target)}`,
   );
   url.searchParams.set('origin', 'sdk');
   if (takeOwnership) url.searchParams.set('take_ownership', 'true');
@@ -165,6 +174,12 @@ async function toError(
       ].join('\n'),
     );
   }
+  if (status === HTTP_STATUS.TOO_MANY_REQUESTS) {
+    return new AnnotationError(
+      'unavailable',
+      'Opal is rate limiting requests (HTTP 429). Try again later',
+    );
+  }
   if (status >= HTTP_STATUS.INTERNAL_SERVER_ERROR) {
     return new AnnotationError(
       'unavailable',
@@ -206,7 +221,9 @@ export async function patchAnnotation(
     const reason =
       (error as Error).name === 'TimeoutError' ?
         `timed out after ${TIMEOUT_MS / MS_PER_SECOND}s`
-      : (error as Error).message;
+      : [(error as Error).message, ((error as Error).cause as Error | undefined)?.message]
+          .filter(Boolean)
+          .join(': ');
     throw new AnnotationError('unavailable', `Could not reach Opal: ${reason}`);
   }
 

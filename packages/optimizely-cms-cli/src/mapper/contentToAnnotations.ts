@@ -38,7 +38,10 @@ export function extractAnnotations(
         ['intent', intent],
         ['contentType', contentType],
       ].flatMap(([axis, names]) =>
-        (names as readonly string[]).map(name => `${LABEL_URI_PREFIX}${axis}/${name}`),
+        // A JS config has no type check: a missing axis is left for Opal to report (422)
+        ((names as readonly string[] | undefined) ?? []).map(
+          name => `${LABEL_URI_PREFIX}${axis}/${name}`,
+        ),
       );
     }
 

@@ -3,7 +3,7 @@
 import Conf from 'conf';
 import { z } from 'zod';
 import { adsErrors, credentialErrors, hostingErrors } from './error.js';
-import type { AdsConnection } from './ads/annotationClient.js';
+import { gatewayOrigin, type AdsConnection } from './ads/annotationClient.js';
 
 const CmsSettingsSchema = z.record(
   z.string(),
@@ -74,7 +74,11 @@ export function readAdsConnection(): AdsConnection {
 
   if (missing.length > 0) throw new adsErrors.MissingAdsConnection(missing);
 
-  return Object.fromEntries(
+  const connection = Object.fromEntries(
     Object.entries(ADS_ENV_VARS).map(([key, envVar]) => [key, process.env[envVar]]),
   ) as AdsConnection;
+
+  // Fail once here, not once per annotation
+  gatewayOrigin(connection.gatewayUrl);
+  return connection;
 }

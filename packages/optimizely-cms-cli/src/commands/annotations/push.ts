@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { findMetaData, readFromPath } from '../../service/utils.js';
 import { extractAnnotations } from '../../mapper/contentToAnnotations.js';
 import {
+  checkWrite,
   patchAnnotation,
   type AdsConnection,
   type AnnotationWrite,
@@ -92,14 +93,25 @@ export default class AnnotationsPush extends Command {
     }
 
     if (flags.dryRun) {
+      let refused = 0;
       for (const { target, patch } of declarations) {
+        try {
+          checkWrite(target, patch);
+        } catch (error) {
+          if (!(error instanceof AnnotationError)) throw error;
+          refused++;
+          console.error(chalk.red(`✖ ${target}`));
+          console.error(error.message.replace(/^/gm, '  '));
+          continue;
+        }
         console.log(`${target}\n${JSON.stringify(patch, null, 2)}`);
       }
       console.log(
         chalk.dim(
-          `Dry run: ${declarations.length} annotation(s) would be sent. Nothing was sent.`,
+          `Dry run: ${declarations.length - refused} annotation(s) would be sent, ${refused} refused. Nothing was sent.`,
         ),
       );
+      if (refused > 0) process.exit(1);
       return;
     }
 

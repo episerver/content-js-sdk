@@ -67,6 +67,14 @@ describe('extractAnnotations', () => {
     ).toEqual([]);
   });
 
+  it('does not crash on a JS config that misses a label axis', () => {
+    const [{ patch }] = extractAnnotations([
+      withAnnotations(HeroComponentType, { labels: { role: 'hero' } } as never),
+    ]);
+
+    expect(patch.labels).toEqual(['ads://label/role/hero']);
+  });
+
   it('keeps the first of duplicate keys', () => {
     const result = extractAnnotations([
       withAnnotations(HeroComponentType, { instructions: 'first' }),

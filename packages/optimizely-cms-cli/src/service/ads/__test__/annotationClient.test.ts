@@ -215,6 +215,19 @@ describe('patchAnnotation errors', () => {
     expect(error.message).not.toContain('secret-token');
   });
 
+  it('maps 429 to unavailable, so the run stops', async () => {
+    await expect(fails(429)).rejects.toMatchObject({ kind: 'unavailable' });
+  });
+
+  it('shows why a redirect failed', async () => {
+    fetchMock.mockRejectedValue(
+      new TypeError('fetch failed', { cause: new Error('unexpected redirect') }),
+    );
+    await expect(
+      patchAnnotation(connection, { target, patch: { instructions: 'x' } }),
+    ).rejects.toThrow(/unexpected redirect/);
+  });
+
   it('survives a non-JSON error body', async () => {
     fetchMock.mockResolvedValue(
       new Response('<html>bad gateway</html>', { status: 502 }),

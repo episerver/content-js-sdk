@@ -100,6 +100,27 @@ describe('annotations push', () => {
     expect(printed(consoleSpies.log)).toContain('ads://label/role/hero');
   });
 
+  test('dry run refuses what a real write would refuse', async () => {
+    const tooLong = contentTypeDefinition('Long', {
+      annotations: { instructions: 'x'.repeat(4001) },
+    });
+    const configPath = await writeConfig([hero, tooLong]);
+
+    await expect(run(configPath, '--dryRun')).rejects.toThrow(ExitError);
+    expect(printed(consoleSpies.error)).toContain('cms://contentType/Long');
+    expect(printed(consoleSpies.log)).toContain(
+      '1 annotation(s) would be sent, 1 refused',
+    );
+  });
+
+  test('a gateway that is not https fails once, before any request', async () => {
+    vi.stubEnv('OPTIMIZELY_ADS_API_URL', 'http://localhost:3058');
+    const configPath = await writeConfig([hero, banner]);
+
+    await expect(run(configPath)).rejects.toThrow(/must use https/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   test('names the missing settings before sending anything', async () => {
     vi.stubEnv('OPTIMIZELY_ADS_TOKEN', '');
     const configPath = await writeConfig([hero]);
