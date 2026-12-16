@@ -1,4 +1,4 @@
-import { GraphResponseError, OptimizelyGraphError } from './error.js';
+import { GraphResponseError } from './error.js';
 import {
   type ScalarFilter,
   pathScalarFilter,
@@ -13,6 +13,7 @@ import {
   parseGraphReference,
   resolveQueryOptions,
 } from './options.js';
+import { toOrderByClause } from './itemsSort.js';
 import { type GetLinksResponse, getItemsQuery, getLinksQuery } from './queries.js';
 
 /** One page in the answer to `getPath` or `getItems`. */
@@ -89,46 +90,19 @@ export async function getPath(
   return sortedKeys.map(key => linkMap.get(key)).filter(item => item !== undefined);
 }
 
-const ORDER_DIRECTIONS = new Set(['ASC', 'DESC']);
-const GRAPHQL_NAME = /^[_A-Za-z][_0-9A-Za-z]*$/;
-
-// Inlined into the query text, so every key and value must be checked to prevent injection.
-function serializeOrderByEntry([key, value]: [string, unknown]): string {
-  if (!GRAPHQL_NAME.test(key)) {
-    throw new OptimizelyGraphError(`Invalid orderBy field "${key}"`);
-  }
-  if (typeof value === 'object') return `${key}: ${serializeOrderBy(value as object)}`;
-  if (typeof value !== 'string' || !ORDER_DIRECTIONS.has(value)) {
-    throw new OptimizelyGraphError(
-      `Invalid orderBy direction for "${key}": expected 'ASC' or 'DESC'`,
-    );
-  }
-
-  return `${key}: ${value}`;
-}
-
-function serializeOrderBy(orderBy: object): string {
-  const parts = Object.entries(orderBy)
-    .filter(([, value]) => value != null)
-    .map(serializeOrderByEntry);
-
-  return `{ ${parts.join(', ')} }`;
-}
-
 /** The children of a page. See `GraphClient.getItems`. */
 export async function getItems(
   context: GraphClientContext,
   reference: string | GraphReference,
   options?: GraphGetItemsOptions,
 ): Promise<LinkItem[] | null> {
-  const orderBy = options?.orderBy;
+  const orderByClause = toOrderByClause(options?.sort);
 
   const queryOptions = resolveQueryOptions(context, options);
   const { filter, locales } = linksFilter(reference, queryOptions.host, options);
 
   const variables = { ...filter.variables, locale: toLocaleEnumValues(locales) };
   const isPublishedOnly = queryOptions.publishedOnly && !filter.variables.version;
-  const orderByClause = orderBy && serializeOrderBy(orderBy);
   const query = getItemsQuery('GetItems', filter.filterShape, {
     publishedOnly: isPublishedOnly,
     orderByClause,
@@ -147,13 +121,5 @@ export async function getItems(
     return null;
   }
 
-  const items = data?._Content?.item._link._Page.items;
-  // Only `_metadata` is selected on each item, so only its fields can be checked for nulls.
-  const sortField = Object.keys(orderBy?._metadata ?? {})[0];
-  if (!items || !sortField) return items;
-
-  const hasValue = (item: LinkItem): boolean =>
-    (item._metadata as Record<string, unknown> | undefined)?.[sortField] != null;
-
-  return [...items.filter(hasValue), ...items.filter(it => !hasValue(it))];
+  return data._Content.item._link._Page.items;
 }

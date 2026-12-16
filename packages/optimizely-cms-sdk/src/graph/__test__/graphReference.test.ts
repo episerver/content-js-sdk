@@ -1063,7 +1063,7 @@ describe('GraphClient.getItems() with GraphReference', () => {
   });
 });
 
-describe('GraphClient.getItems() orderBy', () => {
+describe('GraphClient.getItems() sort', () => {
   let client: GraphClient;
   let mockRequest: MockInstance<GraphClient['request']>;
 
@@ -1071,153 +1071,108 @@ describe('GraphClient.getItems() orderBy', () => {
     _Content: { item: { _id: 'test-id', _link: { _Page: { items } } } },
   });
 
+  const sentQuery = () => mockRequest.mock.calls[0][0] as string;
+
   beforeEach(() => {
     client = new GraphClient('test-key');
     mockRequest = vi.spyOn(client, 'request');
   });
 
-  test('includes orderBy with metadata sortOrder ASC', async () => {
-    mockRequest.mockResolvedValueOnce(
-      itemsResponse([
-        { _metadata: { key: 'a', sortOrder: 1 } },
-        { _metadata: { key: 'b', sortOrder: 2 } },
-      ]),
-    );
-
-    await client.getItems(
-      { key: 'parent-key' },
-      { orderBy: { _metadata: { sortOrder: 'ASC' } } },
-    );
-
-    const query = mockRequest.mock.calls[0][0] as string;
-    expect(query).toContain('orderBy: { _metadata: { sortOrder: ASC } }');
-  });
-
-  test('includes orderBy with metadata sortOrder DESC', async () => {
-    mockRequest.mockResolvedValueOnce(
-      itemsResponse([
-        { _metadata: { key: 'a', sortOrder: 2 } },
-        { _metadata: { key: 'b', sortOrder: 1 } },
-      ]),
-    );
-
-    await client.getItems(
-      { key: 'parent-key' },
-      { orderBy: { _metadata: { sortOrder: 'DESC' } } },
-    );
-
-    const query = mockRequest.mock.calls[0][0] as string;
-    expect(query).toContain('orderBy: { _metadata: { sortOrder: DESC } }');
-  });
-
-  test('does not include orderBy when not provided', async () => {
-    mockRequest.mockResolvedValueOnce(itemsResponse([{ _metadata: { key: 'a' } }]));
+  test('defaults to the CMS sort order, with key as tie-breaker', async () => {
+    mockRequest.mockResolvedValueOnce(itemsResponse());
 
     await client.getItems({ key: 'parent-key' });
 
-    const query = mockRequest.mock.calls[0][0] as string;
-    expect(query).not.toContain('orderBy');
+    expect(sentQuery()).toContain('orderBy: { _metadata: { sortOrder: ASC, key: ASC } }');
   });
 
-  test('supports multiple metadata fields', async () => {
-    mockRequest.mockResolvedValueOnce(itemsResponse([{ _metadata: { key: 'a' } }]));
+  test('sorts ascending by a bare field name', async () => {
+    mockRequest.mockResolvedValueOnce(itemsResponse());
+
+    await client.getItems({ key: 'parent-key' }, { sort: 'displayName' });
+
+    expect(sentQuery()).toContain(
+      'orderBy: { _metadata: { displayName: ASC, key: ASC } }',
+    );
+  });
+
+  test('sorts by a field in the given direction', async () => {
+    mockRequest.mockResolvedValueOnce(itemsResponse());
 
     await client.getItems(
       { key: 'parent-key' },
-      {
-        orderBy: { _metadata: { published: 'DESC', displayName: 'ASC' } },
-      },
+      { sort: { by: 'published', direction: 'DESC' } },
     );
 
-    const query = mockRequest.mock.calls[0][0] as string;
-    expect(query).toContain('_metadata: { published: DESC, displayName: ASC }');
+    expect(sentQuery()).toContain(
+      'orderBy: { _metadata: { published: DESC, key: ASC } }',
+    );
   });
 
-  test('supports content-type property fields at top level', async () => {
-    mockRequest.mockResolvedValueOnce(itemsResponse([{ _metadata: { key: 'a' } }]));
+  test('sorts by several keys in priority order', async () => {
+    mockRequest.mockResolvedValueOnce(itemsResponse());
 
     await client.getItems(
       { key: 'parent-key' },
-      {
-        orderBy: { heading: 'DESC', _metadata: { published: 'ASC' } },
-      },
+      { sort: [{ by: 'lastModified', direction: 'DESC' }, 'created'] },
     );
 
-    const query = mockRequest.mock.calls[0][0] as string;
-    expect(query).toContain('heading: DESC');
-    expect(query).toContain('_metadata: { published: ASC }');
+    expect(sentQuery()).toContain(
+      'orderBy: { _metadata: { lastModified: DESC, created: ASC, key: ASC } }',
+    );
   });
 
-  test('moves items with null metadata sort field values to end', async () => {
+  test('keeps only the first of a repeated field', async () => {
+    mockRequest.mockResolvedValueOnce(itemsResponse());
+
+    await client.getItems(
+      { key: 'parent-key' },
+      { sort: ['displayName', { by: 'displayName', direction: 'DESC' }] },
+    );
+
+    expect(sentQuery()).toContain(
+      'orderBy: { _metadata: { displayName: ASC, key: ASC } }',
+    );
+  });
+
+  test('returns items in the order Graph sends them', async () => {
     mockRequest.mockResolvedValueOnce(
       itemsResponse([
         { _metadata: { key: 'a', sortOrder: null } },
         { _metadata: { key: 'b', sortOrder: 2 } },
         { _metadata: { key: 'c', sortOrder: 1 } },
-        { _metadata: { key: 'd', sortOrder: null } },
       ]),
     );
 
-    const result = await client.getItems(
-      { key: 'parent-key' },
-      { orderBy: { _metadata: { sortOrder: 'ASC' } } },
-    );
+    const result = await client.getItems({ key: 'parent-key' });
 
-    expect(result).toHaveLength(4);
-    expect(result?.map(item => item._metadata?.key)).toEqual(['b', 'c', 'a', 'd']);
+    expect(result?.map(item => item._metadata?.key)).toEqual(['a', 'b', 'c']);
   });
 
-  test('includes published orderBy in query', async () => {
-    mockRequest.mockResolvedValueOnce(
-      itemsResponse([{ _metadata: { key: 'a', published: '2026-01-01' } }]),
-    );
-
-    await client.getItems(
-      { key: 'parent-key' },
-      { orderBy: { _metadata: { published: 'DESC' } } },
-    );
-
-    const query = mockRequest.mock.calls[0][0] as string;
-    expect(query).toContain('orderBy: { _metadata: { published: DESC } }');
-  });
-
-  test('query includes published in metadata selection fields', async () => {
+  test('selects published in the item metadata', async () => {
     mockRequest.mockResolvedValueOnce(itemsResponse());
 
     await client.getItems({ key: 'parent-key' });
 
-    const query = mockRequest.mock.calls[0][0] as string;
-    expect(query).toContain('published');
+    expect(sentQuery()).toContain('published');
+  });
+
+  test('rejects a field it cannot sort by', async () => {
+    const sort = { by: 'heading: ASC } x', direction: 'ASC' } as never;
+
+    await expect(client.getItems({ key: 'parent-key' }, { sort })).rejects.toThrow(
+      'Invalid sort field "heading: ASC } x"',
+    );
+    expect(mockRequest).not.toHaveBeenCalled();
   });
 
   test('rejects a direction that is not ASC or DESC', async () => {
-    const orderBy = { _metadata: { published: 'DESC } } x: _Content {' } } as never;
+    const sort = { by: 'published', direction: 'DESC } } x: _Content {' } as never;
 
-    await expect(client.getItems({ key: 'parent-key' }, { orderBy })).rejects.toThrow(
-      `Invalid orderBy direction for "published"`,
+    await expect(client.getItems({ key: 'parent-key' }, { sort })).rejects.toThrow(
+      'Invalid sort direction for "published"',
     );
     expect(mockRequest).not.toHaveBeenCalled();
-  });
-
-  test('rejects a field name that is not a GraphQL name', async () => {
-    const orderBy = { 'heading: ASC } x': 'ASC' } as never;
-
-    await expect(client.getItems({ key: 'parent-key' }, { orderBy })).rejects.toThrow(
-      'Invalid orderBy field',
-    );
-    expect(mockRequest).not.toHaveBeenCalled();
-  });
-
-  test('skips undefined values', async () => {
-    mockRequest.mockResolvedValueOnce(itemsResponse());
-
-    await client.getItems(
-      { key: 'parent-key' },
-      { orderBy: { _metadata: { published: 'DESC', sortOrder: undefined } } },
-    );
-
-    const query = mockRequest.mock.calls[0][0] as string;
-    expect(query).toContain('orderBy: { _metadata: { published: DESC } }');
   });
 });
 

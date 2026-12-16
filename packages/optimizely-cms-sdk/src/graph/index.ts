@@ -49,18 +49,12 @@ export type {
   GraphReference,
   GraphSlot,
   PreviewParams,
-  OrderBy,
+  ItemsSort,
+  ItemsSortField,
+  ItemsSortKey,
   OrderDirection,
-  ContentMetadataOrderByInput,
-  ItemMetadataOrderByInput,
-  ChangesetMetadataOrderByInput,
 } from './options.js';
-export type {
-  ContentTypeMap,
-  TypedClient,
-  TypedContentMethods,
-  TypedOrderBy,
-} from './typedClient.js';
+export type { ContentTypeMap, TypedClient, TypedContentMethods } from './typedClient.js';
 export { createTypedClient, createTypedClientFromRegistry } from './typedClient.js';
 export type {
   DamMode,
@@ -394,7 +388,7 @@ export class GraphClient {
    * - String format: `graph://Page/880777d5a2824399b07e93e3ca70668e?loc=en`
    *
    * @param input - URL path string or GraphReference object/string
-   * @param options - Optional host, locales filters, and orderBy
+   * @param options - Optional host, locales filters, and sort order
    * @returns A list with the metadata information of all child/descendant pages
    *
    * @example
@@ -408,9 +402,9 @@ export class GraphClient {
    * // Using string format
    * const items = await client.getItems('graph://Page/880777d5a2824399b07e93e3ca70668e?loc=en');
    *
-   * // With orderBy
+   * // Newest first (the default is the order editors set in the CMS)
    * const items = await client.getItems('/blog', {
-   *   orderBy: { _metadata: { sortOrder: 'ASC' } },
+   *   sort: { by: 'published', direction: 'DESC' },
    * });
    * ```
    */

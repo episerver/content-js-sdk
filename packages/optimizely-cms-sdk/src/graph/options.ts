@@ -1,5 +1,4 @@
 import type { GraphVariationInput } from './filters.js';
-import type { InferredContentMetadata } from '../infer.js';
 import {
   DEFAULT_MAX_FRAGMENT_THRESHOLD,
   DEFAULT_EXPAND_CONTRACTS,
@@ -340,59 +339,43 @@ export type GraphGetContentOptions = GraphQueryOptions & {
 
 export type OrderDirection = 'ASC' | 'DESC';
 
-/** Matches `IContentMetadataOrderByInput` from Graph schema. */
-export type ContentMetadataOrderByInput = {
-  [K in keyof InferredContentMetadata]?:
-    | OrderDirection
-    | { [field: string]: OrderDirection };
-};
+export const ITEMS_SORT_FIELDS = [
+  'sortOrder',
+  'displayName',
+  'published',
+  'created',
+  'lastModified',
+] as const;
 
-/** Matches `_MetadataOrderByInput` from Graph schema. Accepts unknown fields for forward compat. */
-export type ItemMetadataOrderByInput = {
-  [K in
-    | 'key'
-    | 'displayName'
-    | 'lastModified'
-    | 'type'
-    | 'categories'
-    | (string & {})]?: OrderDirection;
-};
+/** A metadata field `getItems` can sort children by. */
+export type ItemsSortField = (typeof ITEMS_SORT_FIELDS)[number];
 
-/** Matches `_ChangesetMetadataOrderByInput` from Graph schema. Accepts unknown fields for forward compat. */
-export type ChangesetMetadataOrderByInput = {
-  [K in
-    | 'changesetKey'
-    | 'changesetName'
-    | 'status'
-    | 'locale'
-    | (string & {})]?: OrderDirection;
-};
-
-type OrderByValue = OrderDirection | { [nested: string]: OrderByValue } | undefined;
+/** One key to sort children by. A bare field name sorts ascending. */
+export type ItemsSortKey =
+  | ItemsSortField
+  | { by: ItemsSortField; direction?: OrderDirection };
 
 /**
- * Order-by clause matching Graph's `orderBy` format.
+ * The order of the children `getItems` returns: one key, or several in priority order.
  *
  * ```ts
- * { _metadata: { published: 'DESC', sortOrder: 'ASC' } }
- * { _modified: 'DESC' }
- * { body: { html: 'ASC' }, _metadata: { published: 'DESC' } }
+ * 'displayName'
+ * { by: 'published', direction: 'DESC' }
+ * [{ by: 'published', direction: 'DESC' }, 'displayName']
  * ```
  */
-export type OrderBy = {
-  _metadata?: ContentMetadataOrderByInput;
-  _itemMetadata?: ItemMetadataOrderByInput;
-  _changesetMetadata?: ChangesetMetadataOrderByInput;
-  _modified?: OrderDirection;
-  [field: string]: OrderByValue;
-};
+export type ItemsSort = ItemsSortKey | readonly ItemsSortKey[];
 
 export type GraphGetLinksOptions = GraphQueryOptions & {
   locales?: string[];
 };
 
 export type GraphGetItemsOptions = GraphGetLinksOptions & {
-  orderBy?: OrderBy;
+  /**
+   * The order of the children. Ties are always broken by key, so the order is stable.
+   * @default 'sortOrder'
+   */
+  sort?: ItemsSort;
 };
 
 export type GraphGetItemOptions = GraphQueryOptions & {

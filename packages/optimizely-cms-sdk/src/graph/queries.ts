@@ -223,7 +223,7 @@ export function getItemsQuery(
   {
     publishedOnly = false,
     orderByClause,
-  }: { publishedOnly?: boolean; orderByClause?: string } = {},
+  }: { publishedOnly?: boolean; orderByClause: string },
 ): string {
   const allVars = getFilterVarDecls(shape);
   const whereClause = getFilterWhereClause(shape, publishedOnly);

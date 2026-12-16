@@ -2,23 +2,11 @@ import type { GraphClient } from './index.js';
 import type { ContentProps } from '../infer.js';
 import type { AnyContentType } from '../model/contentTypes.js';
 import type {
-  AnyProperty,
-  ContentProperty,
-  ContentReferenceProperty,
-  FloatProperty,
-  IntegerProperty,
-  LinkProperty,
-  RichTextProperty,
-  UrlProperty,
-} from '../model/properties.js';
-import type {
   GraphGetContentOptions,
   GraphGetItemOptions,
   GraphGetItemsOptions,
   GraphGetLinksOptions,
   GraphReference,
-  OrderBy,
-  OrderDirection,
 } from './options.js';
 import { getAllContentTypes } from '../model/contentTypeRegistry.js';
 
@@ -26,49 +14,6 @@ import { getAllContentTypes } from '../model/contentTypeRegistry.js';
 
 /** A mapping of user-friendly keys to content type definitions. */
 export type ContentTypeMap = Record<string, AnyContentType>;
-
-// Property types missing here (string, boolean, dateTime…) have no orderBy input in Graph.
-type PropertyOrderByInput<TProperty extends AnyProperty> =
-  TProperty extends RichTextProperty ? { html?: OrderDirection }
-  : TProperty extends LinkProperty ?
-    {
-      text?: OrderDirection;
-      title?: OrderDirection;
-      target?: OrderDirection;
-      url?: Record<string, OrderDirection>;
-    }
-  : TProperty extends ContentProperty | ContentReferenceProperty | UrlProperty ?
-    Record<string, OrderDirection>
-  : TProperty extends IntegerProperty | FloatProperty ? OrderDirection
-  : never;
-
-type PropertiesOf<TContentType> =
-  TContentType extends { properties: infer P extends Record<string, AnyProperty> } ? P
-  : {};
-
-type PropertyOrderBy<TProperties extends Record<string, AnyProperty>> = {
-  [K in keyof TProperties as PropertyOrderByInput<TProperties[K]> extends never ? never
-  : K]?: PropertyOrderByInput<TProperties[K]>;
-};
-
-/**
- * Typed `orderBy` clause for a specific content type, matching Graph schema.
- *
- * ```ts
- * { body: { html: 'ASC' }, _metadata: { published: 'DESC' } }
- * ```
- */
-export type TypedOrderBy<TContentType extends AnyContentType> = PropertyOrderBy<
-  PropertiesOf<TContentType>
-> &
-  Pick<OrderBy, '_metadata' | '_itemMetadata' | '_changesetMetadata' | '_modified'>;
-
-type TypedGetItemsOptions<TContentType extends AnyContentType> = Omit<
-  GraphGetItemsOptions,
-  'orderBy'
-> & {
-  orderBy?: TypedOrderBy<TContentType>;
-};
 
 /** Methods available on each content-type namespace of a typed client. */
 export type TypedContentMethods<TContentType extends AnyContentType> = {
@@ -84,7 +29,7 @@ export type TypedContentMethods<TContentType extends AnyContentType> = {
 
   getItems(
     reference: string | GraphReference,
-    options?: TypedGetItemsOptions<TContentType>,
+    options?: GraphGetItemsOptions,
   ): Promise<Array<ContentProps<TContentType>> | null>;
 
   getPath(
@@ -150,7 +95,7 @@ function buildNamespace<TContentType extends AnyContentType>(
  *
  * // Fully typed — return type is ContentProps<typeof NewsPageCT>[]
  * const items = await typed.news.getItems('/blog', {
- *   orderBy: { _metadata: { published: 'DESC' } },
+ *   sort: { by: 'published', direction: 'DESC' },
  * });
  *
  * // For untyped operations, use getClient() directly
