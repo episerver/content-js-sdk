@@ -14,7 +14,9 @@ import {
 } from '../../__test__/helpers.js';
 
 const labels = { role: 'hero', intent: ['introduce'], contentType: ['heading'] };
-const hero = contentTypeDefinition('Hero', { annotations: { instructions: 'Top of page', labels } });
+const hero = contentTypeDefinition('Hero', {
+  annotations: { instructions: 'Top of page', labels },
+});
 const banner = contentTypeDefinition('Banner', {
   annotations: { instructions: 'Promo strip' },
 });
@@ -35,7 +37,8 @@ describe('annotations push', () => {
       { components: ['./components/*.ts'] },
       { 'components/Types.ts': componentSource(components) },
     );
-  const urls = () => fetchMock.mock.calls.map(([url]) => decodeURIComponent((url as URL).pathname));
+  const urls = () =>
+    fetchMock.mock.calls.map(([url]) => decodeURIComponent((url as URL).pathname));
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -67,7 +70,11 @@ describe('annotations push', () => {
     const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body));
     expect(bodies).toContainEqual({
       instructions: 'Top of page',
-      labels: ['ads://label/role/hero', 'ads://label/intent/introduce', 'ads://label/contentType/heading'],
+      labels: [
+        'ads://label/role/hero',
+        'ads://label/intent/introduce',
+        'ads://label/contentType/heading',
+      ],
     });
     expect(bodies).toContainEqual({ instructions: 'Promo strip' });
     expect(printed(consoleSpies.log)).toContain('Created 2, updated 0, failed 0');
@@ -104,7 +111,9 @@ describe('annotations push', () => {
   test('reports an ownership conflict, carries on, and exits 1', async () => {
     fetchMock
       .mockResolvedValueOnce(
-        reply(409, { detail: { code: 'annotation_owned_by_other_origin', owner: 'ads' } }),
+        reply(409, {
+          detail: { code: 'annotation_owned_by_other_origin', owner: 'ads' },
+        }),
       )
       .mockResolvedValueOnce(reply(200));
     const configPath = await writeConfig([hero, banner]);
@@ -122,10 +131,14 @@ describe('annotations push', () => {
     const configPath = await writeConfig([hero]);
 
     await run(configPath);
-    expect((fetchMock.mock.calls[0][0] as URL).searchParams.has('take_ownership')).toBe(false);
+    expect((fetchMock.mock.calls[0][0] as URL).searchParams.has('take_ownership')).toBe(
+      false,
+    );
 
     await run(configPath, '--takeOwnership');
-    expect((fetchMock.mock.calls[1][0] as URL).searchParams.get('take_ownership')).toBe('true');
+    expect((fetchMock.mock.calls[1][0] as URL).searchParams.get('take_ownership')).toBe(
+      'true',
+    );
   });
 
   test('stops at the first error that would repeat for every annotation', async () => {
@@ -140,7 +153,9 @@ describe('annotations push', () => {
 
   test('retries a contended write once', async () => {
     fetchMock
-      .mockResolvedValueOnce(reply(409, { detail: { code: 'annotation_write_contended' } }))
+      .mockResolvedValueOnce(
+        reply(409, { detail: { code: 'annotation_write_contended' } }),
+      )
       .mockResolvedValueOnce(reply(200));
     const configPath = await writeConfig([hero]);
 

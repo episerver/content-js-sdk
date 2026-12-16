@@ -25,7 +25,10 @@ export type AnnotationPatch = {
   target_revision?: string | null;
 };
 
-export type AnnotationWriteResult = { outcome: 'created' | 'updated'; etag: string | null };
+export type AnnotationWriteResult = {
+  outcome: 'created' | 'updated';
+  etag: string | null;
+};
 
 type WriteOptions = {
   /** Take over a record owned by another origin. Only ever set by an explicit user choice */
@@ -54,7 +57,10 @@ function buildBody(patch: AnnotationPatch): string {
   const { labels, instructions, target_revision } = patch;
 
   if (labels === undefined && instructions === undefined && target_revision === undefined)
-    throw new AnnotationError('invalid', 'Nothing to send: the annotation patch is empty');
+    throw new AnnotationError(
+      'invalid',
+      'Nothing to send: the annotation patch is empty',
+    );
 
   if (typeof instructions === 'string' && instructions.length > MAX_INSTRUCTIONS)
     throw new AnnotationError(
@@ -82,11 +88,13 @@ function buildUrl(connection: AdsConnection, target: string, options: WriteOptio
   return url;
 }
 
-const describeProblem = (entry: unknown) => (typeof entry === 'string' ? entry : JSON.stringify(entry));
+const describeProblem = (entry: unknown) =>
+  typeof entry === 'string' ? entry : JSON.stringify(entry);
 
 async function toError(response: Response, target: string, sourceId: string) {
   const body = await response.json().catch(() => undefined);
-  const detail = typeof body?.detail === 'object' && body.detail ? body.detail : (body ?? {});
+  const detail =
+    typeof body?.detail === 'object' && body.detail ? body.detail : (body ?? {});
   const code: unknown = detail.code;
   const { status } = response;
 
@@ -111,9 +119,13 @@ async function toError(response: Response, target: string, sourceId: string) {
   if (status === 409 && code === 'annotation_write_contended')
     return new AnnotationError('contended', `Another write to ${target} was in progress`);
   if (status === 412)
-    return new AnnotationError('precondition', `A write precondition failed for ${target}`);
+    return new AnnotationError(
+      'precondition',
+      `A write precondition failed for ${target}`,
+    );
   if (status === 422 && code === 'annotation_labels_invalid') {
-    const problems = Array.isArray(detail.errors) ? detail.errors.map(describeProblem) : [];
+    const problems =
+      Array.isArray(detail.errors) ? detail.errors.map(describeProblem) : [];
     return new AnnotationError(
       'invalid-labels',
       [
@@ -123,7 +135,10 @@ async function toError(response: Response, target: string, sourceId: string) {
     );
   }
   if (status >= 500)
-    return new AnnotationError('unavailable', `Opal failed to handle the request (HTTP ${status})`);
+    return new AnnotationError(
+      'unavailable',
+      `Opal failed to handle the request (HTTP ${status})`,
+    );
   return new AnnotationError(
     'rejected',
     `Opal rejected the request for ${target} (HTTP ${status}${code ? `, ${String(code)}` : ''})`,

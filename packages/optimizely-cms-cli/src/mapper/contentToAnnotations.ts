@@ -1,5 +1,8 @@
 import type { AnyContentType } from '../service/utils.js';
-import { contentTypeTarget, type AnnotationPatch } from '../service/ads/annotationClient.js';
+import {
+  contentTypeTarget,
+  type AnnotationPatch,
+} from '../service/ads/annotationClient.js';
 
 /** Label URIs are `ads://label/<axis>/<name>`. The prefix is unsettled in Opal, so keep it here only */
 const LABEL_URI_PREFIX = 'ads://label/';
@@ -12,7 +15,9 @@ export type AnnotationDeclaration = { target: string; patch: AnnotationPatch };
  * never clears what is stored in Opal. Like `mapContentToManifest`, keeps the first of any
  * duplicate key.
  */
-export function extractAnnotations(contentTypes: AnyContentType[]): AnnotationDeclaration[] {
+export function extractAnnotations(
+  contentTypes: AnyContentType[],
+): AnnotationDeclaration[] {
   const seen = new Set<string>();
   const declarations: AnnotationDeclaration[] = [];
 
@@ -37,7 +42,8 @@ export function extractAnnotations(contentTypes: AnyContentType[]): AnnotationDe
       );
     }
 
-    if (Object.keys(patch).length) declarations.push({ target: contentTypeTarget(key), patch });
+    if (Object.keys(patch).length)
+      declarations.push({ target: contentTypeTarget(key), patch });
   }
 
   return declarations;
