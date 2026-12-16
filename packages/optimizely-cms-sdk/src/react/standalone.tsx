@@ -14,6 +14,7 @@
  * @module
  */
 
+import type { ReactElement } from 'react';
 import { FallbackComponent, OptimizelyComponent } from './server.js';
 import { PreviewReporter } from './client.js';
 import { withAppContext } from './context/contextWrapper.js';
@@ -36,8 +37,8 @@ import type { OptimizelyContent } from '../core/render/resolve.js';
  * The preview page's styling. One string, so the page needs no stylesheet;
  * unlayered and rendered after the app's CSS, so it wins without `!important`.
  */
-function previewStyles(fit: PreviewFit | undefined) {
-  return [
+const previewStyles = (fit: PreviewFit | undefined) =>
+  [
     // The embedder decides what the component sits on.
     'html,body{background:transparent}',
 
@@ -61,7 +62,6 @@ function previewStyles(fit: PreviewFit | undefined) {
     // Children reset it so their copy reads as on a real page.
     `#${PREVIEW_ELEMENT_ID}>*{text-align:initial;margin-inline:auto}`,
   ].join('');
-}
 
 /** How a component is sized inside the preview's viewport. */
 export type PreviewFit = 'contain' | 'none';
@@ -104,9 +104,8 @@ function originOf(url: string | undefined) {
 }
 
 /** The first value of a query parameter, ignoring repeats. */
-function queryValue(value: string | string[] | undefined) {
-  return Array.isArray(value) ? value[0] : value;
-}
+const queryValue = (value: string | string[] | undefined) =>
+  Array.isArray(value) ? value[0] : value;
 
 /** The settings a display template starts with: the first choice of each. */
 function defaultDisplaySettings(templateKey: string | undefined) {
@@ -185,7 +184,9 @@ export function createStandalonePreview({
    * never by the application's own pages.
    */
   mockData?: MockData;
-} = {}) {
+} = {}): (
+  props: StandalonePreviewProps,
+) => Promise<ReactElement<StandalonePreviewProps>> {
   async function StandalonePreview({ searchParams }: StandalonePreviewProps) {
     const resolved = await searchParams;
     const query: PreviewQuery =

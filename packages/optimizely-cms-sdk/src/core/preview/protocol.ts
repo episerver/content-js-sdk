@@ -137,13 +137,10 @@ export type PreviewMeasureRequest = {
  * });
  * ```
  */
-export function isMeasureRequest(data: unknown): data is PreviewMeasureRequest {
-  return (
-    typeof data === 'object' &&
-    data !== null &&
-    (data as PreviewMeasureRequest).type === PreviewMessageType.measure
-  );
-}
+export const isMeasureRequest = (data: unknown): data is PreviewMeasureRequest =>
+  typeof data === 'object' &&
+  data !== null &&
+  (data as PreviewMeasureRequest).type === PreviewMessageType.measure;
 
 /**
  * True when a message came from a preview.
@@ -173,14 +170,11 @@ export function isMeasureRequest(data: unknown): data is PreviewMeasureRequest {
  * });
  * ```
  */
-export function isPreviewMessage(data: unknown): data is PreviewMessage {
-  return (
-    typeof data === 'object' &&
-    data !== null &&
-    typeof (data as PreviewMessage).type === 'string' &&
-    (data as PreviewMessage).type.startsWith(PREVIEW_MESSAGE_PREFIX)
-  );
-}
+export const isPreviewMessage = (data: unknown): data is PreviewMessage =>
+  typeof data === 'object' &&
+  data !== null &&
+  typeof (data as PreviewMessage).type === 'string' &&
+  (data as PreviewMessage).type.startsWith(PREVIEW_MESSAGE_PREFIX);
 
 /**
  * Checks a measurement before laying anything out with it.
