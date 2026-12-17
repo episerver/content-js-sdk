@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write       # Needed to push tags
-      id-token: write       # CRITICAL: Needed for NPM Provenance security signing
+      id-token: write       # CRITICAL: npm trusted publishing (OIDC) and provenance
 
     steps:
       - name: Checkout Repository
@@ -25,10 +25,11 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version-file: '.nvmrc'
-          # The bash script will handle the specific registry routing via .npmrc
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -42,10 +43,9 @@ jobs:
       # Not changesets/action: it refuses to publish while any changeset is
       # pending, and opens a version PR for all packages instead. `changeset
       # publish` only publishes versions not yet on npm and tags them locally.
+      # Tag is "beta" in pre-release mode, "latest" in stable mode.
       - name: Publish to NPM
-        run: bash ./scripts/publish.sh
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: pnpm changeset publish
 
       - name: Push tags and create GitHub Releases
         env:
