@@ -5,7 +5,7 @@ import {
   createTypedClientFromRegistry,
 } from '../index.js';
 import { contentType, initContentTypeRegistry } from '../../model/index.js';
-import { metadataResponse, stubGraph } from './helpers.js';
+import { contentQuery, metadataResponse, stubGraph } from './helpers.js';
 
 // FIXTURES
 
@@ -16,7 +16,7 @@ const NewsPage = contentType({
   properties: {
     headline: { type: 'string' as const },
     body: { type: 'richText' as const },
-    publishDate: { type: 'dateTime' as const },
+    publishDate: { type: 'dateTime' as const, indexingType: 'queryable' as const },
   },
 });
 
@@ -112,9 +112,64 @@ describe('createTypedClientFromRegistry', () => {
   });
 });
 
+// GET ITEMS
+
+describe('typed getItems', () => {
+  const newsChildren = {
+    _Content: {
+      item: {
+        _id: 'parent',
+        _link: {
+          NewsPage: {
+            total: 1,
+            items: [
+              {
+                __typename: 'NewsPage',
+                _metadata: { key: 'news-1', types: ['NewsPage', '_Page'] },
+                headline: 'Hello',
+              },
+            ],
+          },
+        },
+      },
+    },
+  };
+
+  test('asks for children of its own type, sorted by a property', async () => {
+    const typed = createTypedClient(client, { news: NewsPage });
+    const spy = stubGraph(client, {
+      metadata: metadataResponse(['StandardPage']),
+      operations: { GetChildren: newsChildren },
+    });
+
+    const result = await typed.news.getItems('/blog', {
+      sort: { property: 'publishDate', direction: 'DESC' },
+    });
+
+    expect(contentQuery(spy)).toContain(
+      'NewsPage(locale: $locale, orderBy: { publishDate: DESC, _metadata: { key: ASC } }',
+    );
+    expect(result?.map(it => it.headline)).toEqual(['Hello']);
+  });
+});
+
 // SORT
 
 describe('typed getItems sort', () => {
+  test('accepts a sortable property', () => {
+    const typed = createTypedClient(client, { news: NewsPage });
+    expectTypeOf<{ sort: { property: 'publishDate'; direction: 'DESC' } }>().toExtend<
+      NonNullable<Parameters<typeof typed.news.getItems>[1]>
+    >();
+  });
+
+  test('rejects a property that is not queryable', () => {
+    const typed = createTypedClient(client, { news: NewsPage });
+    expectTypeOf<{ sort: { property: 'headline' } }>().not.toExtend<
+      NonNullable<Parameters<typeof typed.news.getItems>[1]>
+    >();
+  });
+
   test('accepts a metadata sort', () => {
     const typed = createTypedClient(client, { news: NewsPage });
     expectTypeOf<{ sort: { by: 'published'; direction: 'DESC' } }>().toExtend<

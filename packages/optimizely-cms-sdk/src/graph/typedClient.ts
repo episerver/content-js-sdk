@@ -1,7 +1,7 @@
 import type { GraphClient } from './index.js';
 import type { ContentProps } from '../infer.js';
 import type { AnyContentType } from '../model/contentTypes.js';
-import type { GraphGetItemsOptions } from './itemsOptions.js';
+import type { GraphGetTypedItemsOptions } from './itemsOptions.js';
 import type {
   GraphGetContentOptions,
   GraphGetItemOptions,
@@ -27,9 +27,10 @@ export type TypedContentMethods<TContentType extends AnyContentType> = {
     options?: GraphGetItemOptions,
   ): Promise<ContentProps<TContentType> | null>;
 
+  /** The page's children of this content type, as full content. */
   getItems(
     reference: string | GraphReference,
-    options?: GraphGetItemsOptions,
+    options?: Omit<GraphGetTypedItemsOptions<TContentType>, 'type'>,
   ): Promise<Array<ContentProps<TContentType>> | null>;
 
   getPath(
@@ -61,15 +62,13 @@ function buildNamespace<TContentType extends AnyContentType>(
 ): TypedContentMethods<TContentType> {
   type Items = Array<ContentProps<TContentType>> | null;
 
-  const { key } = contentType;
-
   const methods: TypedContentMethods<TContentType> = {
     getByPath: (path, options) => client.getContentByPath(path, options),
     get: (reference, options) => client.getContent(reference, options),
-    getItems: async (reference, options) =>
-      filterByType(await client.getItems(reference, options), key) as Items,
+    getItems: (reference, options) =>
+      client.getItems(reference, { ...options, type: contentType }),
     getPath: async (reference, options) =>
-      filterByType(await client.getPath(reference, options), key) as Items,
+      filterByType(await client.getPath(reference, options), contentType.key) as Items,
   };
 
   return methods;
@@ -93,7 +92,7 @@ function buildNamespace<TContentType extends AnyContentType>(
  *   article: ArticlePageCT,
  * });
  *
- * // Fully typed — return type is ContentProps<typeof NewsPageCT>[]
+ * // The news pages under /blog, newest first, typed as ContentProps<typeof NewsPageCT>[]
  * const items = await typed.news.getItems('/blog', {
  *   sort: { by: 'published', direction: 'DESC' },
  * });
