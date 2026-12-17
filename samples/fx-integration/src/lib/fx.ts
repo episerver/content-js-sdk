@@ -5,6 +5,7 @@ import {
   createInstance,
   createOdpManager,
   createPollingProjectConfigManager,
+  eventDispatcher as defaultEventDispatcher,
 } from '@optimizely/optimizely-sdk';
 import { cookies } from 'next/headers';
 
@@ -14,11 +15,26 @@ const ACCESS_TOKEN = process.env.OPTIMIZELY_FX_ACCESS_TOKEN;
 const pollingConfigManager = createPollingProjectConfigManager({
   sdkKey: SDK_KEY,
   datafileAccessToken: ACCESS_TOKEN,
+  // Optional: point the SDK at a non-production datafile CDN, e.g.
+  // https://dev.cdn.optimizely.com/datafiles/%s.json
+  urlTemplate: process.env.OPTIMIZELY_FX_DATAFILE_URL_TEMPLATE,
   autoUpdate: true,
   updateInterval: 60000, // 1 minute
 });
 
-const batchEventProcessor = createBatchEventProcessor();
+// Optional: send events to a non-production endpoint, e.g.
+// https://dev.logx.optimizely.com/v1/events
+const EVENTS_URL = process.env.OPTIMIZELY_FX_EVENTS_URL;
+
+const batchEventProcessor = createBatchEventProcessor({
+  eventDispatcher:
+    EVENTS_URL ?
+      {
+        dispatchEvent: event =>
+          defaultEventDispatcher.dispatchEvent({ ...event, url: EVENTS_URL }),
+      }
+    : undefined,
+});
 const odpManager = createOdpManager();
 
 const optimizelyFxClient = createInstance({
@@ -34,7 +50,7 @@ const optimizelyFxClient = createInstance({
 function getRuleset(path: string) {
   // In this example, we are mapping specific paths with experiments
   const mapping: Record<string, string> = {
-    '/en/landing/': 'tv_genre',
+    '/en/home/': 'hero_message',
   };
 
   return mapping[path] ?? null;
@@ -71,7 +87,6 @@ export async function getVariation(path: string) {
 
   const user = await getUserContext();
   const decision = user.decide(ruleset);
-
   return getCmsVariation(decision.variationKey);
 }
 
