@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { readEnvCredentials } from './config.js';
 import { resolveHost, type RestApiClient } from './cmsRestClient.js';
 import { fetchManifest } from './manifestService.js';
-import { hashManifest } from '../util/normalizeManifest.js';
+import { hashServerItems, normalizeManifest } from '../util/normalizeManifest.js';
 import type { StoredItem } from '../util/patchStatus.js';
 
 const StoredItemSchema = z.object({
@@ -132,7 +132,9 @@ export const recordState = async (
   try {
     await savePatchState(configFilePath, host, {
       ...update,
-      server: update.server ?? hashManifest(await fetchManifest(restClient)),
+      server:
+        update.server ??
+        hashServerItems(normalizeManifest(await fetchManifest(restClient))),
     });
   } catch (error) {
     console.warn(

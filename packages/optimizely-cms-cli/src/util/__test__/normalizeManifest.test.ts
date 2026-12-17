@@ -1,10 +1,14 @@
-import { describe, test, expect } from 'vitest';
+import { describe, test, expect, onTestFinished, vi } from 'vitest';
 import {
   diffItems,
   hashApplications,
   hashItem,
+  hashItems,
   hashManifest,
+  hashServerItems,
   normalizeItem,
+  normalizeManifest,
+  withoutServerManagedFields,
 } from '../normalizeManifest.js';
 
 const readOnly = {
@@ -141,6 +145,92 @@ describe('normalizeItem', () => {
     });
   });
 
+  test('treats the available display mode as the property default', () => {
+    const properties = {
+      title: { type: 'string', displayMode: 'available' },
+      body: { type: 'richText', displayMode: 'available' },
+      secret: { type: 'string', displayMode: 'hidden' },
+    };
+
+    expect(
+      normalizeItem('contentTypes', { key: 'Article', properties }).properties,
+    ).toEqual({
+      body: { type: 'richText' },
+      secret: { displayMode: 'hidden', type: 'string' },
+      title: { type: 'string' },
+    });
+  });
+
+  test('compares dateTime limits as UTC instants', () => {
+    const local = {
+      key: 'Event',
+      properties: {
+        start: {
+          type: 'dateTime',
+          minimum: '2020-01-01T00:00:00Z',
+          maximum: '2030-12-31T23:59:59+02:00',
+        },
+        dates: {
+          type: 'array',
+          items: { type: 'dateTime', minimum: '2020-01-01T00:00:00.500Z' },
+        },
+      },
+    };
+    const server = {
+      key: 'Event',
+      properties: {
+        start: {
+          ...propertyDefaults,
+          type: 'dateTime',
+          minimum: '2020-01-01T00:00:00+00:00',
+          maximum: '2030-12-31T21:59:59+00:00',
+        },
+        dates: {
+          ...propertyDefaults,
+          type: 'array',
+          items: { type: 'dateTime', minimum: '2020-01-01T00:00:00.5+00:00' },
+        },
+      },
+    };
+
+    expect(normalizeItem('contentTypes', server)).toEqual(
+      normalizeItem('contentTypes', local),
+    );
+  });
+
+  test.each(['America/New_York', 'Asia/Tokyo'])(
+    'reads dateTime limits without an offset as UTC in %s',
+    timeZone => {
+      vi.stubEnv('TZ', timeZone);
+      onTestFinished(() => void vi.unstubAllEnvs());
+      const limits = (minimum: string, maximum: string) => ({
+        key: 'Event',
+        properties: { start: { type: 'dateTime', minimum, maximum } },
+      });
+
+      expect(
+        normalizeItem('contentTypes', limits('2020-01-01', '2030-12-31T23:59:59.250')),
+      ).toEqual(
+        normalizeItem(
+          'contentTypes',
+          limits('2020-01-01T00:00:00+00:00', '2030-12-31T23:59:59.25+00:00'),
+        ),
+      );
+    },
+  );
+
+  test('leaves limits of other types and non-ISO or invalid dates as they are', () => {
+    const properties = {
+      count: { type: 'integer', minimum: 1, maximum: 10 },
+      start: { type: 'dateTime', minimum: 'not a date', maximum: 'March 7 2030' },
+      end: { type: 'dateTime', minimum: '2020', maximum: '2030-13-45T00:00:00Z' },
+    };
+
+    expect(
+      normalizeItem('contentTypes', { key: 'Event', properties }).properties,
+    ).toEqual(properties);
+  });
+
   test('removes defaults from array items', () => {
     const list = {
       type: 'array',
@@ -164,6 +254,48 @@ describe('normalizeItem', () => {
         ...readOnly,
       }),
     ).toEqual({ key: 'TileRow', nodeType: 'row' });
+  });
+});
+
+const template = (isDefault: boolean) =>
+  normalizeManifest({
+    displayTemplates: [{ key: 'TileCard', contentType: 'Tile', isDefault }],
+  });
+const templateWithoutDefault = {
+  'displayTemplates:TileCard': { contentType: 'Tile', key: 'TileCard' },
+};
+
+describe('withoutServerManagedFields', () => {
+  test.each([
+    ['a non-default local template', template(false)],
+    ['no local template', {}],
+    ['no local items at all', undefined],
+  ])('drops a server-picked default for %s', (_, localItems) => {
+    expect(withoutServerManagedFields(template(true), localItems)).toEqual(
+      templateWithoutDefault,
+    );
+  });
+
+  test('keeps the default when the local template asks for it', () => {
+    expect(withoutServerManagedFields(template(true), template(true))).toEqual(
+      template(true),
+    );
+    expect(withoutServerManagedFields(template(false), template(true))).not.toEqual(
+      template(true),
+    );
+  });
+
+  test('leaves other sections as they are', () => {
+    const items = normalizeManifest({ contentTypes: [serverTile] });
+
+    expect(withoutServerManagedFields(items)).toEqual(items);
+  });
+});
+
+describe('hashServerItems', () => {
+  test('ignores fields the server sets on its own', () => {
+    expect(hashServerItems(template(true))).toEqual(hashServerItems(template(false)));
+    expect(hashServerItems(template(true))).toEqual(hashItems(templateWithoutDefault));
   });
 });
 
