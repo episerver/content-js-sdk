@@ -1,5 +1,30 @@
 # @optimizely/cms-cli
 
+## 3.2.0-beta.0
+
+### Minor Changes
+
+- ab73d19: [CMS-58099](https://optimizely-ext.atlassian.net/browse/CMS-58099): `deploy`
+  runs the project's build script before packaging so build errors fail before uploading;
+  `--no-build` skips it.
+- d9ef9c8: [CMS-51304](https://optimizely-ext.atlassian.net/browse/CMS-51304): Add
+  `config patch` command that pushes only changed items.
+- 20b5c67: [CMS-58287](https://optimizely-ext.atlassian.net/browse/CMS-58287): Add
+  `createTypedClient`, `generate client` CLI command, and validated `orderBy` for
+  `getItems` via new `GraphGetItemsOptions`.
+
+### Patch Changes
+
+- Updated dependencies [684f013]
+- Updated dependencies [78138ca]
+- Updated dependencies [c01760b]
+- Updated dependencies [20b5c67]
+- Updated dependencies [82b7e05]
+- Updated dependencies [8890829]
+- Updated dependencies [21ed0be]
+- Updated dependencies [cd4255a]
+  - @optimizely/cms-sdk@3.2.0-beta.0
+
 ## 3.1.0
 
 ### Minor Changes

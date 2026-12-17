@@ -1,5 +1,38 @@
 # @optimizely/cms-sdk
 
+## 3.2.0-beta.0
+
+### Minor Changes
+
+- 684f013: [CMS-58699](https://optimizely-ext.atlassian.net/browse/CMS-58699): Add
+  `getHost()` helper that resolves the request's URL base.
+- 20b5c67: [CMS-58287](https://optimizely-ext.atlassian.net/browse/CMS-58287): Add
+  `createTypedClient`, `generate client` CLI command, and validated `orderBy` for
+  `getItems` via new `GraphGetItemsOptions`.
+- cd4255a: [CMS-57326](https://optimizely-ext.atlassian.net/browse/CMS-57326): Add
+  `refreshInPlace` and the `OptimizelyPreview` Astro component to update live preview in
+  place without reloading the page.
+
+### Patch Changes
+
+- 78138ca: [CMS-56292](https://optimizely-ext.atlassian.net/browse/CMS-56292): Normalize
+  `query.host` before matching it in Graph (bare host gets `https://`; case, path and
+  trailing slash are dropped), and log one warning per host when a path lookup with a host
+  finds nothing.
+- c01760b: [CMS-60875](https://optimizely-ext.atlassian.net/browse/CMS-60875): Fix
+  `RichText` rendering closing quotes for `&ldquo;` and `&lsquo;` (and `&LDQUO;`,
+  `&LSQUO;`) instead of opening quotes.
+- 82b7e05: [CMS-59045](https://optimizely-ext.atlassian.net/browse/CMS-59045): Add a Graph
+  request timeout (`requestTimeout`, default 30 s) and stop the shared section-types
+  lookup from stalling content fetches: a lookup slower than 3 s is skipped for that call.
+- 8890829: [CMS-60283](https://optimizely-ext.atlassian.net/browse/CMS-60283): Fix
+  duplicate preview overlays. In edit mode the editor marker now goes on a function
+  component's root element instead of an extra wrapper `div`. Fragments, multiple roots,
+  class and client components keep the wrapper.
+- 21ed0be: [CMS-58856](https://optimizely-ext.atlassian.net/browse/CMS-58856),
+  [CMS-58892](https://optimizely-ext.atlassian.net/browse/CMS-58892): Fix live preview
+  refreshing late with an expired token after editing content outside a composition
+
 ## 3.1.0
 
 ### Minor Changes
