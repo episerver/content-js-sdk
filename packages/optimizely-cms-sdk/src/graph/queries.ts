@@ -172,7 +172,7 @@ export function findUnresolvedForms(
 
 // LINKS AND ITEMS QUERIES
 
-const LINKS_BODY = (linkType: 'PATH' | 'ITEMS', orderByClause?: string) => `{
+const LINKS_BODY = (linkType: 'PATH' | 'ITEMS', pageArgs = '', pageFields = '') => `{
     item {
       _id
       _metadata {
@@ -181,7 +181,7 @@ const LINKS_BODY = (linkType: 'PATH' | 'ITEMS', orderByClause?: string) => `{
         }
       }
       _link(type: ${linkType}) {
-        _Page(locale: $locale${orderByClause ? `, orderBy: ${orderByClause}` : ''}) {
+        _Page(locale: $locale${pageArgs}) {${pageFields}
           items {
             _metadata {
               key
@@ -216,7 +216,7 @@ query ${opName}(${allVars}) {
 }`;
 }
 
-/** The children of one piece of content. */
+/** One page of the children of one piece of content, sized by the `$limit` and `$skip` variables. */
 export function getItemsQuery(
   opName: string,
   shape: FilterShape,
@@ -225,11 +225,13 @@ export function getItemsQuery(
     orderByClause,
   }: { publishedOnly?: boolean; orderByClause: string },
 ): string {
-  const allVars = getFilterVarDecls(shape);
+  const allVars = `${getFilterVarDecls(shape)}, $limit: Int, $skip: Int`;
   const whereClause = getFilterWhereClause(shape, publishedOnly);
+  const pageArgs = `, orderBy: ${orderByClause}, limit: $limit, skip: $skip`;
+  const pageFields = '\n          total';
   return `
 query ${opName}(${allVars}) {
-  _Content(${whereClause}${LOCALE_CLAUSE}) ${LINKS_BODY('ITEMS', orderByClause)}
+  _Content(${whereClause}${LOCALE_CLAUSE}) ${LINKS_BODY('ITEMS', pageArgs, pageFields)}
 }`;
 }
 
@@ -242,6 +244,8 @@ export type GetLinksResponse = {
       };
       _link: {
         _Page: {
+          /** Selected by the items query only. */
+          total?: number;
           items: Array<{
             _metadata?: {
               key: string;

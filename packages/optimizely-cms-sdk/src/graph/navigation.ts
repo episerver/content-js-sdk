@@ -1,4 +1,4 @@
-import { GraphResponseError } from './error.js';
+import { GraphResponseError, OptimizelyGraphError } from './error.js';
 import {
   type ScalarFilter,
   pathScalarFilter,
@@ -90,12 +90,32 @@ export async function getPath(
   return sortedKeys.map(key => linkMap.get(key)).filter(item => item !== undefined);
 }
 
+/** Graph's maximum `limit`. */
+const GRAPH_PAGE_SIZE = 100;
+
+function resolveLimit(limit: number | undefined): number {
+  if (limit === undefined) return Infinity;
+  if (!Number.isInteger(limit) || limit < 1) {
+    throw new OptimizelyGraphError(`Invalid limit ${limit}: expected a positive integer`);
+  }
+
+  return limit;
+}
+
+/** The `skip` of every page after the first, up to `wanted` items. */
+const remainingPageStarts = (start: number, wanted: number): number[] =>
+  Array.from(
+    { length: Math.max(0, Math.ceil((wanted - start) / GRAPH_PAGE_SIZE)) },
+    (_, index) => start + index * GRAPH_PAGE_SIZE,
+  );
+
 /** The children of a page. See `GraphClient.getItems`. */
 export async function getItems(
   context: GraphClientContext,
   reference: string | GraphReference,
   options?: GraphGetItemsOptions,
 ): Promise<LinkItem[] | null> {
+  const maxItems = resolveLimit(options?.limit);
   const orderByClause = toOrderByClause(options?.sort);
 
   const queryOptions = resolveQueryOptions(context, options);
@@ -108,18 +128,26 @@ export async function getItems(
     orderByClause,
   });
 
-  const data = (await context.request(
-    query,
-    variables,
-    undefined,
-    queryOptions.cache,
-    queryOptions.slot,
-    queryOptions.stored,
-  )) as GetLinksResponse;
+  const fetchPage = async (skip: number): Promise<GetLinksResponse> =>
+    (await context.request(
+      query,
+      { ...variables, skip, limit: Math.min(GRAPH_PAGE_SIZE, maxItems - skip) },
+      undefined,
+      queryOptions.cache,
+      queryOptions.slot,
+      queryOptions.stored,
+    )) as GetLinksResponse;
 
-  if (!data._Content.item._id) {
-    return null;
-  }
+  const firstPage = await fetchPage(0);
+  if (!firstPage._Content.item._id) return null;
 
-  return data._Content.item._link._Page.items;
+  const { items, total = items.length } = firstPage._Content.item._link._Page;
+  const wanted = Math.min(total, maxItems);
+
+  // Every page uses the same sort, ending with a unique key, so pages never overlap.
+  const otherPages = await Promise.all(
+    remainingPageStarts(items.length, wanted).map(fetchPage),
+  );
+
+  return [...items, ...otherPages.flatMap(it => it._Content.item._link._Page.items)];
 }

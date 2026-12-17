@@ -910,6 +910,8 @@ describe('GraphClient.getItems() with GraphReference', () => {
       {
         key: '880777d5a2824399b07e93e3ca70668e',
         locale: ['en'],
+        skip: 0,
+        limit: 100,
       },
       undefined,
       true,
@@ -940,6 +942,8 @@ describe('GraphClient.getItems() with GraphReference', () => {
       {
         key: '880777d5a2824399b07e93e3ca70668e',
         locale: ['en'],
+        skip: 0,
+        limit: 100,
       },
       undefined,
       true,
@@ -970,6 +974,8 @@ describe('GraphClient.getItems() with GraphReference', () => {
         path: '/blog/',
         pathNoSlash: '/blog',
         locale: undefined,
+        skip: 0,
+        limit: 100,
       },
       undefined,
       true,
@@ -1016,6 +1022,8 @@ describe('GraphClient.getItems() with GraphReference', () => {
       {
         key: '880777d5a2824399b07e93e3ca70668e',
         locale: ['en', 'sv'],
+        skip: 0,
+        limit: 100,
       },
       undefined,
       true,
@@ -1171,6 +1179,107 @@ describe('GraphClient.getItems() sort', () => {
 
     await expect(client.getItems({ key: 'parent-key' }, { sort })).rejects.toThrow(
       'Invalid sort direction for "published"',
+    );
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+});
+
+describe('GraphClient.getItems() paging', () => {
+  let client: GraphClient;
+  let mockRequest: MockInstance<GraphClient['request']>;
+
+  const children = (from: number, count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      _metadata: { key: `child-${from + index}` },
+    }));
+
+  const pageResponse = (total: number, items: object[]) => ({
+    _Content: { item: { _id: 'test-id', _link: { _Page: { total, items } } } },
+  });
+
+  const sentPages = () =>
+    mockRequest.mock.calls.map(([, variables]) => ({
+      skip: variables?.skip,
+      limit: variables?.limit,
+    }));
+
+  beforeEach(() => {
+    client = new GraphClient('test-key');
+    mockRequest = vi.spyOn(client, 'request');
+  });
+
+  test('asks for pages of 100 children', async () => {
+    mockRequest.mockResolvedValueOnce(pageResponse(3, children(0, 3)));
+
+    const result = await client.getItems({ key: 'parent-key' });
+
+    expect(sentPages()).toEqual([{ skip: 0, limit: 100 }]);
+    expect(result).toHaveLength(3);
+  });
+
+  test('fetches every page when there are more than 100 children', async () => {
+    mockRequest
+      .mockResolvedValueOnce(pageResponse(250, children(0, 100)))
+      .mockResolvedValueOnce(pageResponse(250, children(100, 100)))
+      .mockResolvedValueOnce(pageResponse(250, children(200, 50)));
+
+    const result = await client.getItems({ key: 'parent-key' });
+
+    expect(sentPages()).toEqual([
+      { skip: 0, limit: 100 },
+      { skip: 100, limit: 100 },
+      { skip: 200, limit: 100 },
+    ]);
+    expect(result?.map(it => it._metadata?.key)).toEqual(
+      children(0, 250).map(it => it._metadata.key),
+    );
+  });
+
+  test('stops at the limit', async () => {
+    mockRequest
+      .mockResolvedValueOnce(pageResponse(300, children(0, 100)))
+      .mockResolvedValueOnce(pageResponse(300, children(100, 50)));
+
+    const result = await client.getItems({ key: 'parent-key' }, { limit: 150 });
+
+    expect(sentPages()).toEqual([
+      { skip: 0, limit: 100 },
+      { skip: 100, limit: 50 },
+    ]);
+    expect(result).toHaveLength(150);
+  });
+
+  test('makes one request for a limit within a page', async () => {
+    mockRequest.mockResolvedValueOnce(pageResponse(40, children(0, 5)));
+
+    await client.getItems({ key: 'parent-key' }, { limit: 5 });
+
+    expect(sentPages()).toEqual([{ skip: 0, limit: 5 }]);
+  });
+
+  test('declares the paging variables in the query', async () => {
+    mockRequest.mockResolvedValueOnce(pageResponse(0, []));
+
+    await client.getItems({ key: 'parent-key' });
+
+    const query = mockRequest.mock.calls[0][0];
+    expect(query).toContain('$limit: Int, $skip: Int');
+    expect(query).toContain('limit: $limit, skip: $skip');
+    expect(query).toContain('total');
+  });
+
+  test('returns null without fetching more pages when the parent does not exist', async () => {
+    mockRequest.mockResolvedValueOnce({
+      _Content: { item: { _id: null, _link: { _Page: { total: 0, items: [] } } } },
+    });
+
+    expect(await client.getItems({ key: 'missing' })).toBeNull();
+    expect(mockRequest).toHaveBeenCalledOnce();
+  });
+
+  test.each([0, -1, 1.5, Number.NaN])('rejects a limit of %s', async limit => {
+    await expect(client.getItems({ key: 'parent-key' }, { limit })).rejects.toThrow(
+      'expected a positive integer',
     );
     expect(mockRequest).not.toHaveBeenCalled();
   });

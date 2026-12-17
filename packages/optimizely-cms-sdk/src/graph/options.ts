@@ -376,6 +376,8 @@ export type GraphGetItemsOptions = GraphGetLinksOptions & {
    * @default 'sortOrder'
    */
   sort?: ItemsSort;
+  /** The most children to return. When not set, every child is returned. */
+  limit?: number;
 };
 
 export type GraphGetItemOptions = GraphQueryOptions & {
