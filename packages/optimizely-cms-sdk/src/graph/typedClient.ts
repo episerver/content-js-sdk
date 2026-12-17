@@ -1,10 +1,10 @@
 import type { GraphClient } from './index.js';
 import type { ContentProps } from '../infer.js';
 import type { AnyContentType } from '../model/contentTypes.js';
+import type { GraphGetItemsOptions } from './itemsOptions.js';
 import type {
   GraphGetContentOptions,
   GraphGetItemOptions,
-  GraphGetItemsOptions,
   GraphGetLinksOptions,
   GraphReference,
 } from './options.js';

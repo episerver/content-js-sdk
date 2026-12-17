@@ -1,4 +1,4 @@
-import { withQueryCaching } from '../util/cache.js';
+import { type QueryKind, withQueryCaching } from '../util/cache.js';
 import { SemanticAttributes } from '../telemetry/index.js';
 import { startSingleQuerySpan, startMultipleQuerySpan } from '../telemetry/spans.js';
 import {
@@ -48,11 +48,13 @@ export type QueryOptions = Partial<QueryContext> &
     filterShape?: FilterShape;
     variationMode?: VariationMode;
     publishedOnly?: boolean;
+    /** The `orderBy` argument of a children query. */
+    orderByClause?: string;
   };
 
 // QUERY BUILDERS
 
-type QueryKind = 'single' | 'multiple';
+type ItemQueryKind = Exclude<QueryKind, 'children'>;
 
 const QUERY_KINDS = {
   single: {
@@ -70,19 +72,19 @@ const QUERY_KINDS = {
     startSpan: startMultipleQuerySpan,
   },
 } satisfies Record<
-  QueryKind,
+  ItemQueryKind,
   {
     opNames: Record<FilterShape, string>;
     defaultShape: FilterShape;
     field: string;
-    queryType: QueryKind;
+    queryType: ItemQueryKind;
     startSpan: typeof startSingleQuerySpan;
   }
 >;
 
 /** Builds the query text for one kind of query, recording its generation metrics */
 function generateContentQuery(
-  kind: QueryKind,
+  kind: ItemQueryKind,
   contentType: string,
   options: QueryOptions = {},
 ): string {
@@ -159,3 +161,62 @@ export const createMultipleContentQuery = withQueryCaching(
   (contentType: string, options?: QueryOptions) =>
     generateContentQuery('multiple', contentType, options),
 );
+
+// CHILDREN QUERY
+
+function generateChildrenQuery(contentType: string, options: QueryOptions = {}): string {
+  const ctx = createQueryContext(options);
+  const filterShape = options.filterShape ?? 'by-key';
+
+  const { fragments } = createFragment(contentType, {
+    ctx,
+    includeBaseFragments: options.includeBaseFragments,
+    insideComposition: options.insideComposition,
+  });
+  const fragmentName = fragments.length > 0 ? '...' + contentType : '';
+
+  const allVars = `${getFilterVarDecls(filterShape)}, $limit: Int, $skip: Int`;
+  const whereClause = getFilterWhereClause(filterShape, options.publishedOnly);
+  const orderByArg = options.orderByClause ? `, orderBy: ${options.orderByClause}` : '';
+
+  return `
+${fragments.join('\n')}
+query GetChildren(${allVars}) {
+  _Content(${whereClause}${LOCALE_CLAUSE}) {
+    item {
+      _id
+      _link(type: ITEMS) {
+        ${contentType}(locale: $locale${orderByArg}, limit: $limit, skip: $skip) {
+          total
+          items {
+            __typename
+            ${fragmentName}
+            _metadata {
+              variation
+            }
+          }
+        }
+      }
+    }
+  }
+}
+  `;
+}
+
+// One page of a page's children of one content type, sized by `$limit` and `$skip`.
+const createChildrenQuery = withQueryCaching('children', generateChildrenQuery);
+
+// ANY KIND
+
+const CONTENT_QUERIES = {
+  single: createSingleContentQuery,
+  multiple: createMultipleContentQuery,
+  children: createChildrenQuery,
+} satisfies Record<QueryKind, unknown>;
+
+/** The query of one kind for a content type. See `PlatformAdapter.contentQuery`. */
+export const createContentQuery = (
+  kind: QueryKind,
+  contentType: string,
+  options?: QueryOptions,
+): string => CONTENT_QUERIES[kind](contentType, options);

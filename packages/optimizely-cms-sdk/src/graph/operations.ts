@@ -26,18 +26,15 @@ import {
   resolveQueryOptions,
 } from './options.js';
 import { decorateWithContext } from './queries.js';
-import { dropUnsetProperties, hoistCategories } from './contentNodes.js';
+import { normalizeItem } from './contentNodes.js';
 import { resolveFormNodes } from './formNodes.js';
 import { applyTaxonomy } from './taxonomy.js';
 import { getContentMetaData } from './metadata.js';
 
-export { getPath, getItems } from './navigation.js';
+export { getPath } from './navigation.js';
+export { getItems } from './items.js';
 
 type ItemResponse = { _Content?: { item?: unknown } | null } | null;
-
-/** One raw Graph item in the shape renderers expect, with categories hoisted and unset properties nulled */
-const normalizeItem = (context: GraphClientContext, item: unknown): unknown =>
-  dropUnsetProperties(hoistCategories(context.platform.normalize(item)));
 
 // CONTENT FETCHING
 
@@ -119,7 +116,7 @@ export async function getContentByPath<T = any>(
 
       const items = await Promise.all(
         response?._Content?.items.map((item: unknown) =>
-          resolveFormNodes(context, normalizeItem(context, item), {
+          resolveFormNodes(context, normalizeItem(context.platform, item), {
             damEnabled,
             taxonomyEnabled,
             sectionTypes,
@@ -209,7 +206,7 @@ export const getPreviewContent = async (
 
     const result = await resolveFormNodes(
       context,
-      normalizeItem(context, response?._Content?.item),
+      normalizeItem(context.platform, response?._Content?.item),
       {
         damEnabled,
         taxonomyEnabled,
@@ -291,7 +288,7 @@ export async function getContent(
 
       const result = await resolveFormNodes(
         context,
-        normalizeItem(context, response?._Content?.item),
+        normalizeItem(context.platform, response?._Content?.item),
         {
           damEnabled,
           taxonomyEnabled,

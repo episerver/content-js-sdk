@@ -244,8 +244,6 @@ export type GetLinksResponse = {
       };
       _link: {
         _Page: {
-          /** Selected by the items query only. */
-          total?: number;
           items: Array<{
             _metadata?: {
               key: string;

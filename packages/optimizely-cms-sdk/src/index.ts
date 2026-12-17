@@ -17,12 +17,14 @@ export {
 export type {
   GraphGetContentOptions,
   GraphGetItemsOptions,
+  GraphGetTypedItemsOptions,
   GraphGetLinksOptions,
   GraphVariationInput,
   ItemsSort,
   ItemsSortField,
   ItemsSortKey,
   OrderDirection,
+  SortableProperty,
 } from './graph/index.js';
 export {
   GraphClient,

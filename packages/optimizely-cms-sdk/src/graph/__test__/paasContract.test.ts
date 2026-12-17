@@ -157,4 +157,21 @@ describe('PaaS contract', () => {
     expect(queries()).toMatchSnapshot();
     expect({ path, items }).toMatchSnapshot();
   });
+
+  test('getItems of one content type', async () => {
+    const children = {
+      _Content: {
+        item: { _id: 'home', _link: { ArticlePage: { total: 1, items: [article] } } },
+      },
+    };
+    const { client, queries } = stubClient(metadataResponse('ArticlePage'), children);
+
+    const items = await client.getItems(
+      { key: 'home', locale: 'en' },
+      { type: ArticlePage, sort: { by: 'published', direction: 'DESC' } },
+    );
+
+    expect(queries()).toMatchSnapshot();
+    expect(items).toMatchSnapshot();
+  });
 });

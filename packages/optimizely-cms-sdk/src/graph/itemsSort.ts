@@ -1,46 +1,153 @@
+import type { AnyProperty } from '../model/properties.js';
 import { OptimizelyGraphError } from './error.js';
 import {
   type ItemsSort,
   type ItemsSortKey,
-  type OrderDirection,
   ITEMS_SORT_FIELDS,
-} from './options.js';
+  SORTABLE_INDEXING_TYPES,
+  SORTABLE_PROPERTY_TYPES,
+} from './itemsOptions.js';
+import type { OrderDirection } from './options.js';
 
-type ResolvedSortKey = { field: string; direction: OrderDirection };
+/** The content type whose properties `property` sort keys refer to. */
+type SortTarget = { key: string; properties?: Record<string, AnyProperty> };
+
+type ResolvedSortKey = {
+  scope: 'metadata' | 'property';
+  field: string;
+  direction: OrderDirection;
+};
 
 const DEFAULT_SORT: ItemsSort = 'sortOrder';
-const TIE_BREAKER: ResolvedSortKey = { field: 'key', direction: 'ASC' };
+const TIE_BREAKER: ResolvedSortKey = {
+  scope: 'metadata',
+  field: 'key',
+  direction: 'ASC',
+};
 const ORDER_DIRECTIONS: readonly string[] = ['ASC', 'DESC'];
 
-const isKeyList = (sort: ItemsSort): sort is readonly ItemsSortKey[] =>
-  Array.isArray(sort);
+const isOneOf = <T extends string>(values: readonly T[], value: unknown): value is T =>
+  values.some(it => it === value);
 
-// Fields and directions are inlined into the query text, so both are checked to prevent injection.
-function resolveKey(key: ItemsSortKey): ResolvedSortKey {
-  const { by, direction = 'ASC' } = typeof key === 'string' ? { by: key } : key;
+const isKeyList = (
+  sort: ItemsSort<string>,
+): sort is ReadonlyArray<ItemsSortKey<string>> => Array.isArray(sort);
 
-  if (!ITEMS_SORT_FIELDS.includes(by)) {
+// VALIDATION
+
+// Fields and directions are inlined into the query text, so all of them are checked to prevent injection.
+function checkDirection(
+  field: string,
+  direction: OrderDirection = 'ASC',
+): OrderDirection {
+  if (!ORDER_DIRECTIONS.includes(direction)) {
+    throw new OptimizelyGraphError(
+      `Invalid sort direction for "${field}": expected 'ASC' or 'DESC'`,
+    );
+  }
+
+  return direction;
+}
+
+function checkSortableProperty(name: string, target: SortTarget | undefined): void {
+  if (!target) {
+    throw new OptimizelyGraphError(
+      `Sorting by property "${name}" needs the \`type\` option`,
+    );
+  }
+
+  const property =
+    target.properties && Object.hasOwn(target.properties, name) ?
+      target.properties[name]
+    : undefined;
+
+  if (!property) {
+    throw new OptimizelyGraphError(
+      `Content type "${target.key}" has no property "${name}" to sort by`,
+    );
+  }
+  if (!isOneOf(SORTABLE_PROPERTY_TYPES, property.type)) {
+    throw new OptimizelyGraphError(
+      `Property "${name}" of "${target.key}" is a ${property.type} property, which Graph can't sort by. ` +
+        `Sort by a ${SORTABLE_PROPERTY_TYPES.join(', ')} property`,
+    );
+  }
+  if (!isOneOf(SORTABLE_INDEXING_TYPES, property.indexingType)) {
+    throw new OptimizelyGraphError(
+      `Property "${name}" of "${target.key}" can't be sorted by: set its indexingType to 'queryable' or 'searchable'`,
+    );
+  }
+}
+
+function resolveKey(key: ItemsSortKey<string>, target?: SortTarget): ResolvedSortKey {
+  if (typeof key === 'object' && 'property' in key) {
+    checkSortableProperty(key.property, target);
+    return {
+      scope: 'property',
+      field: key.property,
+      direction: checkDirection(key.property, key.direction),
+    };
+  }
+
+  const { by, direction } =
+    typeof key === 'string' ? { by: key, direction: undefined } : key;
+
+  if (!isOneOf(ITEMS_SORT_FIELDS, by)) {
     throw new OptimizelyGraphError(
       `Invalid sort field "${by}". Use one of: ${ITEMS_SORT_FIELDS.join(', ')}`,
     );
   }
-  if (!ORDER_DIRECTIONS.includes(direction)) {
+
+  return { scope: 'metadata', field: by, direction: checkDirection(by, direction) };
+}
+
+// SERIALIZATION
+
+const formatKeys = (keys: readonly ResolvedSortKey[]): string[] =>
+  keys.map(it => `${it.field}: ${it.direction}`);
+
+/** The top-level `orderBy` entries, with every metadata key in one `_metadata` group. */
+function toOrderByEntries(keys: readonly ResolvedSortKey[]): string[] {
+  const metadataIndexes = keys.flatMap((it, index) =>
+    it.scope === 'metadata' ? [index] : [],
+  );
+  const firstMetadata = metadataIndexes[0] ?? keys.length;
+
+  // `_metadata` can appear only once in an input object, so its keys can't be split up.
+  if (!metadataIndexes.every((it, index) => it === firstMetadata + index)) {
     throw new OptimizelyGraphError(
-      `Invalid sort direction for "${by}": expected 'ASC' or 'DESC'`,
+      'Sort by metadata fields one after another: Graph takes them as one group, so a property key cannot sit between them',
     );
   }
 
-  return { field: by, direction };
+  // The tie-breaker can only come last when the metadata group does.
+  const metadataKeys = keys.filter(it => it.scope === 'metadata');
+  const isMetadataLast =
+    metadataIndexes.length === 0 || metadataIndexes.at(-1) === keys.length - 1;
+  const metadataGroup = isMetadataLast ? [...metadataKeys, TIE_BREAKER] : metadataKeys;
+  const propertyEntries = formatKeys(keys.filter(it => it.scope === 'property'));
+
+  return [
+    ...propertyEntries.slice(0, firstMetadata),
+    `_metadata: { ${formatKeys(metadataGroup).join(', ')} }`,
+    ...propertyEntries.slice(firstMetadata),
+  ];
 }
 
-/** The `orderBy` argument for a `getItems` sort, ending with a tie-breaker on key. */
-export function toOrderByClause(sort: ItemsSort = DEFAULT_SORT): string {
-  const keys = (isKeyList(sort) ? sort : [sort]).map(resolveKey);
+/**
+ * The `orderBy` argument for a `getItems` sort. `target` is the content type
+ * `property` keys refer to; without it, they are rejected.
+ */
+export function toOrderByClause(
+  sort: ItemsSort<string> = DEFAULT_SORT,
+  target?: SortTarget,
+): string {
+  const keys = (isKeyList(sort) ? sort : [sort]).map(it => resolveKey(it, target));
   // A repeated field can never decide an order, and Graph rejects duplicate input fields.
   const uniqueKeys = keys.filter(
-    (key, index) => keys.findIndex(it => it.field === key.field) === index,
+    (key, index) =>
+      keys.findIndex(it => it.scope === key.scope && it.field === key.field) === index,
   );
-  const fields = [...uniqueKeys, TIE_BREAKER].map(it => `${it.field}: ${it.direction}`);
 
-  return `{ _metadata: { ${fields.join(', ')} } }`;
+  return `{ ${toOrderByEntries(uniqueKeys).join(', ')} }`;
 }

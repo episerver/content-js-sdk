@@ -15,7 +15,11 @@ type QueryOptions = Partial<QueryContext> &
     filterShape?: FilterShape;
     variationMode?: VariationMode;
     publishedOnly?: boolean;
+    orderByClause?: string;
   };
+
+/** One item, several items, or one page of a page's children. */
+export type QueryKind = 'single' | 'multiple' | 'children';
 
 type QueryGenerator = (contentType: string, options?: QueryOptions) => string;
 
@@ -40,7 +44,7 @@ const getVariationModeKey = (mode?: VariationMode): string => {
  * option means.
  */
 function createCacheKey(
-  queryType: 'single' | 'multiple',
+  queryType: QueryKind,
   contentType: string,
   options: QueryOptions = {},
 ): string {
@@ -60,6 +64,7 @@ function createCacheKey(
     filterShape,
     variationMode,
     publishedOnly = false,
+    orderByClause,
   } = options;
 
   const filterPart = typeFilter ? `:${getFilterHash(typeFilter)}` : '';
@@ -68,6 +73,7 @@ function createCacheKey(
   const shapePart = filterShape ? `:${filterShape}` : '';
   const variationPart = `:${getVariationModeKey(variationMode)}`;
   const publishedPart = publishedOnly ? ':published' : '';
+  const orderByPart = orderByClause ? `:${orderByClause}` : '';
 
   return (
     [
@@ -86,7 +92,8 @@ function createCacheKey(
     sectionPart +
     shapePart +
     variationPart +
-    publishedPart
+    publishedPart +
+    orderByPart
   );
 }
 
@@ -95,7 +102,7 @@ function createCacheKey(
  * Returns cached query if available, otherwise generates and caches it.
  */
 export const withQueryCaching =
-  (queryType: 'single' | 'multiple', generateQuery: QueryGenerator): QueryGenerator =>
+  (queryType: QueryKind, generateQuery: QueryGenerator): QueryGenerator =>
   (contentType: string, options?: QueryOptions): string => {
     // Queries are built from the registry, so a change makes every entry stale.
     if (cachedRegistryVersion !== getRegistryVersion()) {

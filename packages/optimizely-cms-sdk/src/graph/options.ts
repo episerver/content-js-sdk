@@ -339,45 +339,8 @@ export type GraphGetContentOptions = GraphQueryOptions & {
 
 export type OrderDirection = 'ASC' | 'DESC';
 
-export const ITEMS_SORT_FIELDS = [
-  'sortOrder',
-  'displayName',
-  'published',
-  'created',
-  'lastModified',
-] as const;
-
-/** A metadata field `getItems` can sort children by. */
-export type ItemsSortField = (typeof ITEMS_SORT_FIELDS)[number];
-
-/** One key to sort children by. A bare field name sorts ascending. */
-export type ItemsSortKey =
-  | ItemsSortField
-  | { by: ItemsSortField; direction?: OrderDirection };
-
-/**
- * The order of the children `getItems` returns: one key, or several in priority order.
- *
- * ```ts
- * 'displayName'
- * { by: 'published', direction: 'DESC' }
- * [{ by: 'published', direction: 'DESC' }, 'displayName']
- * ```
- */
-export type ItemsSort = ItemsSortKey | readonly ItemsSortKey[];
-
 export type GraphGetLinksOptions = GraphQueryOptions & {
   locales?: string[];
-};
-
-export type GraphGetItemsOptions = GraphGetLinksOptions & {
-  /**
-   * The order of the children. Ties are always broken by key, so the order is stable.
-   * @default 'sortOrder'
-   */
-  sort?: ItemsSort;
-  /** The most children to return. When not set, every child is returned. */
-  limit?: number;
 };
 
 export type GraphGetItemOptions = GraphQueryOptions & {

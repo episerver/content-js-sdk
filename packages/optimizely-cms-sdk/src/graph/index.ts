@@ -16,7 +16,6 @@ import {
   type GraphAuth,
   type GraphGetContentOptions,
   type GraphGetItemOptions,
-  type GraphGetItemsOptions,
   type GraphGetLinksOptions,
   type GraphGetPreviewOptions,
   type GraphOptions,
@@ -32,6 +31,10 @@ import {
   normalizeGraphUrl,
   withDefaults,
 } from './options.js';
+import type { GraphGetItemsOptions, GraphGetTypedItemsOptions } from './itemsOptions.js';
+import type { LinkItem } from './navigation.js';
+import type { ContentProps } from '../infer.js';
+import type { AnyContentType } from '../model/contentTypes.js';
 import * as operations from './operations.js';
 import { type PlatformAdapter, resolvePlatform } from './platform.js';
 
@@ -41,7 +44,6 @@ export type { GraphVariationInput } from './filters.js';
 export type {
   GraphGetContentOptions,
   GraphGetItemOptions,
-  GraphGetItemsOptions,
   GraphGetLinksOptions,
   GraphGetPreviewOptions,
   GraphOptions,
@@ -49,11 +51,16 @@ export type {
   GraphReference,
   GraphSlot,
   PreviewParams,
+  OrderDirection,
+} from './options.js';
+export type {
+  GraphGetItemsOptions,
+  GraphGetTypedItemsOptions,
   ItemsSort,
   ItemsSortField,
   ItemsSortKey,
-  OrderDirection,
-} from './options.js';
+  SortableProperty,
+} from './itemsOptions.js';
 export type { ContentTypeMap, TypedClient, TypedContentMethods } from './typedClient.js';
 export { createTypedClient, createTypedClientFromRegistry } from './typedClient.js';
 export type {
@@ -408,10 +415,38 @@ export class GraphClient {
    * });
    * ```
    */
-  async getItems(
+  getItems(
     reference: string | GraphReference,
     options?: GraphGetItemsOptions,
-  ): OperationResult<typeof operations.getItems> {
+  ): Promise<LinkItem[] | null>;
+  /**
+   * Given the path or reference of a page, get its children of one content type,
+   * as full content. Children of other types are left out.
+   *
+   * @returns The children, or `null` when the page does not exist
+   *
+   * @example
+   * ```typescript
+   * const articles = await client.getItems('/blog', {
+   *   type: ArticlePage,
+   *   sort: { property: 'publishDate', direction: 'DESC' },
+   *   limit: 10,
+   * });
+   * ```
+   */
+  getItems<TContentType extends AnyContentType>(
+    reference: string | GraphReference,
+    options: GraphGetTypedItemsOptions<TContentType>,
+  ): Promise<Array<ContentProps<TContentType>> | null>;
+  /** Like the typed overload, with the content type given by its key. */
+  getItems(
+    reference: string | GraphReference,
+    options: GraphGetTypedItemsOptions<string>,
+  ): Promise<Array<ContentProps<AnyContentType>> | null>;
+  async getItems(
+    reference: string | GraphReference,
+    options?: GraphGetItemsOptions | GraphGetTypedItemsOptions<AnyContentType | string>,
+  ): Promise<unknown[] | null> {
     return operations.getItems(this, reference, options);
   }
 }
