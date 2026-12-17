@@ -36,7 +36,11 @@
 
 **Decision**: Leave null ordering to Graph.
 
-**Rationale**: The client-side nulls-last regroup from the first version would break paging, because it can only reorder within a page. Graph's actual behavior is a manual-test item.
+**Rationale**: The client-side nulls-last regroup from the first version would break paging, because it can only reorder within a page. Verified on a live instance: Graph puts children without a value last, both ASC and DESC.
+
+## R9: Changing `indexingType` on existing content
+
+**Finding**: After pushing a content type with a property changed to `queryable`, sorting by it works on content published before the push, without republishing (verified 2026-12-17).
 
 ## R7: Raw `orderBy` option
 

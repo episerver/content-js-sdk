@@ -65,7 +65,8 @@ As a developer building a listing, such as the latest articles under a news page
 - **Property that doesn't exist, isn't a scalar, or isn't `queryable`/`searchable`**: throws, naming the fix. Graph leaves default-indexed properties out of `<Type>OrderByInput`.
 - **Unregistered `type`**: throws `GraphMissingContentTypeError`.
 - **Parent that doesn't exist**: returns `null`. **Parent without children**: returns `[]`.
-- **Null values**: ordered by Graph. Not verified; see the manual tests.
+- **Null values**: Graph puts them last in either direction (verified on a live instance, 2026-12-17).
+- **Case**: Graph sorts text such as `displayName` case-insensitively (verified).
 
 ## Requirements *(mandatory)*
 

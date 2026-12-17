@@ -63,8 +63,16 @@ const articles = await getTypedClient().article.getItems('/parent', {
 - `sort: { property: 'summary' }` on a default-indexed property throws, naming `indexingType`.
 - `sort: { property: 'publishDate' }` without `type` throws.
 
-### 6. Still to verify on a live instance
+### 6. Live-instance results (2026-12-17, nextjs-template instance)
 
-- Where Graph puts children with a `null` value for the sort field, in each direction.
-- That keys in an array take priority in the order given.
-- More than 100 children come back complete and without duplicates.
+- Scenarios 1–5 pass.
+- Children with an empty sort value come last, ASC and DESC.
+- Keys in an array take priority in the order given.
+- Sorting by a property made `queryable` works on content published before the push.
+- `displayName` sorts case-insensitively.
+- Not tested: more than 100 children (no such parent on the instance). Covered by unit tests.
+
+> [!NOTE]
+>
+> A URL path such as `/en/` can match the start page of another site on a multi-site
+> instance. Pass a key, or set `host`, to target one site.

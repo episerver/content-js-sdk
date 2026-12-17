@@ -45,4 +45,4 @@ Paths are relative to `packages/optimizely-cms-sdk/src/`. The first version of t
 
 ## Remaining
 
-- [ ] T023 Manual tests on a live instance ([quickstart.md](quickstart.md), scenario 6)
+- [x] T023 Manual tests on a live instance ([quickstart.md](quickstart.md), scenario 6)

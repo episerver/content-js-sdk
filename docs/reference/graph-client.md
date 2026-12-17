@@ -420,6 +420,8 @@ A promise of an array of the page's children. It is `null` if the page doesn't e
 - **Children with equal sort values keep a stable order.** The SDK adds the content key as
   the last sort key, so they don't swap places between requests. It can't do so when a
   `property` key follows the metadata fields.
+- **Children without a value for the sort field come last**, in either direction. Text such
+  as `displayName` sorts without regard to case.
 - **Every child is fetched**, in requests of 100 children each. Set `limit` when you only
   need the first few.
 - **A string that doesn't start with `graph://` is treated as a URL path.**
