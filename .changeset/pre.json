@@ -17,7 +17,18 @@
     "stride-template": "0.1.3-beta.0"
   },
   "changesets": [
+    "bumpy-papers-thank",
+    "calm-hosts-warn",
+    "chilly-dogs-beam",
+    "crisp-bugs-remain",
+    "fix-rich-text-quotes",
+    "funny-pillows-sleep",
     "gentle-zebras-fry",
-    "solid-turkeys-drop"
+    "graph-request-timeout",
+    "quiet-owls-overlay",
+    "slick-lizards-shave",
+    "solid-turkeys-drop",
+    "thin-files-chew",
+    "tiny-boats-repair"
   ]
 }
