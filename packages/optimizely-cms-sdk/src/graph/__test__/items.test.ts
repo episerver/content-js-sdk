@@ -196,6 +196,17 @@ describe('getItems types', () => {
     > | null>();
   });
 
+  test('returns link items without a type, also through ReturnType', () => {
+    const fetchLinks = () => client.getItems('/', { sort: 'displayName' });
+    type LinkItems = Awaited<ReturnType<typeof fetchLinks>>;
+
+    expectTypeOf<
+      Awaited<ReturnType<GraphClient['getItems']>>
+    >().toEqualTypeOf<LinkItems>();
+    expectTypeOf<NonNullable<LinkItems>[number]>().toHaveProperty('_metadata');
+    expectTypeOf<NonNullable<LinkItems>[number]>().not.toHaveProperty('title');
+  });
+
   test('offers only queryable and searchable scalar properties to sort by', () => {
     expectTypeOf<SortableProperty<typeof ArticlePage>>().toEqualTypeOf<
       'title' | 'priority'

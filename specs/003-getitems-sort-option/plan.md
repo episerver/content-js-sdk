@@ -1,67 +1,49 @@
 # Implementation Plan: getItems Sort Option
 
-**Branch**: `003-getitems-sort-option` | **Date**: 2026-11-02 | **Spec**: [spec.md](spec.md)
-
-**Input**: Feature specification from `specs/003-getitems-sort-option/spec.md`
+**Branch**: `feature/CMS-58287-getItems-sort` | **Date**: 2026-11-02, revised 2026-12-17 | **Spec**: [spec.md](spec.md)
 
 ## Summary
 
-Add an optional `sort` parameter to the `getItems` function so developers can control the order of child pages returned. Sorting is performed server-side by adding an `orderBy` clause to the `_Page` sub-query inside `_link(type: ITEMS)` in the GraphQL query. The Graph API supports `orderBy` on content types inside `_link` (confirmed via schema introspection).
+Replace the unreleased, Graph-shaped `orderBy` option of `getItems` with a `sort` option: metadata field names, `{ by, direction }` and, with a new `type` option, `{ property, direction }`. Every sort ends with `_metadata.key` for a stable order. Every child is fetched in parallel pages of 100, unless `limit` caps it. `type` queries the concrete content type inside `_link` and returns full content. The typed client passes its own type.
 
 ## Technical Context
 
-**Language/Version**: TypeScript, Node.js >=22.23.4
+**Language/Version**: TypeScript, Node.js >=24
 
-**Primary Dependencies**: `@optimizely/cms-sdk` v3.1.0-beta.0 (this package)
+**Primary Dependencies**: `@optimizely/cms-sdk` (this package)
 
-**Storage**: N/A (queries Optimizely Content Graph API)
+**Testing**: Vitest with `--typecheck`. The PaaS contract snapshot pins the queries sent.
 
-**Testing**: Vitest 5.x
-
-**Target Platform**: Node.js / Browser (ESM + CJS dual build)
-
-**Project Type**: Library (npm package)
-
-**Performance Goals**: N/A — sorting is delegated to the Graph API server
-
-**Constraints**: Must be backward compatible (no breaking changes to existing `getItems` calls)
-
-**Scale/Scope**: Single function enhancement within the `graph` module
+**Constraints**: Works on SaaS and PaaS through `PlatformAdapter`; no new dependencies.
 
 ## Constitution Check
 
-*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
-
-No constitution defined (template only). No gates to evaluate. Proceeding.
+No constitution defined. No gates to evaluate.
 
 ## Project Structure
 
-### Documentation (this feature)
-
 ```text
-specs/003-getitems-sort-option/
-├── plan.md              # This file
-├── research.md          # Phase 0 output
-├── data-model.md        # Phase 1 output
-├── quickstart.md        # Phase 1 output
-├── contracts/           # Phase 1 output
-└── tasks.md             # Phase 2 output (/speckit-tasks)
+packages/optimizely-cms-sdk/src/
+├── graph/
+│   ├── itemsOptions.ts   # Sort and options types, SortableProperty
+│   ├── itemsSort.ts      # Validation and orderBy serialization
+│   ├── paging.ts         # resolveLimit, fetchAllPages
+│   ├── items.ts          # getItems: untyped and typed selections
+│   ├── navigation.ts     # getPath, linksFilter, LinkItem
+│   ├── queries.ts        # GetItems query with orderBy/limit/skip/total
+│   ├── createQuery.ts    # Children query, createContentQuery(kind, …)
+│   ├── contentNodes.ts   # normalizeItem, shared with operations.ts
+│   ├── platform.ts       # contentQuery accepts 'children'
+│   ├── paas.ts           # Same
+│   ├── typedClient.ts    # getItems passes type
+│   └── index.ts          # GraphClient.getItems overloads
+└── util/cache.ts          # 'children' query kind, orderBy in cache key
 ```
 
-### Source Code (repository root)
+## Steps (one commit each)
 
-```text
-packages/optimizely-cms-sdk/src/graph/
-├── options.ts           # GraphGetLinksOptions type + new SortOption type
-├── queries.ts           # LINKS_BODY template + getItemsQuery — add orderBy clause
-├── operations.ts        # getItems function — pass sort to query builder
-├── index.ts             # GraphClient.getItems method — pass-through
-└── __test__/
-    └── graphReference.test.ts  # Existing getItems tests — add sort tests
-```
-
-**Structure Decision**: All changes are within the existing `packages/optimizely-cms-sdk/src/graph/` module. No new directories or files needed (except possibly a dedicated test file for sort).
-
-## Complexity Tracking
-
-No constitution violations. No complexity justifications needed.
+1. Replace `orderBy` with `sort` (metadata keys, tie-breaker, validation).
+2. Fetch all children (skip/limit paging, `limit` option).
+3. `type` option (children query, property sorts, one `getItems` for both paths).
+4. Typed client passes `type`.
+5. Docs, spec and changeset.

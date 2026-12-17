@@ -1,57 +1,51 @@
 # Research: getItems Sort Option
 
-## R1: Graph API `orderBy` support inside `_link`
+## R1: Where to sort
 
-**Decision**: Use query-level `orderBy` on `_Page` inside `_link(type: ITEMS)`.
+**Decision**: Use the `orderBy` argument on the type inside `_link(type: ITEMS)`.
 
-**Rationale**: Schema introspection of the Graph API confirms that content types inside `_link` accept `orderBy` as a parameter alongside `locale`, `where`, `limit`, `skip`, `cursor`. Server-side sorting is more efficient and consistent than client-side post-sort.
+**Rationale**: Introspection shows types inside `_link` accept `orderBy`, `where`, `limit`, `skip` and `cursor`. Sorting in Graph composes with paging; sorting on the client doesn't.
 
-**Alternatives considered**:
-- Client-side post-sort after fetch — rejected because it's less efficient, doesn't compose with future `limit`/`skip` pagination, and the `sortOrder` field already comes back in the response but is never used.
+## R2: Why property sorting needs `type`
 
-## R2: `orderBy` clause format for `_metadata` fields
+**Decision**: Property sorts query the concrete content type inside `_link`, not `_Page`.
 
-**Decision**: Use nested `_metadata` path in orderBy: `orderBy: { _metadata: { sortOrder: ASC } }`.
+**Rationale**: `_PageOrderByInput` only has `_ranking`, `_modified`, `_minimumScore`, `_semanticWeight`, `_itemMetadata`, `_changesetMetadata` and `_metadata`. No content-type properties exist on `_Page`, which is why typed `orderBy` on properties failed with HTTP 400 (CMS-61489).
 
-**Rationale**: The Graph API schema nests metadata fields under `_metadata` in the `orderBy` input type. This matches the structure used in top-level queries (e.g., `_Content(orderBy: { _metadata: { published: DESC } })`).
+## R3: Which properties are sortable
 
-**Alternatives considered**:
-- Flat field reference (`orderBy: { sortOrder: ASC }`) — not valid per the schema; metadata fields must be referenced via `_metadata`.
+**Decision**: Only `string`, `integer`, `float`, `boolean` and `dateTime` properties with `indexingType` `queryable` or `searchable`.
 
-## R3: Null value handling in Graph API `orderBy`
+**Rationale**: On a live instance, scalar properties with the default indexing type are absent from `<Type>OrderByInput`. Graph's docs confirm that an omitted `indexingType` means retrieve-only, and that `queryable` and `searchable` are both sortable. Rich text, links, URLs and content references do appear in `OrderByInput`, but with nested input shapes that don't sort meaningfully, so they are excluded.
 
-**Decision**: Rely on Graph API's default null handling, with client-side fallback sort to ensure nulls-last behavior if needed.
+## R4: Stable order
 
-**Rationale**: The spec requires nulls to always sort last regardless of direction. The Graph API may or may not guarantee this. If testing reveals the API already sorts nulls last, no client-side adjustment is needed. If not, a lightweight post-sort that moves null-valued items to the end preserves the server's relative ordering for non-null items.
+**Decision**: Append `_metadata.key ASC` as a tie-breaker.
 
-**Alternatives considered**:
-- Pure client-side sort for all cases — rejected because it defeats the purpose of query-level sorting.
-- Accept whatever null ordering the API returns — rejected because the spec explicitly requires nulls-last.
+**Rationale**: Graph's docs recommend sorting by a unique field for stable skip/limit paging. Without it, children with equal values can swap places between requests and appear on two pages.
 
-## R4: Sort field validation approach
+**Constraint**: `orderBy` is a single input object, so `_metadata` can appear only once and its keys must be contiguous. The tie-breaker joins the `_metadata` group, so it is only last when that group is last or absent.
 
-**Decision**: Validate the sort field at runtime against a static allowlist before constructing the query.
+## R5: Paging
 
-**Rationale**: The spec requires throwing a descriptive error listing valid fields when an unsupported field is provided (FR-009). A static allowlist (`sortOrder`, `displayName`, `published`) is simple and avoids sending invalid queries to the Graph API.
+**Decision**: Skip/limit in pages of 100: the first page, then the rest in parallel using its `total`.
 
-**Alternatives considered**:
-- Pass through to Graph API and let it error — rejected because the API error message may be opaque and unhelpful.
-- Type-level only validation (TypeScript union type) — not sufficient alone; runtime JS callers would bypass it.
+**Rationale**: Graph's default `limit` is 20 and its maximum is 100. Skip/limit is fine below 10,000 results, which child lists don't reach. Cursors are stateful for 10 minutes and sequential, so they would be slower and gain nothing here.
 
-## R5: `published` field availability in the query
+## R6: Null values
 
-**Decision**: Add `published` to the `LINKS_BODY` metadata selection if not already present.
+**Decision**: Leave null ordering to Graph.
 
-**Rationale**: The current `LINKS_BODY` template selects `key`, `sortOrder`, `displayName`, `locale`, `types`, and `url` from `_metadata`. It does not select `published`. While `orderBy` may work without selecting the field, adding it ensures consistency and allows client-side null-handling fallback to inspect the value.
+**Rationale**: The client-side nulls-last regroup from the first version would break paging, because it can only reorder within a page. Graph's actual behavior is a manual-test item.
 
-**Alternatives considered**:
-- Only add `published` when sort by published is requested — adds complexity to the query builder for minimal benefit. Always selecting it is simpler and the field is lightweight.
+## R7: Raw `orderBy` option
 
-## R6: Impact on `getPath` / `getLinksQuery`
+**Decision**: Remove it (unreleased).
 
-**Decision**: `LINKS_BODY` changes (adding `published`) apply to both `getItems` and `getPath` queries since they share the template. The `orderBy` clause is only added for `getItems`.
+**Rationale**: It exposed Graph's input shape, accepted property paths that fail on `_Page`, and duplicated what `request()` already offers for custom queries.
 
-**Rationale**: `getPath` uses its own client-side sort (reordering by the `path` array) and does not need `orderBy`. Sharing the `LINKS_BODY` template for field selection is fine; the `orderBy` parameter is injected only in `getItemsQuery`.
+## R8: One implementation for both paths
 
-**Alternatives considered**:
-- Separate `LINKS_BODY` templates for PATH vs ITEMS — rejected; adds duplication for no benefit since only the `_Page(...)` arguments differ.
+**Decision**: A single `getItems` in `items.ts`, with an `ItemsSelection` per path (query, `_link` field, finishing step). The children query is a third kind of `PlatformAdapter.contentQuery`.
+
+**Rationale**: Option resolution, paging and the missing-parent check are identical for both paths. Only the query and post-processing differ.

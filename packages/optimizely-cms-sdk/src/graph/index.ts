@@ -387,6 +387,31 @@ export class GraphClient {
   }
 
   /**
+   * Given the path or reference of a page, get its children of one content type,
+   * as full content. Children of other types are left out.
+   *
+   * @returns The children, or `null` when the page does not exist
+   *
+   * @example
+   * ```typescript
+   * const articles = await client.getItems('/blog', {
+   *   type: ArticlePage,
+   *   sort: { property: 'publishDate', direction: 'DESC' },
+   *   limit: 10,
+   * });
+   * ```
+   */
+  getItems<TContentType extends AnyContentType>(
+    reference: string | GraphReference,
+    options: GraphGetTypedItemsOptions<TContentType>,
+  ): Promise<Array<ContentProps<TContentType>> | null>;
+  /** Like the typed overload, with the content type given by its key. */
+  getItems(
+    reference: string | GraphReference,
+    options: GraphGetTypedItemsOptions<string>,
+  ): Promise<Array<ContentProps<AnyContentType>> | null>;
+  // Last, so `ReturnType<GraphClient['getItems']>` gives the link items.
+  /**
    * Given the path or reference of a page, get its "items" (i.e. the children pages)
    *
    * Supports both URL path (string) and GraphReference formats:
@@ -419,30 +444,6 @@ export class GraphClient {
     reference: string | GraphReference,
     options?: GraphGetItemsOptions,
   ): Promise<LinkItem[] | null>;
-  /**
-   * Given the path or reference of a page, get its children of one content type,
-   * as full content. Children of other types are left out.
-   *
-   * @returns The children, or `null` when the page does not exist
-   *
-   * @example
-   * ```typescript
-   * const articles = await client.getItems('/blog', {
-   *   type: ArticlePage,
-   *   sort: { property: 'publishDate', direction: 'DESC' },
-   *   limit: 10,
-   * });
-   * ```
-   */
-  getItems<TContentType extends AnyContentType>(
-    reference: string | GraphReference,
-    options: GraphGetTypedItemsOptions<TContentType>,
-  ): Promise<Array<ContentProps<TContentType>> | null>;
-  /** Like the typed overload, with the content type given by its key. */
-  getItems(
-    reference: string | GraphReference,
-    options: GraphGetTypedItemsOptions<string>,
-  ): Promise<Array<ContentProps<AnyContentType>> | null>;
   async getItems(
     reference: string | GraphReference,
     options?: GraphGetItemsOptions | GraphGetTypedItemsOptions<AnyContentType | string>,

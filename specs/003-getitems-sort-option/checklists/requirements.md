@@ -1,7 +1,7 @@
 # Specification Quality Checklist: getItems Sort Option
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-11-02
+**Created**: 2026-11-02, revised 2026-12-17
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
@@ -31,4 +31,4 @@
 
 ## Notes
 
-- All items pass validation. Spec is ready for `/speckit-clarify` or `/speckit-plan`.
+- All items pass validation. Revised 2026-12-17 for the `sort`, `type` and `limit` design; implemented on `feature/CMS-58287-getItems-sort`.
