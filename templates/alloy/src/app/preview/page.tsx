@@ -27,6 +27,7 @@ async function Page({ searchParams }: Props) {
 
   // Get the path from the response metadata
   const path = content._metadata?.url?.hierarchical || '/';
+  const locale = pageLocale(content);
 
   return (
     <>
@@ -39,9 +40,9 @@ async function Page({ searchParams }: Props) {
         }
       ></Script>
       <NextPreviewComponent cmsUrl={process.env.OPTIMIZELY_CMS_URL} />
-      <Header currentPath={path} locale={pageLocale(content)} />
-      <ContentLayout content={content} currentPath={path} />
-      <Footer currentPath={path} locale={pageLocale(content)} />
+      <Header currentPath={path} locale={locale} />
+      <ContentLayout content={content} currentPath={path} locale={locale} />
+      <Footer currentPath={path} locale={locale} />
     </>
   );
 }

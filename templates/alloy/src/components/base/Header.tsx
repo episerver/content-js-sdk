@@ -47,7 +47,7 @@ async function Header({ currentPath, locale }: HeaderProps) {
             {/* Navigation */}
             <nav className='flex items-center space-x-8'>
               {/* Logo */}
-              <Link href={startPagePath} className='shrink-0'>
+              <Link href={prefix || '/'} className='shrink-0'>
                 <img src='/logo.png' alt='Logo' className='h-14 w-auto' />
               </Link>
 

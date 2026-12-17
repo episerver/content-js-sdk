@@ -46,11 +46,13 @@ export async function Page({ params }: Props) {
     key: content[0]?._metadata?.key,
   });
 
+  const locale = pageLocale(content[0]);
+
   return (
     <>
-      <Header currentPath={path} locale={pageLocale(content[0])} />
-      <ContentLayout content={content[0]} currentPath={path} />
-      <Footer currentPath={path} locale={pageLocale(content[0])} />
+      <Header currentPath={path} locale={locale} />
+      <ContentLayout content={content[0]} currentPath={path} locale={locale} />
+      <Footer currentPath={path} locale={locale} />
     </>
   );
 }

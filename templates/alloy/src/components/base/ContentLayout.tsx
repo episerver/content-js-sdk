@@ -1,13 +1,17 @@
 import { OptimizelyComponent } from '@optimizely/cms-sdk/react/server';
 import { SidebarNavWrapper } from './SidebarNavWrapper';
-import { pageLocale } from '@/util/locale';
 
 interface ContentLayoutProps {
   content: any;
   currentPath: string;
+  locale: string;
 }
 
-export async function ContentLayout({ content, currentPath }: ContentLayoutProps) {
+export async function ContentLayout({
+  content,
+  currentPath,
+  locale,
+}: ContentLayoutProps) {
   const showSidebar = currentPath.includes('about-us');
 
   if (showSidebar) {
@@ -16,7 +20,7 @@ export async function ContentLayout({ content, currentPath }: ContentLayoutProps
         <div className='flex gap-8 py-8'>
           {/* Sidebar Navigation - Hidden on mobile, visible on md and up */}
           <aside className='hidden md:block w-64 shrink-0'>
-            <SidebarNavWrapper currentPath={currentPath} locale={pageLocale(content)} />
+            <SidebarNavWrapper currentPath={currentPath} locale={locale} />
           </aside>
 
           {/* Main Content */}
