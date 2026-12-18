@@ -34,7 +34,7 @@ function transformContentType(
   // `componentPreview` decides what the CLI pushes as a preview URL, and the CMS has no field for it.
   const {
     extends: _,
-    componentPreview: __,
+    componentPreview: unusedComponentPreview,
     ...parsedContentType
   } = normalizeMayContainTypes(contentType, allowedKeys);
   const formattedProperties = transformProperties(properties, key);
