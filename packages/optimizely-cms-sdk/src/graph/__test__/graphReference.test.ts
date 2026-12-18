@@ -1091,7 +1091,9 @@ describe('GraphClient.getItems() sort', () => {
 
     await client.getItems({ key: 'parent-key' });
 
-    expect(sentQuery()).toContain('orderBy: { _metadata: { sortOrder: ASC, key: ASC } }');
+    expect(sentQuery()).toContain(
+      'orderBy: { _metadata: { sortOrder: ASC, key: ASC, locale: ASC } }',
+    );
   });
 
   test('sorts ascending by a bare field name', async () => {
@@ -1100,7 +1102,7 @@ describe('GraphClient.getItems() sort', () => {
     await client.getItems({ key: 'parent-key' }, { sort: 'displayName' });
 
     expect(sentQuery()).toContain(
-      'orderBy: { _metadata: { displayName: ASC, key: ASC } }',
+      'orderBy: { _metadata: { displayName: ASC, key: ASC, locale: ASC } }',
     );
   });
 
@@ -1113,7 +1115,7 @@ describe('GraphClient.getItems() sort', () => {
     );
 
     expect(sentQuery()).toContain(
-      'orderBy: { _metadata: { published: DESC, key: ASC } }',
+      'orderBy: { _metadata: { published: DESC, key: ASC, locale: ASC } }',
     );
   });
 
@@ -1126,7 +1128,7 @@ describe('GraphClient.getItems() sort', () => {
     );
 
     expect(sentQuery()).toContain(
-      'orderBy: { _metadata: { lastModified: DESC, created: ASC, key: ASC } }',
+      'orderBy: { _metadata: { lastModified: DESC, created: ASC, key: ASC, locale: ASC } }',
     );
   });
 
@@ -1139,7 +1141,7 @@ describe('GraphClient.getItems() sort', () => {
     );
 
     expect(sentQuery()).toContain(
-      'orderBy: { _metadata: { displayName: ASC, key: ASC } }',
+      'orderBy: { _metadata: { displayName: ASC, key: ASC, locale: ASC } }',
     );
   });
 
@@ -1206,6 +1208,19 @@ describe('GraphClient.getItems() paging', () => {
   beforeEach(() => {
     client = new GraphClient('test-key');
     mockRequest = vi.spyOn(client, 'request');
+  });
+
+  test('asks only for published children unless the reference names a version', async () => {
+    mockRequest.mockResolvedValue(pageResponse(0, []));
+
+    await client.getItems({ key: 'parent-key' });
+    await client.getItems({ key: 'parent-key', version: '3' });
+
+    const [published, versioned] = mockRequest.mock.calls.map(([query]) => query);
+    expect(published).toContain(
+      '_Page(locale: $locale, where: { _metadata: { status: { eq: "Published" } } }, orderBy:',
+    );
+    expect(versioned).toContain('_Page(locale: $locale, orderBy:');
   });
 
   test('asks for pages of 100 children', async () => {

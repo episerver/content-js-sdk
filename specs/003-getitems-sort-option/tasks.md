@@ -9,7 +9,7 @@ Paths are relative to `packages/optimizely-cms-sdk/src/`. The first version of t
 ## Step 1: Replace `orderBy` with `sort`
 
 - [x] T001 Remove `OrderBy`, `*OrderByInput`, `OrderByValue`, `TypedOrderBy` and `PropertyOrderBy*` from `graph/options.ts`, `graph/typedClient.ts` and the exports
-- [x] T002 Add `toOrderByClause` in `graph/itemsSort.ts`: validate metadata fields and directions, group them under one `_metadata`, append `key: ASC`
+- [x] T002 Add `toOrderByClause` in `graph/itemsSort.ts`: validate metadata fields and directions, group them under one `_metadata`, append `key: ASC, locale: ASC`
 - [x] T003 Make `getItemsQuery` in `graph/queries.ts` always send `orderBy`, defaulting to `sortOrder`
 - [x] T004 Remove the client-side nulls-last regroup from `graph/navigation.ts`
 - [x] T005 Tests: default, each field, directions, arrays, deduplication, invalid fields and directions (`graph/__test__/graphReference.test.ts`)

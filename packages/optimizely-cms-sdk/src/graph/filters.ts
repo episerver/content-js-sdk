@@ -150,7 +150,7 @@ const FILTER_PREDICATES: Record<FilterShape, string> = {
 };
 
 /** Live content, as opposed to a draft or a version that has been superseded. */
-const PUBLISHED_PREDICATE = `{ _metadata: { status: { eq: "Published" } } }`;
+export const PUBLISHED_PREDICATE = `{ _metadata: { status: { eq: "Published" } } }`;
 
 const FILTER_VAR_DECLS: Record<FilterShape, string> = {
   'by-key': '$key: String, $version: String, $metadataLocale: String, $locale: [Locales]',

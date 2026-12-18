@@ -18,7 +18,7 @@ As a developer building navigation, I want `getItems` to return child pages in t
 
 **Why this priority**: It is the most common need, and before this feature the order was undefined unless the caller knew Graph's `orderBy` input shape.
 
-**Independent Test**: Call `getItems('/parent')` and check the query sorts by `_metadata.sortOrder` ascending, then `_metadata.key`.
+**Independent Test**: Call `getItems('/parent')` and check the query sorts by `_metadata.sortOrder` ascending, then `_metadata.key` and `_metadata.locale`.
 
 **Acceptance Scenarios**:
 
@@ -59,7 +59,7 @@ As a developer building a listing, such as the latest articles under a news page
 ### Edge Cases
 
 - **More than 100 children**: Graph returns at most 100 per request. The SDK fetches every page of children unless `limit` is set.
-- **Equal sort values**: the SDK appends `_metadata.key ASC`, so order is stable across requests and pages never overlap. Graph takes all metadata fields as one `_metadata` group, so the tie-breaker can't be added when a property key follows the metadata keys.
+- **Equal sort values**: the SDK appends `_metadata.key ASC, _metadata.locale ASC` (unique together, since language versions share a key), so order is stable across requests and pages never overlap. Graph takes all metadata fields as one `_metadata` group, so the tie-breakers can't be added when a property key follows the metadata keys; the docs advise putting property keys first for more than 100 children.
 - **Metadata keys split by a property key** (`['displayName', { property: 'title' }, 'published']`): throws, because Graph's single `_metadata` input object can't express that order.
 - **Property sort without `type`**: throws.
 - **Property that doesn't exist, isn't a scalar, or isn't `queryable`/`searchable`**: throws, naming the fix. Graph leaves default-indexed properties out of `<Type>OrderByInput`.
@@ -75,7 +75,7 @@ As a developer building a listing, such as the latest articles under a news page
 - **FR-001**: `getItems` MUST accept an optional `sort`: one sort key or an array of them.
 - **FR-002**: A sort key MUST be a metadata field name (`sortOrder`, `displayName`, `published`, `created`, `lastModified`), `{ by, direction? }`, or `{ property, direction? }`. Direction is `'ASC'` or `'DESC'` and defaults to `'ASC'`.
 - **FR-003**: Without `sort`, children MUST be sorted by `sortOrder` ascending.
-- **FR-004**: The SDK MUST append `_metadata.key ASC` as a tie-breaker whenever the metadata group is last or absent.
+- **FR-004**: The SDK MUST append `_metadata.key ASC, _metadata.locale ASC` as tie-breakers whenever the metadata group is last or absent.
 - **FR-005**: Sorting MUST happen in Graph, through the `orderBy` argument, not on the client.
 - **FR-006**: Sort fields, properties and directions MUST be validated before they are written into the query text.
 - **FR-007**: `getItems` MUST fetch every child, in parallel pages of 100, unless `limit` is set. `limit` MUST be a positive integer.

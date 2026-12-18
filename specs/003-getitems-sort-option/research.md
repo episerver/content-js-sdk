@@ -20,7 +20,7 @@
 
 ## R4: Stable order
 
-**Decision**: Append `_metadata.key ASC` as a tie-breaker.
+**Decision**: Append `_metadata.key ASC, _metadata.locale ASC` as tie-breakers. Each language version of a child shares its key, so the key alone is not unique when `locales` lists several.
 
 **Rationale**: Graph's docs recommend sorting by a unique field for stable skip/limit paging. Without it, children with equal values can swap places between requests and appear on two pages.
 

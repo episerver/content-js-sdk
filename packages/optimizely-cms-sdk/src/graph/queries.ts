@@ -231,7 +231,7 @@ export function getItemsQuery(
   const whereClause = getFilterWhereClause(shape, publishedOnly);
   return `
 query ${opName}(${allVars}) {
-  _Content(${whereClause}${LOCALE_CLAUSE}) ${LINKS_BODY('ITEMS', pageArguments(orderByClause))}
+  _Content(${whereClause}${LOCALE_CLAUSE}) ${LINKS_BODY('ITEMS', pageArguments({ orderByClause, publishedOnly }))}
 }`;
 }
 

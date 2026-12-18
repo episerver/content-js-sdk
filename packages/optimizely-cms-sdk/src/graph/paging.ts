@@ -1,4 +1,5 @@
 import { OptimizelyGraphError } from './error.js';
+import { PUBLISHED_PREDICATE } from './filters.js';
 
 /** Graph's maximum `limit`. */
 const GRAPH_PAGE_SIZE = 100;
@@ -13,9 +14,22 @@ type PageRequest = { skip: number; limit: number };
 /** The variables a paged children query declares, filled by {@linkcode fetchAllPages}. */
 export const PAGE_VAR_DECLS = '$limit: Int, $skip: Int';
 
-/** The arguments that sort and size one page of children. */
-export const pageArguments = (orderByClause: string | undefined): string =>
-  `${orderByClause ? `orderBy: ${orderByClause}, ` : ''}limit: $limit, skip: $skip`;
+/**
+ * The arguments that filter, sort and size one page of children. The parent's
+ * status filter doesn't reach `_link`, so children need their own.
+ */
+export function pageArguments({
+  orderByClause,
+  publishedOnly,
+}: {
+  orderByClause?: string;
+  publishedOnly?: boolean;
+}): string {
+  const where = publishedOnly ? `where: ${PUBLISHED_PREDICATE}, ` : '';
+  const orderBy = orderByClause ? `orderBy: ${orderByClause}, ` : '';
+
+  return `${where}${orderBy}limit: $limit, skip: $skip`;
+}
 
 // FETCHING
 
@@ -51,7 +65,8 @@ export async function fetchAllPages<TItem>(
   const { items, total = items.length } = firstPage;
   const wanted = Math.min(total, maxItems);
 
-  // Every page uses the same sort, ending with a unique key, so pages never overlap.
+  // Pages share one sort. It ends with a unique key and locale unless a property key
+  // follows the metadata ones, so only then can tied children shift between pages.
   const otherPages = await Promise.all(
     remainingPageStarts(items.length, wanted).map(skip =>
       fetchPage({ skip, limit: pageLimit(skip) }),

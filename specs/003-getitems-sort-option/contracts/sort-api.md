@@ -65,12 +65,12 @@ type TypedContentMethods<T> = {
 
 | Scenario | Input | `orderBy` sent / result |
 |----------|-------|-------------------------|
-| Default | `getItems('/blog')` | `{ _metadata: { sortOrder: ASC, key: ASC } }` |
-| Field name | `sort: 'displayName'` | `{ _metadata: { displayName: ASC, key: ASC } }` |
-| Field + direction | `sort: { by: 'published', direction: 'DESC' }` | `{ _metadata: { published: DESC, key: ASC } }` |
-| Several fields | `sort: [{ by: 'published', direction: 'DESC' }, 'displayName']` | `{ _metadata: { published: DESC, displayName: ASC, key: ASC } }` |
-| Property | `type: Article, sort: { property: 'title', direction: 'DESC' }` | `{ title: DESC, _metadata: { key: ASC } }` |
-| Property, then metadata | `[{ property: 'priority' }, { by: 'published', direction: 'DESC' }]` | `{ priority: ASC, _metadata: { published: DESC, key: ASC } }` |
+| Default | `getItems('/blog')` | `{ _metadata: { sortOrder: ASC, key: ASC, locale: ASC } }` |
+| Field name | `sort: 'displayName'` | `{ _metadata: { displayName: ASC, key: ASC, locale: ASC } }` |
+| Field + direction | `sort: { by: 'published', direction: 'DESC' }` | `{ _metadata: { published: DESC, key: ASC, locale: ASC } }` |
+| Several fields | `sort: [{ by: 'published', direction: 'DESC' }, 'displayName']` | `{ _metadata: { published: DESC, displayName: ASC, key: ASC, locale: ASC } }` |
+| Property | `type: Article, sort: { property: 'title', direction: 'DESC' }` | `{ title: DESC, _metadata: { key: ASC, locale: ASC } }` |
+| Property, then metadata | `[{ property: 'priority' }, { by: 'published', direction: 'DESC' }]` | `{ priority: ASC, _metadata: { published: DESC, key: ASC, locale: ASC } }` |
 | Metadata, then property | `['displayName', { property: 'title' }]` | `{ _metadata: { displayName: ASC }, title: ASC }` (no tie-breaker) |
 | Split metadata keys | `['displayName', { property: 'title' }, 'published']` | Throws: metadata fields must be one after another |
 | Unknown field | `sort: 'foo'` | Throws: `Invalid sort field "foo". Use one of: …` |
@@ -95,7 +95,7 @@ query GetItems($key: String, $version: String, $metadataLocale: String, $locale:
       _id
       _metadata { ...on InstanceMetadata { path } }
       _link(type: ITEMS) {
-        _Page(locale: $locale, orderBy: { _metadata: { sortOrder: ASC, key: ASC } }, limit: $limit, skip: $skip) {
+        _Page(locale: $locale, where: { _metadata: { status: { eq: "Published" } } }, orderBy: { _metadata: { sortOrder: ASC, key: ASC, locale: ASC } }, limit: $limit, skip: $skip) {
           total
           items { _metadata { key sortOrder displayName published locale types url { base hierarchical default } } }
         }
@@ -104,6 +104,8 @@ query GetItems($key: String, $version: String, $metadataLocale: String, $locale:
   }
 }
 ```
+
+The `where` on the link field appears whenever `publishedOnly` is on (the default, unless the reference names a version). The parent's status filter doesn't reach `_link`, so without it a client that can see drafts gets every version of each child.
 
 ### With `type`
 
@@ -116,7 +118,7 @@ query GetChildren($key: String, $version: String, $metadataLocale: String, $loca
     item {
       _id
       _link(type: ITEMS) {
-        ArticlePage(locale: $locale, orderBy: { …same as above… }, limit: $limit, skip: $skip) {
+        ArticlePage(locale: $locale, where: …same as above…, orderBy: …same as above…, limit: $limit, skip: $skip) {
           total
           items { __typename ...ArticlePage _metadata { variation } }
         }

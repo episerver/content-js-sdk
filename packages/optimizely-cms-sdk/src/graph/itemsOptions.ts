@@ -75,7 +75,7 @@ export type ItemsSort<TProperty extends string = never> =
 /** The sort and size settings `getItems` takes with or without `type`. */
 type ItemsQueryOptions<TProperty extends string = never> = {
   /**
-   * The order of the children. Ties are broken by key, so the order is stable.
+   * The order of the children. Ties are broken by key and locale, so the order is stable.
    * @default 'sortOrder'
    */
   sort?: ItemsSort<TProperty>;

@@ -67,10 +67,20 @@ describe('getItems with a type', () => {
     const query = contentQuery(spy);
     expect(query).toContain('_link(type: ITEMS)');
     expect(query).toContain(
-      'ArticlePage(locale: $locale, orderBy: { _metadata: { sortOrder: ASC, key: ASC } }, limit: $limit, skip: $skip)',
+      'ArticlePage(locale: $locale, where: { _metadata: { status: { eq: "Published" } } }, orderBy: { _metadata: { sortOrder: ASC, key: ASC, locale: ASC } }, limit: $limit, skip: $skip)',
     );
     expect(query).toContain('...ArticlePage');
     expect(query).toContain('fragment ArticlePage');
+  });
+
+  test('asks for every version of the children of a versioned reference', async () => {
+    const spy = stubChildren(childrenResponse([]));
+
+    await client.getItems({ key: 'parent', version: '3' }, { type: ArticlePage });
+
+    expect(contentQuery(spy)).toContain(
+      'ArticlePage(locale: $locale, orderBy: { _metadata: { sortOrder: ASC, key: ASC, locale: ASC } }, limit: $limit, skip: $skip)',
+    );
   });
 
   test('returns the children as content', async () => {
@@ -140,7 +150,7 @@ describe('getItems sort by property', () => {
 
   test('sorts by a sortable property, with key as tie-breaker', async () => {
     expect(await orderByFor({ property: 'title', direction: 'DESC' })).toBe(
-      '{ title: DESC, _metadata: { key: ASC } }',
+      '{ title: DESC, _metadata: { key: ASC, locale: ASC } }',
     );
   });
 
@@ -150,7 +160,7 @@ describe('getItems sort by property', () => {
         { property: 'priority' },
         { by: 'published', direction: 'DESC' },
       ]),
-    ).toBe('{ priority: ASC, _metadata: { published: DESC, key: ASC } }');
+    ).toBe('{ priority: ASC, _metadata: { published: DESC, key: ASC, locale: ASC } }');
   });
 
   test('leaves out the tie-breaker when a property follows the metadata keys', async () => {

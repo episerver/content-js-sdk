@@ -417,9 +417,12 @@ A promise of an array of the page's children. It is `null` if the page doesn't e
 
 - **Only pages are returned without `type`.** Child items that aren't pages are left out.
   With `type`, only children of that type are returned.
-- **Children with equal sort values keep a stable order.** The SDK adds the content key as
-  the last sort key, so they don't swap places between requests. It can't do so when a
-  `property` key follows the metadata fields.
+- **Children with equal sort values keep a stable order.** The SDK adds the content key and
+  locale as the last sort keys, so they don't swap places between requests.
+- **Put `property` keys before metadata fields when there are more than 100 children.**
+  With a `property` key after the metadata fields, the SDK can't add those last sort keys.
+  Children with equal values may then change places between the requests of 100, so one
+  can come back twice and another not at all.
 - **Children without a value for the sort field come last**, in either direction. Text such
   as `displayName` sorts without regard to case.
 - **Every child is fetched**, in requests of 100 children each. Set `limit` when you only

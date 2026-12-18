@@ -147,7 +147,7 @@ describe('typed getItems', () => {
     });
 
     expect(contentQuery(spy)).toContain(
-      'NewsPage(locale: $locale, orderBy: { publishDate: DESC, _metadata: { key: ASC } }',
+      'orderBy: { publishDate: DESC, _metadata: { key: ASC, locale: ASC } }',
     );
     expect(result?.map(it => it.headline)).toEqual(['Hello']);
   });

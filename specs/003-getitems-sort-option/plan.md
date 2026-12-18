@@ -4,7 +4,7 @@
 
 ## Summary
 
-Replace the unreleased, Graph-shaped `orderBy` option of `getItems` with a `sort` option: metadata field names, `{ by, direction }` and, with a new `type` option, `{ property, direction }`. Every sort ends with `_metadata.key` for a stable order. Every child is fetched in parallel pages of 100, unless `limit` caps it. `type` queries the concrete content type inside `_link` and returns full content. The typed client passes its own type.
+Replace the unreleased, Graph-shaped `orderBy` option of `getItems` with a `sort` option: metadata field names, `{ by, direction }` and, with a new `type` option, `{ property, direction }`. Every sort ends with `_metadata.key` and `_metadata.locale` for a stable order. Every child is fetched in parallel pages of 100, unless `limit` caps it. `type` queries the concrete content type inside `_link` and returns full content. The typed client passes its own type.
 
 ## Technical Context
 

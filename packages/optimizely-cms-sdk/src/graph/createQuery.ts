@@ -196,7 +196,7 @@ query GetChildren(${allVars}) {
     item {
       _id
       _link(type: ITEMS) {
-        ${contentType}(locale: $locale, ${pageArguments(options.orderByClause)}) {
+        ${contentType}(locale: $locale, ${pageArguments(options)}) {
           total
           items {
             __typename

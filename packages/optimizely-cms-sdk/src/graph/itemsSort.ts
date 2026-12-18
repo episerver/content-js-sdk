@@ -19,11 +19,11 @@ type ResolvedSortKey = {
 };
 
 const DEFAULT_SORT: ItemsSort = 'sortOrder';
-const TIE_BREAKER: ResolvedSortKey = {
-  scope: 'metadata',
-  field: 'key',
-  direction: 'ASC',
-};
+// Unique together: each language version of a child shares its key.
+const TIE_BREAKERS: readonly ResolvedSortKey[] = [
+  { scope: 'metadata', field: 'key', direction: 'ASC' },
+  { scope: 'metadata', field: 'locale', direction: 'ASC' },
+];
 const ORDER_DIRECTIONS = ['ASC', 'DESC'] as const;
 
 const isOneOf = <T extends string>(values: readonly T[], value: unknown): value is T =>
@@ -121,9 +121,9 @@ function toOrderByEntries(keys: readonly ResolvedSortKey[]): string[] {
     );
   }
 
-  // The tie-breaker can only come last when the metadata group does.
+  // The tie-breakers can only come last when the metadata group does.
   const metadataGroup =
-    end === keys.length ? [...metadataKeys, TIE_BREAKER] : metadataKeys;
+    end === keys.length ? [...metadataKeys, ...TIE_BREAKERS] : metadataKeys;
 
   return [
     ...formatKeys(keys.slice(0, start)),
