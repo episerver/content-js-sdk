@@ -92,9 +92,22 @@ function mapAllowedRestrictedTypes(
   });
 }
 
+/**
+ * Drops `mock`, which belongs to component previews and not to the content
+ * model. It is written next to the property it fills, so it travels with the
+ * content type until it is stripped here, on the way to the CMS.
+ *
+ * Applied to array items too: those are properties in their own right.
+ */
+const omitMock = (property: PropertyObject): PropertyObject => {
+  const rest = omitKey(property, 'mock');
+
+  return isObject(rest.items) ? { ...rest, items: omitMock(rest.items) } : rest;
+};
+
 const transformProperty = (property: PropertyObject, parentKey: string): PropertyObject =>
   mapAllowedRestrictedTypes(
-    handleContentReferenceType(handleArrayType(handleComponentType(property))),
+    handleContentReferenceType(handleArrayType(handleComponentType(omitMock(property)))),
     parentKey,
   );
 

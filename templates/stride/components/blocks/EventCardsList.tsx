@@ -7,6 +7,11 @@ export const EventCardsListContentType = contentType({
   displayName: 'Event Cards List',
   baseType: '_component',
   description: 'Component for rendering list of events.',
+  annotations: {
+    instructions:
+      'Use to list upcoming events as cards. Show three to six events, most recent first.',
+    labels: { role: 'collection', intent: ['promote'], contentType: ['event'] },
+  },
   properties: {
     title: {
       type: 'string',

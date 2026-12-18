@@ -9,12 +9,19 @@ export const ButtonComponent = contentType({
   compositionBehaviors: ['elementEnabled'],
   displayName: 'Button',
   description: 'Button element.',
+  annotations: {
+    instructions:
+      'Use for a single call-to-action link. Keep the label to four words or fewer. Never place more than one per section.',
+    labels: { role: 'block', intent: ['convert'], contentType: ['link'] },
+  },
   properties: {
     label: {
       type: 'string',
       displayName: 'Label',
       isLocalized: true,
       sortOrder: 1,
+      // What a preview shows before an editor has authored one.
+      mock: 'Click me',
     },
     link: {
       type: 'url',
@@ -31,7 +38,7 @@ export const ButtonDisplayTemplate = displayTemplate({
   contentType: 'ButtonElement',
   settings: {
     variant: {
-      editor: 'select',
+      editor: 'variant',
       sortOrder: 1,
       displayName: 'Variant',
       choices: {

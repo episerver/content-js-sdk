@@ -114,3 +114,35 @@ export const hostingErrors = {
     }
   },
 };
+
+export type AdsErrorKind =
+  | 'invalid' // rejected before sending
+  | 'auth'
+  | 'source-not-found'
+  | 'owned-by-other-origin'
+  | 'contended'
+  | 'precondition'
+  | 'invalid-labels'
+  | 'rejected'
+  | 'unavailable';
+
+export const adsErrors = {
+  /** A failed Opal annotation write; `kind` tells the caller how to react */
+  AnnotationError: class AnnotationError extends Errors.CLIError {
+    kind: AdsErrorKind;
+    /** Current owner of the annotation, for `owned-by-other-origin` */
+    owner?: string;
+    constructor(kind: AdsErrorKind, message: string, owner?: string) {
+      super(message);
+      this.kind = kind;
+      this.owner = owner;
+    }
+  },
+  MissingAdsConnection: class MissingAdsConnection extends Errors.CLIError {
+    constructor(missing: string[]) {
+      super(
+        `Opal (ADS) connection not configured. Define the environment variables: ${missing.map(name => `\`${name}\``).join(', ')}`,
+      );
+    }
+  },
+};

@@ -7,6 +7,11 @@ export const EyebrowComponent = contentType({
   baseType: '_component',
   displayName: 'Eyebrow',
   description: 'Eyebrow with text and icon.',
+  annotations: {
+    instructions:
+      'Use for a short line of text with an icon above a heading, to name the topic. Keep it under five words.',
+    labels: { role: 'block', intent: ['introduce'], contentType: ['heading'] },
+  },
   properties: {
     eyebrow: {
       type: 'string',
