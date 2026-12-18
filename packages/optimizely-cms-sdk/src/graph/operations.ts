@@ -26,9 +26,7 @@ import {
   resolveQueryOptions,
 } from './options.js';
 import { decorateWithContext } from './queries.js';
-import { normalizeItem } from './contentNodes.js';
-import { resolveFormNodes } from './formNodes.js';
-import { applyTaxonomy } from './taxonomy.js';
+import { finishContent } from './finishContent.js';
 import { getContentMetaData } from './metadata.js';
 
 export { getPath } from './navigation.js';
@@ -114,21 +112,15 @@ export async function getContentByPath<T = any>(
         queryOptions.stored,
       )) as ItemsResponse<T> | undefined;
 
-      const items = await Promise.all(
-        response?._Content?.items.map((item: unknown) =>
-          resolveFormNodes(context, normalizeItem(context.platform, item), {
-            damEnabled,
-            taxonomyEnabled,
-            sectionTypes,
-            cache: queryOptions.cache,
-            slot: queryOptions.slot,
-            publishedOnly: queryOptions.publishedOnly,
-          }),
-        ) ?? [],
-      );
-
-      return (await applyTaxonomy(context, items, {
-        resolve: !!queryOptions.resolveTaxonomy && taxonomyEnabled,
+      // A list in gives a list out.
+      return (await finishContent(context, response?._Content?.items ?? [], {
+        damEnabled,
+        taxonomyEnabled,
+        sectionTypes,
+        cache: queryOptions.cache,
+        slot: queryOptions.slot,
+        publishedOnly: queryOptions.publishedOnly,
+        resolveTaxonomy: queryOptions.resolveTaxonomy,
       })) as unknown[];
     } catch (error) {
       if (error instanceof GraphMissingContentTypeError) {
@@ -204,22 +196,15 @@ export const getPreviewContent = async (
       queryOptions.stored,
     )) as ItemResponse;
 
-    const result = await resolveFormNodes(
-      context,
-      normalizeItem(context.platform, response?._Content?.item),
-      {
-        damEnabled,
-        taxonomyEnabled,
-        sectionTypes,
-        previewToken: params.preview_token,
-        cache: false,
-        slot: queryOptions.slot,
-        publishedOnly: false,
-      },
-    );
-
-    const withTaxonomy = await applyTaxonomy(context, result, {
-      resolve: !!queryOptions.resolveTaxonomy && taxonomyEnabled,
+    const withTaxonomy = await finishContent(context, response?._Content?.item, {
+      damEnabled,
+      taxonomyEnabled,
+      sectionTypes,
+      previewToken: params.preview_token,
+      cache: false,
+      slot: queryOptions.slot,
+      publishedOnly: false,
+      resolveTaxonomy: queryOptions.resolveTaxonomy,
       locale: params.loc,
     });
 
@@ -286,22 +271,15 @@ export async function getContent(
         queryOptions.stored,
       )) as ItemResponse;
 
-      const result = await resolveFormNodes(
-        context,
-        normalizeItem(context.platform, response?._Content?.item),
-        {
-          damEnabled,
-          taxonomyEnabled,
-          sectionTypes,
-          previewToken,
-          cache: queryOptions.cache,
-          slot: queryOptions.slot,
-          publishedOnly: isPublishedOnly,
-        },
-      );
-
-      return await applyTaxonomy(context, result, {
-        resolve: !!queryOptions.resolveTaxonomy && taxonomyEnabled,
+      return await finishContent(context, response?._Content?.item, {
+        damEnabled,
+        taxonomyEnabled,
+        sectionTypes,
+        previewToken,
+        cache: queryOptions.cache,
+        slot: queryOptions.slot,
+        publishedOnly: isPublishedOnly,
+        resolveTaxonomy: queryOptions.resolveTaxonomy,
         locale: ref.locale,
       });
     } catch (error) {

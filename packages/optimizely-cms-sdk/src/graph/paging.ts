@@ -8,6 +8,17 @@ type ItemsPage<TItem> = { total?: number; items: TItem[] } | null;
 
 type PageRequest = { skip: number; limit: number };
 
+// QUERY TEXT
+
+/** The variables a paged children query declares, filled by {@linkcode fetchAllPages}. */
+export const PAGE_VAR_DECLS = '$limit: Int, $skip: Int';
+
+/** The arguments that sort and size one page of children. */
+export const pageArguments = (orderByClause: string | undefined): string =>
+  `${orderByClause ? `orderBy: ${orderByClause}, ` : ''}limit: $limit, skip: $skip`;
+
+// FETCHING
+
 /** The `limit` option as a number of children, `Infinity` when not set. Throws for anything else. */
 export function resolveLimit(limit: number | undefined): number {
   if (limit === undefined) return Infinity;

@@ -1,25 +1,10 @@
-import {
-  createQueryContext,
-  type FragmentOptions,
-  type QueryContext,
-} from './queryUtils.js';
+import { createQueryContext } from './queryUtils.js';
 import { getAllContentTypes, getRegistryVersion } from '../model/contentTypeRegistry.js';
-import type { FilterShape, VariationMode } from '../graph/filters.js';
+import type { QueryKind, QueryOptions } from '../graph/createQuery.js';
+import type { VariationMode } from '../graph/filters.js';
 
 const queryCache = new Map<string, string>();
 let cachedRegistryVersion = getRegistryVersion();
-
-/** The lenient option bag the query builders accept. */
-type QueryOptions = Partial<QueryContext> &
-  FragmentOptions & {
-    filterShape?: FilterShape;
-    variationMode?: VariationMode;
-    publishedOnly?: boolean;
-    orderByClause?: string;
-  };
-
-/** One item, several items, or one page of a page's children. */
-export type QueryKind = 'single' | 'multiple' | 'children';
 
 type QueryGenerator = (contentType: string, options?: QueryOptions) => string;
 

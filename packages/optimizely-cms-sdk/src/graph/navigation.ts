@@ -9,6 +9,7 @@ import {
   type GraphClientContext,
   type GraphGetLinksOptions,
   type GraphReference,
+  type ResolvedQueryOptions,
   parseGraphReference,
   resolveQueryOptions,
 } from './options.js';
@@ -28,7 +29,7 @@ export type LinkItem =
  * so filtering on `_metadata.locale` excludes every fallback and the lookup
  * comes back empty. The `locale:` argument is what resolves fallbacks.
  */
-export function linksFilter(
+function linksFilter(
   reference: string | GraphReference,
   host: string | undefined,
   options?: GraphGetLinksOptions,
@@ -44,18 +45,40 @@ export function linksFilter(
   };
 }
 
+/**
+ * The query options, filter and variables behind `getPath` and `getItems`.
+ * `publishedOnly` is off for a reference that names a version.
+ */
+export function linksRequest(
+  context: GraphClientContext,
+  reference: string | GraphReference,
+  options?: GraphGetLinksOptions,
+): {
+  queryOptions: ResolvedQueryOptions;
+  filter: ScalarFilter;
+  variables: Record<string, unknown>;
+} {
+  const resolved = resolveQueryOptions(context, options);
+  const { filter, locales } = linksFilter(reference, resolved.host, options);
+
+  return {
+    queryOptions: {
+      ...resolved,
+      publishedOnly: resolved.publishedOnly && !filter.variables.version,
+    },
+    filter,
+    variables: { ...filter.variables, locale: toLocaleEnumValues(locales) },
+  };
+}
+
 /** The ancestors of a page, top-most first. See `GraphClient.getPath`. */
 export async function getPath(
   context: GraphClientContext,
   reference: string | GraphReference,
   options?: GraphGetLinksOptions,
 ): Promise<LinkItem[] | null> {
-  const queryOptions = resolveQueryOptions(context, options);
-  const { filter, locales } = linksFilter(reference, queryOptions.host, options);
-
-  const variables = { ...filter.variables, locale: toLocaleEnumValues(locales) };
-  const isPublishedOnly = queryOptions.publishedOnly && !filter.variables.version;
-  const query = getLinksQuery('GetPath', filter.filterShape, isPublishedOnly);
+  const { queryOptions, filter, variables } = linksRequest(context, reference, options);
+  const query = getLinksQuery('GetPath', filter.filterShape, queryOptions.publishedOnly);
 
   const data = (await context.request(
     query,

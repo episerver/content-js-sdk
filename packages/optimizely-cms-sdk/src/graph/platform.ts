@@ -1,6 +1,5 @@
 import type { GraphPlatform } from './options.js';
-import { type QueryOptions, createContentQuery } from './createQuery.js';
-import type { QueryKind } from '../util/cache.js';
+import { type QueryKind, type QueryOptions, createContentQuery } from './createQuery.js';
 import { getMetadataQuery, liftSectionNodes, removeTypePrefix } from './queries.js';
 import { OptimizelyGraphError } from './error.js';
 import { paasPlatform } from './paas.js';

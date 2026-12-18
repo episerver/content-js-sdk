@@ -11,6 +11,7 @@ import { isFormContentType } from '../model/formContentTypes.js';
 import { getCachedContentTypes } from '../util/queryUtils.js';
 import { isRecord } from '../util/general.js';
 import type { PreviewContext } from '../infer.js';
+import { PAGE_VAR_DECLS, pageArguments } from './paging.js';
 
 // METADATA QUERY
 
@@ -172,7 +173,8 @@ export function findUnresolvedForms(
 
 // LINKS AND ITEMS QUERIES
 
-const LINKS_BODY = (linkType: 'PATH' | 'ITEMS', pageArgs = '', pageFields = '') => `{
+// `pageArgs` makes the list paged, which also asks for its `total`.
+const LINKS_BODY = (linkType: 'PATH' | 'ITEMS', pageArgs?: string) => `{
     item {
       _id
       _metadata {
@@ -181,7 +183,7 @@ const LINKS_BODY = (linkType: 'PATH' | 'ITEMS', pageArgs = '', pageFields = '') 
         }
       }
       _link(type: ${linkType}) {
-        _Page(locale: $locale${pageArgs}) {${pageFields}
+        _Page(locale: $locale${pageArgs ? `, ${pageArgs}` : ''}) {${pageArgs ? '\n          total' : ''}
           items {
             _metadata {
               key
@@ -225,13 +227,11 @@ export function getItemsQuery(
     orderByClause,
   }: { publishedOnly?: boolean; orderByClause: string },
 ): string {
-  const allVars = `${getFilterVarDecls(shape)}, $limit: Int, $skip: Int`;
+  const allVars = `${getFilterVarDecls(shape)}, ${PAGE_VAR_DECLS}`;
   const whereClause = getFilterWhereClause(shape, publishedOnly);
-  const pageArgs = `, orderBy: ${orderByClause}, limit: $limit, skip: $skip`;
-  const pageFields = '\n          total';
   return `
 query ${opName}(${allVars}) {
-  _Content(${whereClause}${LOCALE_CLAUSE}) ${LINKS_BODY('ITEMS', pageArgs, pageFields)}
+  _Content(${whereClause}${LOCALE_CLAUSE}) ${LINKS_BODY('ITEMS', pageArguments(orderByClause))}
 }`;
 }
 

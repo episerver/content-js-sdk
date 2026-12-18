@@ -1,4 +1,4 @@
-import { type QueryKind, withQueryCaching } from '../util/cache.js';
+import { withQueryCaching } from '../util/cache.js';
 import { SemanticAttributes } from '../telemetry/index.js';
 import { startSingleQuerySpan, startMultipleQuerySpan } from '../telemetry/spans.js';
 import {
@@ -22,6 +22,7 @@ import {
   createQueryContext,
 } from '../util/queryUtils.js';
 import { createFragment } from './createFragment.js';
+import { PAGE_VAR_DECLS, pageArguments } from './paging.js';
 
 // TYPE DEFINITIONS
 
@@ -51,6 +52,9 @@ export type QueryOptions = Partial<QueryContext> &
     /** The `orderBy` argument of a children query. */
     orderByClause?: string;
   };
+
+/** One item, several items, or one page of a page's children. */
+export type QueryKind = 'single' | 'multiple' | 'children';
 
 // QUERY BUILDERS
 
@@ -82,6 +86,21 @@ const QUERY_KINDS = {
   }
 >;
 
+/** The fragments a content type's query declares, and the spread that selects them. */
+function contentFragments(
+  contentType: string,
+  options: QueryOptions,
+  ctx: QueryContext,
+): { fragments: string[]; fragmentName: string } {
+  const { fragments } = createFragment(contentType, {
+    ctx,
+    includeBaseFragments: options.includeBaseFragments,
+    insideComposition: options.insideComposition,
+  });
+
+  return { fragments, fragmentName: fragments.length > 0 ? '...' + contentType : '' };
+}
+
 /** Builds the query text for one kind of query, recording its generation metrics */
 function generateContentQuery(
   kind: ItemQueryKind,
@@ -95,12 +114,7 @@ function generateContentQuery(
   const span = startSpan(contentType, ctx.damEnabled, ctx.formsEnabled);
   const startTime = span ? performance.now() : 0;
 
-  const { fragments } = createFragment(contentType, {
-    ctx,
-    includeBaseFragments: options.includeBaseFragments,
-    insideComposition: options.insideComposition,
-  });
-  const fragmentName = fragments.length > 0 ? '...' + contentType : '';
+  const { fragments, fragmentName } = contentFragments(contentType, options, ctx);
 
   const filterVars = getFilterVarDecls(filterShape);
   const variationVars = getVariationVarDecls(variationMode);
@@ -165,19 +179,15 @@ export const createMultipleContentQuery = withQueryCaching(
 // CHILDREN QUERY
 
 function generateChildrenQuery(contentType: string, options: QueryOptions = {}): string {
-  const ctx = createQueryContext(options);
   const filterShape = options.filterShape ?? 'by-key';
+  const { fragments, fragmentName } = contentFragments(
+    contentType,
+    options,
+    createQueryContext(options),
+  );
 
-  const { fragments } = createFragment(contentType, {
-    ctx,
-    includeBaseFragments: options.includeBaseFragments,
-    insideComposition: options.insideComposition,
-  });
-  const fragmentName = fragments.length > 0 ? '...' + contentType : '';
-
-  const allVars = `${getFilterVarDecls(filterShape)}, $limit: Int, $skip: Int`;
+  const allVars = `${getFilterVarDecls(filterShape)}, ${PAGE_VAR_DECLS}`;
   const whereClause = getFilterWhereClause(filterShape, options.publishedOnly);
-  const orderByArg = options.orderByClause ? `, orderBy: ${options.orderByClause}` : '';
 
   return `
 ${fragments.join('\n')}
@@ -186,7 +196,7 @@ query GetChildren(${allVars}) {
     item {
       _id
       _link(type: ITEMS) {
-        ${contentType}(locale: $locale${orderByArg}, limit: $limit, skip: $skip) {
+        ${contentType}(locale: $locale, ${pageArguments(options.orderByClause)}) {
           total
           items {
             __typename

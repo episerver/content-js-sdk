@@ -24,7 +24,7 @@ const TIE_BREAKER: ResolvedSortKey = {
   field: 'key',
   direction: 'ASC',
 };
-const ORDER_DIRECTIONS: readonly string[] = ['ASC', 'DESC'];
+const ORDER_DIRECTIONS = ['ASC', 'DESC'] as const;
 
 const isOneOf = <T extends string>(values: readonly T[], value: unknown): value is T =>
   values.some(it => it === value);
@@ -40,7 +40,7 @@ function checkDirection(
   field: string,
   direction: OrderDirection = 'ASC',
 ): OrderDirection {
-  if (!ORDER_DIRECTIONS.includes(direction)) {
+  if (!isOneOf(ORDER_DIRECTIONS, direction)) {
     throw new OptimizelyGraphError(
       `Invalid sort direction for "${field}": expected 'ASC' or 'DESC'`,
     );
@@ -108,29 +108,27 @@ const formatKeys = (keys: readonly ResolvedSortKey[]): string[] =>
 
 /** The top-level `orderBy` entries, with every metadata key in one `_metadata` group. */
 function toOrderByEntries(keys: readonly ResolvedSortKey[]): string[] {
-  const metadataIndexes = keys.flatMap((it, index) =>
-    it.scope === 'metadata' ? [index] : [],
-  );
-  const firstMetadata = metadataIndexes[0] ?? keys.length;
+  const metadataCount = keys.filter(it => it.scope === 'metadata').length;
+  const start =
+    metadataCount ? keys.findIndex(it => it.scope === 'metadata') : keys.length;
+  const end = start + metadataCount;
+  const metadataKeys = keys.slice(start, end);
 
   // `_metadata` can appear only once in an input object, so its keys can't be split up.
-  if (!metadataIndexes.every((it, index) => it === firstMetadata + index)) {
+  if (metadataKeys.some(it => it.scope !== 'metadata')) {
     throw new OptimizelyGraphError(
       'Sort by metadata fields one after another: Graph takes them as one group, so a property key cannot sit between them',
     );
   }
 
   // The tie-breaker can only come last when the metadata group does.
-  const metadataKeys = keys.filter(it => it.scope === 'metadata');
-  const isMetadataLast =
-    metadataIndexes.length === 0 || metadataIndexes.at(-1) === keys.length - 1;
-  const metadataGroup = isMetadataLast ? [...metadataKeys, TIE_BREAKER] : metadataKeys;
-  const propertyEntries = formatKeys(keys.filter(it => it.scope === 'property'));
+  const metadataGroup =
+    end === keys.length ? [...metadataKeys, TIE_BREAKER] : metadataKeys;
 
   return [
-    ...propertyEntries.slice(0, firstMetadata),
+    ...formatKeys(keys.slice(0, start)),
     `_metadata: { ${formatKeys(metadataGroup).join(', ')} }`,
-    ...propertyEntries.slice(firstMetadata),
+    ...formatKeys(keys.slice(end)),
   ];
 }
 

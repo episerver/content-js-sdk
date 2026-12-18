@@ -73,7 +73,7 @@ export type ItemsSort<TProperty extends string = never> =
 // OPTIONS
 
 /** The sort and size settings `getItems` takes with or without `type`. */
-export type ItemsQueryOptions<TProperty extends string = never> = {
+type ItemsQueryOptions<TProperty extends string = never> = {
   /**
    * The order of the children. Ties are broken by key, so the order is stable.
    * @default 'sortOrder'
@@ -98,3 +98,8 @@ export type GraphGetTypedItemsOptions<TType extends AnyContentType | string> =
       /** The content type of the children to return. Children of other types are left out. */
       type: TType;
     };
+
+/** Every options shape `getItems` accepts, as its implementation sees them. */
+export type AnyItemsOptions =
+  | GraphGetItemsOptions
+  | GraphGetTypedItemsOptions<AnyContentType | string>;

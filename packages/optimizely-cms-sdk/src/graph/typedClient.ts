@@ -56,23 +56,20 @@ const filterByType = <T extends { _metadata?: { types?: string[] } }>(
 ): T[] | null =>
   items?.filter(it => it._metadata?.types?.includes(contentTypeKey)) ?? null;
 
-function buildNamespace<TContentType extends AnyContentType>(
+const buildNamespace = <TContentType extends AnyContentType>(
   client: GraphClient,
   contentType: TContentType,
-): TypedContentMethods<TContentType> {
-  type Items = Array<ContentProps<TContentType>> | null;
-
-  const methods: TypedContentMethods<TContentType> = {
-    getByPath: (path, options) => client.getContentByPath(path, options),
-    get: (reference, options) => client.getContent(reference, options),
-    getItems: (reference, options) =>
-      client.getItems(reference, { ...options, type: contentType }),
-    getPath: async (reference, options) =>
-      filterByType(await client.getPath(reference, options), contentType.key) as Items,
-  };
-
-  return methods;
-}
+): TypedContentMethods<TContentType> => ({
+  getByPath: (path, options) => client.getContentByPath(path, options),
+  get: (reference, options) => client.getContent(reference, options),
+  getItems: (reference, options) =>
+    client.getItems(reference, { ...options, type: contentType }),
+  // getPath returns link items, which the namespace types as its content type.
+  getPath: async (reference, options) => {
+    const items = filterByType(await client.getPath(reference, options), contentType.key);
+    return items as Array<ContentProps<TContentType>> | null;
+  },
+});
 
 // CLIENT FACTORIES
 

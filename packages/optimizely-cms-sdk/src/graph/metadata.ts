@@ -1,6 +1,5 @@
 import { isContentTypeRegistered } from '../model/contentTypeRegistry.js';
-import { isFormContentType } from '../model/formContentTypes.js';
-import { contentTypeCanHoldForms } from '../util/queryUtils.js';
+import { contentTypeNeedsForms } from '../util/queryUtils.js';
 import { GraphResponseError } from './error.js';
 import {
   type ScalarFilter,
@@ -96,9 +95,7 @@ export async function getContentMetaData(
   const shouldFetchForms =
     canRenderForms &&
     (formsOnPage ||
-      (typeof contentTypeName === 'string' &&
-        (isFormContentType(contentTypeName) ||
-          contentTypeCanHoldForms(contentTypeName))));
+      (typeof contentTypeName === 'string' && contentTypeNeedsForms(contentTypeName)));
 
   const settings = {
     damEnabled: isDamEnabled,

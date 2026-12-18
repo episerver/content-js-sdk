@@ -31,7 +31,11 @@ import {
   normalizeGraphUrl,
   withDefaults,
 } from './options.js';
-import type { GraphGetItemsOptions, GraphGetTypedItemsOptions } from './itemsOptions.js';
+import type {
+  AnyItemsOptions,
+  GraphGetItemsOptions,
+  GraphGetTypedItemsOptions,
+} from './itemsOptions.js';
 import type { LinkItem } from './navigation.js';
 import type { ContentProps } from '../infer.js';
 import type { AnyContentType } from '../model/contentTypes.js';
@@ -446,7 +450,7 @@ export class GraphClient {
   ): Promise<LinkItem[] | null>;
   async getItems(
     reference: string | GraphReference,
-    options?: GraphGetItemsOptions | GraphGetTypedItemsOptions<AnyContentType | string>,
+    options?: AnyItemsOptions,
   ): Promise<unknown[] | null> {
     return operations.getItems(this, reference, options);
   }

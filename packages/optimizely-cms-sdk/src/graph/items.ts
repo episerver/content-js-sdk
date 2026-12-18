@@ -1,26 +1,23 @@
 import type { AnyContentType } from '../model/contentTypes.js';
 import { getContentType, isContentTypeRegistered } from '../model/contentTypeRegistry.js';
-import { isFormContentType } from '../model/formContentTypes.js';
 import { isContract } from '../model/index.js';
-import { contentTypeCanHoldForms } from '../util/queryUtils.js';
-import { normalizeItem } from './contentNodes.js';
+import { getKeyName } from '../util/baseTypeUtil.js';
+import { contentTypeNeedsForms } from '../util/queryUtils.js';
 import { GraphMissingContentTypeError } from './error.js';
-import { type ScalarFilter, toLocaleEnumValues } from './filters.js';
-import { resolveFormNodes } from './formNodes.js';
-import type { GraphGetItemsOptions, GraphGetTypedItemsOptions } from './itemsOptions.js';
+import type { ScalarFilter } from './filters.js';
+import { finishContent } from './finishContent.js';
+import type { AnyItemsOptions } from './itemsOptions.js';
 import { toOrderByClause } from './itemsSort.js';
 import { getContentMetaData } from './metadata.js';
-import { linksFilter } from './navigation.js';
+import { linksRequest } from './navigation.js';
 import {
   type GraphClientContext,
   type GraphReference,
   type ResolvedQueryOptions,
   fragmentContext,
-  resolveQueryOptions,
 } from './options.js';
 import { fetchAllPages, resolveLimit } from './paging.js';
 import { FORM_CONTAINER_TYPE, getItemsQuery } from './queries.js';
-import { applyTaxonomy } from './taxonomy.js';
 
 type ItemsResponse = {
   _Content?: {
@@ -63,7 +60,7 @@ const linkSelection = ({
 // TYPED
 
 function resolveChildType(type: AnyContentType | string): AnyContentType {
-  const key = typeof type === 'string' ? type : type.key;
+  const key = getKeyName(type);
   const entry = getContentType(key);
 
   if (!entry || isContract(entry)) throw new GraphMissingContentTypeError(key);
@@ -73,9 +70,7 @@ function resolveChildType(type: AnyContentType | string): AnyContentType {
 // Only the parent was probed for forms, so the children's type decides on its own.
 const childrenCanHoldForms = (contentType: AnyContentType): boolean =>
   isContentTypeRegistered(FORM_CONTAINER_TYPE) &&
-  (isFormContentType(contentType.key) ||
-    contentTypeCanHoldForms(contentType.key) ||
-    contentType.baseType === '_experience');
+  (contentTypeNeedsForms(contentType.key) || contentType.baseType === '_experience');
 
 /** `null` when the parent doesn't exist. */
 async function contentSelection(
@@ -97,25 +92,17 @@ async function contentSelection(
     orderByClause,
   });
 
-  const finish = async (items: unknown[]): Promise<unknown[]> => {
-    const resolved = await Promise.all(
-      items.map(item =>
-        resolveFormNodes(context, normalizeItem(context.platform, item), {
-          damEnabled,
-          taxonomyEnabled,
-          sectionTypes,
-          cache: queryOptions.cache,
-          slot: queryOptions.slot,
-          publishedOnly: queryOptions.publishedOnly,
-        }),
-      ),
-    );
-
-    // applyTaxonomy maps over the array it is given, so an array comes back.
-    return (await applyTaxonomy(context, resolved, {
-      resolve: !!queryOptions.resolveTaxonomy && taxonomyEnabled,
+  // A list in gives a list out.
+  const finish = async (items: unknown[]) =>
+    (await finishContent(context, items, {
+      damEnabled,
+      taxonomyEnabled,
+      sectionTypes,
+      cache: queryOptions.cache,
+      slot: queryOptions.slot,
+      publishedOnly: queryOptions.publishedOnly,
+      resolveTaxonomy: queryOptions.resolveTaxonomy,
     })) as unknown[];
-  };
 
   return { query, field: contentType.key, finish };
 }
@@ -126,20 +113,14 @@ async function contentSelection(
 export async function getItems(
   context: GraphClientContext,
   reference: string | GraphReference,
-  options?: GraphGetItemsOptions | GraphGetTypedItemsOptions<AnyContentType | string>,
+  options?: AnyItemsOptions,
 ): Promise<unknown[] | null> {
   const contentType =
     options && 'type' in options ? resolveChildType(options.type) : undefined;
   const maxItems = resolveLimit(options?.limit);
   const orderByClause = toOrderByClause(options?.sort, contentType);
 
-  const resolvedOptions = resolveQueryOptions(context, options);
-  const { filter, locales } = linksFilter(reference, resolvedOptions.host, options);
-  const queryOptions = {
-    ...resolvedOptions,
-    publishedOnly: resolvedOptions.publishedOnly && !filter.variables.version,
-  };
-  const variables = { ...filter.variables, locale: toLocaleEnumValues(locales) };
+  const { queryOptions, filter, variables } = linksRequest(context, reference, options);
 
   const input = { filter, queryOptions, orderByClause };
   const selection =
