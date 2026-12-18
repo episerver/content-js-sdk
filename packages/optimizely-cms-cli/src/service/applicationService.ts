@@ -10,7 +10,10 @@ import ora from 'ora';
 import chalk from 'chalk';
 
 type Application = components['schemas']['Application'];
-type ApplicationPatch = components['schemas']['ApplicationPatch'];
+// `componentPreviewUrlFormats` is not in the generated schema yet; drop this once it is
+type ApplicationPatch = components['schemas']['ApplicationPatch'] & {
+  componentPreviewUrlFormats?: { [key: string]: string } | null;
+};
 type ProblemDetails = components['schemas']['ProblemDetails'];
 type FieldError = NonNullable<ProblemDetails['errors']>[number];
 
@@ -142,13 +145,12 @@ export const detectApplicationChanges = (
       patch.usePreviewTokens = configApp.usePreviewTokens;
     }
 
-    if (
-      !arePreviewUrlFormatsEqual(
-        existingApp.previewUrlFormats,
-        configApp.previewUrlFormats,
-      )
-    ) {
-      patch.previewUrlFormats = configApp.previewUrlFormats;
+    for (const field of ['previewUrlFormats', 'componentPreviewUrlFormats'] as const) {
+      const existing = (existingApp as ApplicationPatch)[field] ?? undefined;
+
+      if (!arePreviewUrlFormatsEqual(existing, configApp[field])) {
+        patch[field] = configApp[field];
+      }
     }
   }
 
@@ -169,7 +171,9 @@ const validateEntryPoint = (app: ApplicationsType): void => {
 const validateInProcessWebsiteFields = (app: ApplicationsType): void => {
   if (
     app.type === 'inProcessWebsite' &&
-    ('usePreviewTokens' in app || 'previewUrlFormats' in app)
+    ('usePreviewTokens' in app ||
+      'previewUrlFormats' in app ||
+      'componentPreviewUrlFormats' in app)
   ) {
     throw new OptimizelyCliError(
       `Invalid fields for inProcessWebsite application ${app.key}`,
@@ -311,7 +315,7 @@ const checkApplicationsWithContent = async (
       if (errorMessage.includes('Invalid fields')) {
         console.error(
           chalk.dim(
-            "Fields 'usePreviewTokens' and 'previewUrlFormats' are only valid for type 'website'",
+            "Fields 'usePreviewTokens', 'previewUrlFormats' and 'componentPreviewUrlFormats' are only valid for type 'website'",
           ),
         );
       }

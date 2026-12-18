@@ -102,6 +102,7 @@ const generateContentTypeArguments = (
   stringify({
     key: content.key,
     displayName: content.displayName,
+    icon: content.icon === '' ? undefined : content.icon,
     baseType: content.baseType ?? 'null',
     compositionBehaviors:
       content.compositionBehaviors?.length ? content.compositionBehaviors : undefined,
