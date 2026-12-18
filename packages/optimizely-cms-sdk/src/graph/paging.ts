@@ -1,8 +1,12 @@
 import { OptimizelyGraphError } from './error.js';
 import { PUBLISHED_PREDICATE } from './filters.js';
+import { chunk } from '../util/general.js';
 
 /** Graph's maximum `limit`. */
 const GRAPH_PAGE_SIZE = 100;
+
+/** How many pages are requested at once, to stay clear of Graph's rate limits. */
+const PARALLEL_PAGES = 5;
 
 /** One page of children, or `null` when the parent doesn't exist. */
 type ItemsPage<TItem> = { total?: number; items: TItem[] } | null;
@@ -65,12 +69,16 @@ export async function fetchAllPages<TItem>(
   const { items, total = items.length } = firstPage;
   const wanted = Math.min(total, maxItems);
 
+  const fetchFrom = (skip: number) => fetchPage({ skip, limit: pageLimit(skip) });
+
   // Pages share one sort. It ends with a unique key and locale unless a property key
   // follows the metadata ones, so only then can tied children shift between pages.
-  const otherPages = await Promise.all(
-    remainingPageStarts(items.length, wanted).map(skip =>
-      fetchPage({ skip, limit: pageLimit(skip) }),
-    ),
+  const otherPages = await chunk(
+    remainingPageStarts(items.length, wanted),
+    PARALLEL_PAGES,
+  ).reduce<Promise<Array<ItemsPage<TItem>>>>(
+    async (acc, group) => [...(await acc), ...(await Promise.all(group.map(fetchFrom)))],
+    Promise.resolve([]),
   );
 
   return [...items, ...otherPages.flatMap(it => it?.items ?? [])];

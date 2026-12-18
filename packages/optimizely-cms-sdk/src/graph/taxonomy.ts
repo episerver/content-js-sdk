@@ -1,6 +1,7 @@
 import { logWarning } from '../telemetry/index.js';
 import type { GraphClientContext, TaxonomyTerm } from './options.js';
 import { type ContentNode, contentNodes, mapContentNodes } from './contentNodes.js';
+import { chunk } from '../util/general.js';
 
 const TAXONOMY_BATCH_SIZE = 100;
 const MAX_ANCESTOR_DEPTH = 20;
@@ -170,14 +171,8 @@ async function fetchTermMetadata(
   keys: string[],
   locale: string | undefined,
 ): Promise<TermMetadata[]> {
-  const batches = Array.from(
-    { length: Math.ceil(keys.length / TAXONOMY_BATCH_SIZE) },
-    (_, index) =>
-      keys.slice(index * TAXONOMY_BATCH_SIZE, (index + 1) * TAXONOMY_BATCH_SIZE),
-  );
-
   const responses = await Promise.all(
-    batches.map(batch =>
+    chunk(keys, TAXONOMY_BATCH_SIZE).map(batch =>
       context.request(
         RESOLVE_TAXONOMY_QUERY,
         { keys: batch, ...(locale && { locale }) },
