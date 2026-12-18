@@ -17,7 +17,11 @@ import { mapContentToManifest } from '../mapper/contentToPackage.js';
 import { pluralize } from '../util/general.js';
 import type { ManifestContentType } from '../util/manifest.js';
 import { contractToManifest, validateContentAreaConstraints } from '../util/mapping.js';
-import { validateApplications } from '../util/validate.js';
+import {
+  expandComponentPreviewUrlFormats,
+  previewableContentTypeKeys,
+  validateApplications,
+} from '../util/validate.js';
 import { SECTIONS } from '../util/normalizeManifest.js';
 
 type ImportResult =
@@ -124,7 +128,16 @@ export const buildManifest = async (
     propertyGroups ? normalizePropertyGroups(propertyGroups) : [];
 
   const validatedApplications =
-    applications ? validateApplications(applications, content) : [];
+    applications ?
+      expandComponentPreviewUrlFormats(
+        validateApplications(
+          applications,
+          content,
+          previewableContentTypeKeys(contentTypes),
+        ),
+        contentTypes,
+      )
+    : [];
 
   if (log) {
     logList('Property Groups found', displayNamesOf(normalizedPropertyGroups));

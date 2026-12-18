@@ -10,10 +10,7 @@ import ora from 'ora';
 import chalk from 'chalk';
 
 type Application = components['schemas']['Application'];
-/**
- * `componentPreviewUrlFormats` is not in the generated API schema yet, so it is
- * added here. Drop this once the schema is regenerated with the field.
- */
+// `componentPreviewUrlFormats` is not in the generated schema yet; drop this once it is
 type ApplicationPatch = components['schemas']['ApplicationPatch'] & {
   componentPreviewUrlFormats?: { [key: string]: string } | null;
 };
@@ -148,22 +145,12 @@ export const detectApplicationChanges = (
       patch.usePreviewTokens = configApp.usePreviewTokens;
     }
 
-    if (
-      !arePreviewUrlFormatsEqual(
-        existingApp.previewUrlFormats,
-        configApp.previewUrlFormats,
-      )
-    ) {
-      patch.previewUrlFormats = configApp.previewUrlFormats;
-    }
+    for (const field of ['previewUrlFormats', 'componentPreviewUrlFormats'] as const) {
+      const existing = (existingApp as ApplicationPatch)[field] ?? undefined;
 
-    if (
-      !arePreviewUrlFormatsEqual(
-        (existingApp as ApplicationPatch).componentPreviewUrlFormats ?? undefined,
-        configApp.componentPreviewUrlFormats,
-      )
-    ) {
-      patch.componentPreviewUrlFormats = configApp.componentPreviewUrlFormats;
+      if (!arePreviewUrlFormatsEqual(existing, configApp[field])) {
+        patch[field] = configApp[field];
+      }
     }
   }
 

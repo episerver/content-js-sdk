@@ -35,7 +35,7 @@ function transformContentType(
   // is synced to Opal. The CMS has no field for either.
   const {
     extends: _,
-    componentPreview: __,
+    componentPreview: unusedComponentPreview,
     ...withAnnotations
   } = normalizeMayContainTypes(contentType, allowedKeys);
   const { annotations: unusedAnnotations, ...parsedContentType } = withAnnotations;
