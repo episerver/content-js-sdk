@@ -385,7 +385,8 @@ client.getItems(reference: string | GraphReference, options: GraphGetTypedItemsO
   - `type` — a content type, or its key. Only children of that type come back, as full
     content instead of `PageLink`s. The type must be registered.
   - `sort` — the order of the children, as one sort key or an array of them. Defaults to
-    `'sortOrder'`, the order editors set in the CMS. See [Sort keys](#sort-keys).
+    `'sortOrder'`, the order editors set in the CMS, also for an empty array. See
+    [Sort keys](#sort-keys).
   - `limit` — the most children to return. Defaults to all of them.
   - `locales` — as for [`getPath()`](#getpath).
   - `cache`, `stored`, `slot`, `host`, `publishedOnly`, and `resolveTaxonomy` with

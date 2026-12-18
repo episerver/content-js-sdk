@@ -18,7 +18,7 @@ type ResolvedSortKey = {
   direction: OrderDirection;
 };
 
-const DEFAULT_SORT: ItemsSort = 'sortOrder';
+const DEFAULT_SORT: ItemsSortKey = 'sortOrder';
 // Unique together: each language version of a child shares its key.
 const TIE_BREAKERS: readonly ResolvedSortKey[] = [
   { scope: 'metadata', field: 'key', direction: 'ASC' },
@@ -137,10 +137,13 @@ function toOrderByEntries(keys: readonly ResolvedSortKey[]): string[] {
  * `property` keys refer to; without it, they are rejected.
  */
 export function toOrderByClause(
-  sort: ItemsSort<string> = DEFAULT_SORT,
+  sort: ItemsSort<string> = [],
   target?: SortTarget,
 ): string {
-  const keys = (isKeyList(sort) ? sort : [sort]).map(it => resolveKey(it, target));
+  const requested = isKeyList(sort) ? sort : [sort];
+  const keys = (requested.length > 0 ? requested : [DEFAULT_SORT]).map(it =>
+    resolveKey(it, target),
+  );
   // A repeated field can never decide an order, and Graph rejects duplicate input fields.
   const uniqueKeys = keys.filter(
     (key, index) =>

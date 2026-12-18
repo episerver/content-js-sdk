@@ -1086,10 +1086,13 @@ describe('GraphClient.getItems() sort', () => {
     mockRequest = vi.spyOn(client, 'request');
   });
 
-  test('defaults to the CMS sort order, with key as tie-breaker', async () => {
+  test.each([
+    ['without sort', undefined],
+    ['with an empty sort', []],
+  ])('defaults to the CMS sort order %s, with key as tie-breaker', async (_, sort) => {
     mockRequest.mockResolvedValueOnce(itemsResponse());
 
-    await client.getItems({ key: 'parent-key' });
+    await client.getItems({ key: 'parent-key' }, { sort });
 
     expect(sentQuery()).toContain(
       'orderBy: { _metadata: { sortOrder: ASC, key: ASC, locale: ASC } }',

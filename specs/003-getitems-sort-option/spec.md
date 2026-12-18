@@ -75,7 +75,7 @@ As a developer building a listing, such as the latest articles under a news page
 
 - **FR-001**: `getItems` MUST accept an optional `sort`: one sort key or an array of them.
 - **FR-002**: A sort key MUST be a metadata field name (`sortOrder`, `displayName`, `published`, `created`, `lastModified`), `{ by, direction? }`, or `{ property, direction? }`. Direction is `'ASC'` or `'DESC'` and defaults to `'ASC'`.
-- **FR-003**: Without `sort`, children MUST be sorted by `sortOrder` ascending.
+- **FR-003**: Without `sort`, or with an empty array, children MUST be sorted by `sortOrder` ascending.
 - **FR-004**: The SDK MUST append `_metadata.key ASC, _metadata.locale ASC` as tie-breakers whenever the metadata group is last or absent.
 - **FR-005**: Sorting MUST happen in Graph, through the `orderBy` argument, not on the client.
 - **FR-006**: Sort fields, properties and directions MUST be validated before they are written into the query text.
