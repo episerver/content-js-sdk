@@ -30,7 +30,9 @@
 
 **Decision**: Skip/limit in pages of 100: the first page, then the rest in parallel using its `total`.
 
-**Rationale**: Graph's default `limit` is 20 and its maximum is 100. Skip/limit is fine below 10,000 results, which child lists don't reach. Cursors are stateful for 10 minutes and sequential, so they would be slower and gain nothing here.
+**Rationale**: Graph's default `limit` is 20 and its maximum is 100. Introspection lists `cursor` on types inside `_link`, but Graph's docs say not to use cursors with `_link` or `_children`, so skip/limit is the only option.
+
+**Constraint**: Skip/limit only reaches Graph's first 10,000 hits, so `getItems` stops there. Pages after the first are requested five at a time, to stay clear of rate limits.
 
 ## R6: Null values
 

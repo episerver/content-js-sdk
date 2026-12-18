@@ -58,7 +58,8 @@ As a developer building a listing, such as the latest articles under a news page
 
 ### Edge Cases
 
-- **More than 100 children**: Graph returns at most 100 per request. The SDK fetches every page of children unless `limit` is set.
+- **More than 100 children**: Graph returns at most 100 per request. The SDK fetches every page of children unless `limit` is set, five pages at a time.
+- **More than 10,000 children**: Graph's skip/limit stops there, and `_link` doesn't support cursors, so the first 10,000 in sort order are returned.
 - **Equal sort values**: the SDK appends `_metadata.key ASC, _metadata.locale ASC` (unique together, since language versions share a key), so order is stable across requests and pages never overlap. Graph takes all metadata fields as one `_metadata` group, so the tie-breakers can't be added when a property key follows the metadata keys; the docs advise putting property keys first for more than 100 children.
 - **Metadata keys split by a property key** (`['displayName', { property: 'title' }, 'published']`): throws, because Graph's single `_metadata` input object can't express that order.
 - **Property sort without `type`**: throws.
@@ -78,7 +79,7 @@ As a developer building a listing, such as the latest articles under a news page
 - **FR-004**: The SDK MUST append `_metadata.key ASC, _metadata.locale ASC` as tie-breakers whenever the metadata group is last or absent.
 - **FR-005**: Sorting MUST happen in Graph, through the `orderBy` argument, not on the client.
 - **FR-006**: Sort fields, properties and directions MUST be validated before they are written into the query text.
-- **FR-007**: `getItems` MUST fetch every child, in parallel pages of 100, unless `limit` is set. `limit` MUST be a positive integer.
+- **FR-007**: `getItems` MUST fetch every child, up to Graph's 10,000, in pages of 100 with at most five requests at a time, unless `limit` is set. `limit` MUST be a positive integer.
 - **FR-008**: `getItems` MUST accept `type` (a content type or its key). With it, the SDK queries that type inside `_link(type: ITEMS)` with its fragments, forms and taxonomy, and returns full content.
 - **FR-009**: `{ property }` keys MUST only be accepted with `type`, and only for `string`, `integer`, `float`, `boolean` and `dateTime` properties whose `indexingType` is `queryable` or `searchable`. TypeScript MUST restrict the property names accordingly.
 - **FR-010**: The typed client's `getItems` MUST pass its content type as `type`.
@@ -112,5 +113,5 @@ As a developer building a listing, such as the latest articles under a news page
 ## Assumptions
 
 - Verified on a live instance: concrete types inside `_link` accept `orderBy`, `where`, `limit`, `skip` and `cursor`; `_PageOrderByInput` has no content-type properties; default-indexed scalar properties are absent from `<Type>OrderByInput`.
-- Graph's docs: an omitted `indexingType` means retrieve-only; `queryable` and `searchable` are sortable; `limit` defaults to 20, with a maximum of 100.
+- Graph's docs: an omitted `indexingType` means retrieve-only; `queryable` and `searchable` are sortable; `limit` defaults to 20, with a maximum of 100; skip/limit reaches the first 10,000 hits; cursors don't work with `_link`.
 - `getPath` keeps its own top-to-bottom order and takes no `sort`.

@@ -5,6 +5,9 @@ import { chunk } from '../util/general.js';
 /** Graph's maximum `limit`. */
 const GRAPH_PAGE_SIZE = 100;
 
+/** Graph serves only the first 10,000 hits with skip/limit, and `_link` takes no cursor. */
+const GRAPH_MAX_HITS = 10_000;
+
 /** How many pages are requested at once, to stay clear of Graph's rate limits. */
 const PARALLEL_PAGES = 5;
 
@@ -54,7 +57,8 @@ const remainingPageStarts = (start: number, wanted: number): number[] =>
   );
 
 /**
- * Fetches up to `maxItems` children: the first page, then the rest in parallel.
+ * Fetches up to `maxItems` children, and never more than 10,000: the first page, then
+ * the rest in parallel.
  * Returns `null` when the first page reports a missing parent.
  */
 export async function fetchAllPages<TItem>(
@@ -67,7 +71,7 @@ export async function fetchAllPages<TItem>(
   if (!firstPage) return null;
 
   const { items, total = items.length } = firstPage;
-  const wanted = Math.min(total, maxItems);
+  const wanted = Math.min(total, maxItems, GRAPH_MAX_HITS);
 
   const fetchFrom = (skip: number) => fetchPage({ skip, limit: pageLimit(skip) });
 

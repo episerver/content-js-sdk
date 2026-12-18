@@ -427,6 +427,8 @@ A promise of an array of the page's children. It is `null` if the page doesn't e
   as `displayName` sorts without regard to case.
 - **Every child is fetched**, in requests of 100 children each. Set `limit` when you only
   need the first few.
+- **At most 10,000 children are returned**, the first ones in sort order. Graph can't page
+  through more than that within a parent.
 - **A string that doesn't start with `graph://` is treated as a URL path.**
 
 ### Usage

@@ -35,6 +35,18 @@ describe('fetchAllPages', () => {
     expect(result).toHaveLength(250);
   });
 
+  test('stops at the 10,000 children Graph can page through', async () => {
+    const skips: number[] = [];
+
+    const result = await fetchAllPages(async ({ skip, limit }) => {
+      skips.push(skip);
+      return pageOf(skip, limit, 12_000);
+    }, Infinity);
+
+    expect(result).toHaveLength(10_000);
+    expect(Math.max(...skips)).toBe(9_900);
+  });
+
   test('returns null when the first page reports a missing parent', async () => {
     expect(await fetchAllPages(async () => null, Infinity)).toBeNull();
   });
