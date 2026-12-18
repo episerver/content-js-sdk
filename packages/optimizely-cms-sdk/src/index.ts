@@ -17,13 +17,14 @@ export {
 export type {
   GraphGetContentOptions,
   GraphGetItemsOptions,
+  GraphGetTypedItemsOptions,
   GraphGetLinksOptions,
   GraphVariationInput,
-  OrderBy,
+  ItemsSort,
+  ItemsSortField,
+  ItemsSortKey,
   OrderDirection,
-  ContentMetadataOrderByInput,
-  ItemMetadataOrderByInput,
-  ChangesetMetadataOrderByInput,
+  SortableProperty,
 } from './graph/index.js';
 export {
   GraphClient,
@@ -59,7 +60,6 @@ export type {
   ContentTypeMap,
   TypedClient,
   TypedContentMethods,
-  TypedOrderBy,
 } from './graph/index.js';
 export type { TelemetryOptions } from './telemetry/settings.js';
 

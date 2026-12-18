@@ -64,6 +64,6 @@ describe('getItems/getPath locale handling', () => {
 
     await getItems(context, '/de/', { locales: ['de'] });
 
-    expect(sent[0].query).toContain('_Page(locale: $locale)');
+    expect(sent[0].query).toContain('_Page(locale: $locale,');
   });
 });

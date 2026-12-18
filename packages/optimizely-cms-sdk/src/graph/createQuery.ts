@@ -22,6 +22,7 @@ import {
   createQueryContext,
 } from '../util/queryUtils.js';
 import { createFragment } from './createFragment.js';
+import { PAGE_VAR_DECLS, pageArguments } from './paging.js';
 
 // TYPE DEFINITIONS
 
@@ -48,11 +49,16 @@ export type QueryOptions = Partial<QueryContext> &
     filterShape?: FilterShape;
     variationMode?: VariationMode;
     publishedOnly?: boolean;
+    /** The `orderBy` argument of a children query. */
+    orderByClause?: string;
   };
+
+/** One item, several items, or one page of a page's children. */
+export type QueryKind = 'single' | 'multiple' | 'children';
 
 // QUERY BUILDERS
 
-type QueryKind = 'single' | 'multiple';
+type ItemQueryKind = Exclude<QueryKind, 'children'>;
 
 const QUERY_KINDS = {
   single: {
@@ -70,19 +76,34 @@ const QUERY_KINDS = {
     startSpan: startMultipleQuerySpan,
   },
 } satisfies Record<
-  QueryKind,
+  ItemQueryKind,
   {
     opNames: Record<FilterShape, string>;
     defaultShape: FilterShape;
     field: string;
-    queryType: QueryKind;
+    queryType: ItemQueryKind;
     startSpan: typeof startSingleQuerySpan;
   }
 >;
 
+/** The fragments a content type's query declares, and the spread that selects them. */
+function contentFragments(
+  contentType: string,
+  options: QueryOptions,
+  ctx: QueryContext,
+): { fragments: string[]; fragmentName: string } {
+  const { fragments } = createFragment(contentType, {
+    ctx,
+    includeBaseFragments: options.includeBaseFragments,
+    insideComposition: options.insideComposition,
+  });
+
+  return { fragments, fragmentName: fragments.length > 0 ? '...' + contentType : '' };
+}
+
 /** Builds the query text for one kind of query, recording its generation metrics */
 function generateContentQuery(
-  kind: QueryKind,
+  kind: ItemQueryKind,
   contentType: string,
   options: QueryOptions = {},
 ): string {
@@ -93,12 +114,7 @@ function generateContentQuery(
   const span = startSpan(contentType, ctx.damEnabled, ctx.formsEnabled);
   const startTime = span ? performance.now() : 0;
 
-  const { fragments } = createFragment(contentType, {
-    ctx,
-    includeBaseFragments: options.includeBaseFragments,
-    insideComposition: options.insideComposition,
-  });
-  const fragmentName = fragments.length > 0 ? '...' + contentType : '';
+  const { fragments, fragmentName } = contentFragments(contentType, options, ctx);
 
   const filterVars = getFilterVarDecls(filterShape);
   const variationVars = getVariationVarDecls(variationMode);
@@ -159,3 +175,58 @@ export const createMultipleContentQuery = withQueryCaching(
   (contentType: string, options?: QueryOptions) =>
     generateContentQuery('multiple', contentType, options),
 );
+
+// CHILDREN QUERY
+
+function generateChildrenQuery(contentType: string, options: QueryOptions = {}): string {
+  const filterShape = options.filterShape ?? 'by-key';
+  const { fragments, fragmentName } = contentFragments(
+    contentType,
+    options,
+    createQueryContext(options),
+  );
+
+  const allVars = `${getFilterVarDecls(filterShape)}, ${PAGE_VAR_DECLS}`;
+  const whereClause = getFilterWhereClause(filterShape, options.publishedOnly);
+
+  return `
+${fragments.join('\n')}
+query GetChildren(${allVars}) {
+  _Content(${whereClause}${LOCALE_CLAUSE}) {
+    item {
+      _id
+      _link(type: ITEMS) {
+        ${contentType}(locale: $locale, ${pageArguments(options)}) {
+          total
+          items {
+            __typename
+            ${fragmentName}
+            _metadata {
+              variation
+            }
+          }
+        }
+      }
+    }
+  }
+}
+  `;
+}
+
+// One page of a page's children of one content type, sized by `$limit` and `$skip`.
+const createChildrenQuery = withQueryCaching('children', generateChildrenQuery);
+
+// ANY KIND
+
+const CONTENT_QUERIES = {
+  single: createSingleContentQuery,
+  multiple: createMultipleContentQuery,
+  children: createChildrenQuery,
+} satisfies Record<QueryKind, unknown>;
+
+/** The query of one kind for a content type. See `PlatformAdapter.contentQuery`. */
+export const createContentQuery = (
+  kind: QueryKind,
+  contentType: string,
+  options?: QueryOptions,
+): string => CONTENT_QUERIES[kind](contentType, options);

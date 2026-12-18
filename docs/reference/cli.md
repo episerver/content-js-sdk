@@ -602,8 +602,8 @@ optimizely-cms-cli content delete Article ProductPage
 ## `generate client`
 
 Scans the content types declared through your config file and generates a typed GraphQL
-client. Each content type becomes a namespace with methods whose return types and `orderBy`
-fields are inferred from the content type definition.
+client. Each content type becomes a namespace with methods whose return types and sortable
+properties are inferred from the content type definition.
 
 ```sh
 optimizely-cms-cli generate client [config] [--output <path>] [--filter <baseType>]
@@ -626,9 +626,8 @@ optimizely-cms-cli generate client [config] [--output <path>] [--filter <baseTyp
 
 The generated file exports a `getTypedClient()` function that wraps `getClient()` with
 typed namespaces. Each namespace has `getByPath`, `get`, `getItems` and
-`getPath` methods with strongly-typed return values. The `orderBy` option in `getItems`
-matches Graph's format: metadata fields under `_metadata`, orderable
-content-type properties (e.g. rich text) at the top level, with autocomplete for both.
+`getPath` methods with strongly-typed return values. The `sort` option of `getItems`
+autocompletes the properties of that content type that Graph can sort by.
 
 ```ts
 // Generated file (src/client.generated.ts)

@@ -3,6 +3,7 @@ import { getAllContentTypes, getContentType } from '../model/contentTypeRegistry
 import { stripSourcePrefix } from '../util/baseTypeUtil.js';
 import { isRecord } from '../util/general.js';
 import type { TaxonomyTerm } from './options.js';
+import type { PlatformAdapter } from './platform.js';
 
 /** A piece of content in a Graph response, as far as the SDK reads it. */
 export type ContentNode = Record<string, unknown> & {
@@ -76,7 +77,7 @@ export function mapContentNodes(
  * for every piece of content nested in it — content areas and the `item` of a
  * content reference carry the same alias.
  */
-export const hoistCategories = (item: unknown): unknown =>
+const hoistCategories = (item: unknown): unknown =>
   mapContentNodes(item, node => {
     const { itemMetadata, ...rest } = node;
     const categories = itemMetadata?.categories;
@@ -208,3 +209,7 @@ export function dropUnsetProperties(value: unknown, typeKey?: string): unknown {
     }),
   );
 }
+
+/** One raw Graph item in the shape renderers expect, with categories hoisted and unset properties nulled. */
+export const normalizeItem = (platform: PlatformAdapter, item: unknown): unknown =>
+  dropUnsetProperties(hoistCategories(platform.normalize(item)));

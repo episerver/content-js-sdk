@@ -1,5 +1,5 @@
 import type { PlatformAdapter } from './platform.js';
-import { createMultipleContentQuery, createSingleContentQuery } from './createQuery.js';
+import { createContentQuery } from './createQuery.js';
 import { getMetadataQuery, liftSectionNodes, removeTypePrefix } from './queries.js';
 
 // A copy of `saasPlatform`, not a spread of it, so SaaS changes don't reach PaaS.
@@ -20,10 +20,7 @@ export const paasPlatform: PlatformAdapter = {
     formsOnPage: (data.formsOnPage?.total ?? 0) > 0,
   }),
 
-  contentQuery: (kind, contentType, options) =>
-    kind === 'single' ?
-      createSingleContentQuery(contentType, options)
-    : createMultipleContentQuery(contentType, options),
+  contentQuery: createContentQuery,
 
   normalize: item => liftSectionNodes(removeTypePrefix(item)),
 };

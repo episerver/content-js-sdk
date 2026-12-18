@@ -1,21 +1,10 @@
-import {
-  createQueryContext,
-  type FragmentOptions,
-  type QueryContext,
-} from './queryUtils.js';
+import { createQueryContext } from './queryUtils.js';
 import { getAllContentTypes, getRegistryVersion } from '../model/contentTypeRegistry.js';
-import type { FilterShape, VariationMode } from '../graph/filters.js';
+import type { QueryKind, QueryOptions } from '../graph/createQuery.js';
+import type { VariationMode } from '../graph/filters.js';
 
 const queryCache = new Map<string, string>();
 let cachedRegistryVersion = getRegistryVersion();
-
-/** The lenient option bag the query builders accept. */
-type QueryOptions = Partial<QueryContext> &
-  FragmentOptions & {
-    filterShape?: FilterShape;
-    variationMode?: VariationMode;
-    publishedOnly?: boolean;
-  };
 
 type QueryGenerator = (contentType: string, options?: QueryOptions) => string;
 
@@ -40,7 +29,7 @@ const getVariationModeKey = (mode?: VariationMode): string => {
  * option means.
  */
 function createCacheKey(
-  queryType: 'single' | 'multiple',
+  queryType: QueryKind,
   contentType: string,
   options: QueryOptions = {},
 ): string {
@@ -60,6 +49,7 @@ function createCacheKey(
     filterShape,
     variationMode,
     publishedOnly = false,
+    orderByClause,
   } = options;
 
   const filterPart = typeFilter ? `:${getFilterHash(typeFilter)}` : '';
@@ -68,6 +58,7 @@ function createCacheKey(
   const shapePart = filterShape ? `:${filterShape}` : '';
   const variationPart = `:${getVariationModeKey(variationMode)}`;
   const publishedPart = publishedOnly ? ':published' : '';
+  const orderByPart = orderByClause ? `:${orderByClause}` : '';
 
   return (
     [
@@ -86,7 +77,8 @@ function createCacheKey(
     sectionPart +
     shapePart +
     variationPart +
-    publishedPart
+    publishedPart +
+    orderByPart
   );
 }
 
@@ -95,7 +87,7 @@ function createCacheKey(
  * Returns cached query if available, otherwise generates and caches it.
  */
 export const withQueryCaching =
-  (queryType: 'single' | 'multiple', generateQuery: QueryGenerator): QueryGenerator =>
+  (queryType: QueryKind, generateQuery: QueryGenerator): QueryGenerator =>
   (contentType: string, options?: QueryOptions): string => {
     // Queries are built from the registry, so a change makes every entry stale.
     if (cachedRegistryVersion !== getRegistryVersion()) {

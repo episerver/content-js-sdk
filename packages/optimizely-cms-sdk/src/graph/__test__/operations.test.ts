@@ -379,7 +379,12 @@ describe('getItems', () => {
     await expect(
       client.getItems('graph://cms/Page/root?loc=en', { locales: ['sv'] }),
     ).resolves.toEqual([]);
-    expect(callsTo(spy, 'GetItems')[0][1]).toEqual({ key: 'root', locale: ['sv'] });
+    expect(callsTo(spy, 'GetItems')[0][1]).toEqual({
+      key: 'root',
+      locale: ['sv'],
+      skip: 0,
+      limit: 100,
+    });
   });
 });
 

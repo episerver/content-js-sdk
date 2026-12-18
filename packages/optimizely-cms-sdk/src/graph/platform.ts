@@ -1,9 +1,5 @@
 import type { GraphPlatform } from './options.js';
-import {
-  type QueryOptions,
-  createSingleContentQuery,
-  createMultipleContentQuery,
-} from './createQuery.js';
+import { type QueryKind, type QueryOptions, createContentQuery } from './createQuery.js';
 import { getMetadataQuery, liftSectionNodes, removeTypePrefix } from './queries.js';
 import { OptimizelyGraphError } from './error.js';
 import { paasPlatform } from './paas.js';
@@ -41,12 +37,11 @@ export type PlatformAdapter = {
   metadataQuery: typeof getMetadataQuery;
   /** Reads the answer to {@linkcode PlatformAdapter.metadataQuery}. */
   readMetadata(data: MetadataResponse): ContentMetadata;
-  /** The content query for a content type already resolved by the metadata query. */
-  contentQuery(
-    kind: 'single' | 'multiple',
-    contentType: string,
-    options: QueryOptions,
-  ): string;
+  /**
+   * The content query for a known content type: one item, several items, or
+   * one page of a page's children of that type.
+   */
+  contentQuery(kind: QueryKind, contentType: string, options: QueryOptions): string;
   /** One raw Graph item, turned into the shape renderers expect. */
   normalize(item: unknown): unknown;
 };
@@ -70,10 +65,7 @@ export const saasPlatform: PlatformAdapter = {
     formsOnPage: (data.formsOnPage?.total ?? 0) > 0,
   }),
 
-  contentQuery: (kind, contentType, options) =>
-    kind === 'single' ?
-      createSingleContentQuery(contentType, options)
-    : createMultipleContentQuery(contentType, options),
+  contentQuery: createContentQuery,
 
   normalize: item => liftSectionNodes(removeTypePrefix(item)),
 };

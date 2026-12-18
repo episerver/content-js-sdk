@@ -28,15 +28,16 @@ every method uses every option:
 | `slot`            | Yes                | Yes                                          | Yes                 | Yes                                    |
 | `host`            | Yes                | No                                           | No                  | Only when given a URL path             |
 | `publishedOnly`   | Yes                | Not with `previewToken` or a `version`       | No, always `false`  | Not when the reference has a `version` |
-| `resolveTaxonomy` | Yes                | Yes                                          | Yes                 | No                                     |
+| `resolveTaxonomy` | Yes                | Yes                                          | Yes                 | Only `getItems` with `type`            |
 
 Some methods take extra options of their own: `variation` for `getContentByPath()`,
 `previewToken` for `getContent()`, `forceMediaToken` for `getPreviewContent()`,
-`locales` for `getPath()` and `getItems()`, and `orderBy` for `getItems()`.
+`locales` for `getPath()` and `getItems()`, and `type`, `sort` and `limit` for
+`getItems()`.
 
 The option types are exported from `@optimizely/cms-sdk`: `GraphGetContentOptions`,
 `GraphGetItemOptions`, `GraphGetPreviewOptions`, `GraphGetLinksOptions`,
-`GraphGetItemsOptions` and `GraphQueryOptions`.
+`GraphGetItemsOptions`, `GraphGetTypedItemsOptions` and `GraphQueryOptions`.
 
 ## getContentByPath()
 
@@ -370,31 +371,65 @@ const ancestors = await getClient().getPath({
 
 ## getItems()
 
-Fetches the child pages of a page, for navigation menus.
+Fetches the child pages of a page, for navigation menus and listings.
 
 ```ts
 client.getItems(reference: string | GraphReference, options?: GraphGetItemsOptions): Promise<PageLink[] | null>
+client.getItems(reference: string | GraphReference, options: GraphGetTypedItemsOptions<T>): Promise<ContentProps<T>[] | null>
 ```
 
 ### Parameters
 
-Same as [`getPath()`](#getpath), plus an optional `orderBy` to control the order of results:
+- `reference` — the page, in any of the forms [`getPath()`](#getpath) accepts.
+- `options` (optional):
+  - `type` — a content type, or its key. Only children of that type come back, as full
+    content instead of `PageLink`s. The type must be registered.
+  - `sort` — the order of the children, as one sort key or an array of them. Defaults to
+    `'sortOrder'`, the order editors set in the CMS, also for an empty array. See
+    [Sort keys](#sort-keys).
+  - `limit` — the most children to return. Defaults to all of them.
+  - `locales` — as for [`getPath()`](#getpath).
+  - `cache`, `stored`, `slot`, `host`, `publishedOnly`, and `resolveTaxonomy` with
+    `type` — see [Options by method](#options-by-method).
 
-| Option      | Type      | Description |
-| ----------- | --------- | ----------- |
-| `orderBy`   | `OrderBy` | Order children matching Graph's `orderBy` format. Metadata fields go under `_metadata`, system fields like `_modified` at the top level. Example: `{ _metadata: { sortOrder: 'ASC' } }`. |
+#### Sort keys
+
+Each sort key is one of:
+
+- A metadata field: `'sortOrder'`, `'displayName'`, `'published'`, `'created'` or
+  `'lastModified'`. It sorts ascending.
+- `{ by: field, direction: 'ASC' | 'DESC' }`, for one of the same fields.
+- `{ property: name, direction?: 'ASC' | 'DESC' }`, for a property of `type`. It needs the
+  `type` option. The property must be a `string`, `integer`, `float`, `boolean` or
+  `dateTime` with its `indexingType` set to `'queryable'` or `'searchable'`.
+
+In an array, earlier keys come first, and the metadata fields must sit next to each other.
 
 ### Returns
 
-A promise of an array of the page's child pages, each with the same `PageLink` shape as
-[`getPath()`](#getpath) returns. It is `null` if the page doesn't exist.
+A promise of an array of the page's children. It is `null` if the page doesn't exist.
 
-When `orderBy` is provided, items with `null` values for the first order field appear at
-the end of the results.
+- Without `type`, each child has the same `PageLink` shape as [`getPath()`](#getpath)
+  returns.
+- With `type`, each child is a `ContentProps<T>` of that content type, with all its
+  properties.
 
 ### Caveats
 
-- **Only pages are returned.** Child items that aren't pages are left out.
+- **Only pages are returned without `type`.** Child items that aren't pages are left out.
+  With `type`, only children of that type are returned.
+- **Children with equal sort values keep a stable order.** The SDK adds the content key and
+  locale as the last sort keys, so they don't swap places between requests.
+- **Put `property` keys before metadata fields when there are more than 100 children.**
+  With a `property` key after the metadata fields, the SDK can't add those last sort keys.
+  Children with equal values may then change places between the requests of 100, so one
+  can come back twice and another not at all.
+- **Children without a value for the sort field come last**, in either direction. Text such
+  as `displayName` sorts without regard to case.
+- **Every child is fetched**, in requests of 100 children each. Set `limit` when you only
+  need the first few.
+- **At most 10,000 children are returned**, the first ones in sort order. Graph can't page
+  through more than that within a parent.
 - **A string that doesn't start with `graph://` is treated as a URL path.**
 
 ### Usage
@@ -406,10 +441,7 @@ the end of the results.
 import { getClient } from '@optimizely/cms-sdk';
 
 export default async function MainNavigation() {
-  const children =
-    (await getClient().getItems('/en/', {
-      orderBy: { _metadata: { sortOrder: 'ASC' } },
-    })) ?? [];
+  const children = (await getClient().getItems('/en/')) ?? [];
 
   return (
     <nav aria-label='Main'>
@@ -425,29 +457,63 @@ export default async function MainNavigation() {
 }
 ```
 
-#### Ordering by display name
+The children come back in the order editors set in the CMS.
+
+#### Sorting by display name
 
 ```ts
+import { getClient } from '@optimizely/cms-sdk';
+
+const children = await getClient().getItems('/en/', { sort: 'displayName' });
+```
+
+#### Sorting newest first
+
+```ts
+import { getClient } from '@optimizely/cms-sdk';
+
 const children = await getClient().getItems('/en/', {
-  orderBy: { _metadata: { displayName: 'ASC' } },
+  sort: { by: 'published', direction: 'DESC' },
 });
 ```
 
-#### Ordering by published date (newest first)
+#### Sorting by several fields
 
 ```ts
+import { getClient } from '@optimizely/cms-sdk';
+
 const children = await getClient().getItems('/en/', {
-  orderBy: { _metadata: { published: 'DESC' } },
+  sort: [{ by: 'published', direction: 'DESC' }, 'displayName'],
 });
 ```
 
-#### Ordering by multiple fields
+#### Listing the latest articles under a page
 
-```ts
-const children = await getClient().getItems('/en/', {
-  orderBy: { _metadata: { published: 'DESC', displayName: 'ASC' } },
-});
+```tsx
+// src/components/LatestArticles.tsx
+import { getClient } from '@optimizely/cms-sdk';
+import { ArticleContentType } from '@/content-types/Article';
+
+export default async function LatestArticles() {
+  const articles =
+    (await getClient().getItems('/en/news/', {
+      type: ArticleContentType,
+      sort: { property: 'publishDate', direction: 'DESC' },
+      limit: 5,
+    })) ?? [];
+
+  return (
+    <ul>
+      {articles.map(article => (
+        <li key={article._metadata.key}>{article.title}</li>
+      ))}
+    </ul>
+  );
+}
 ```
+
+Each article has the properties of `ArticleContentType`. For the `publishDate` sort to
+work, the property is declared with `indexingType: 'queryable'`.
 
 #### Fetching children in several locales
 
@@ -513,9 +579,9 @@ const data = await getClient().request(
 ## Typed client
 
 A typed client wraps `GraphClient` with one namespace per content type. Each namespace
-provides shorter method names (`getByPath`, `get`, `getItems`, `getPath`), return types
-inferred from the content type definition, typed `orderBy` fields, and automatic filtering
-by content type — `getItems` and `getPath` only return items matching the namespace's type.
+provides shorter method names (`getByPath`, `get`, `getItems`, `getPath`) and return types
+inferred from the content type definition. `getItems` and `getPath` only return items of
+the namespace's type, and `getItems` autocompletes the properties you can sort by.
 
 ### createTypedClient()
 
@@ -536,9 +602,8 @@ Each key in the map becomes a namespace:
 ```ts
 // Return type is ContentProps<typeof NewsPage>[]
 const items = await client.news.getItems('/blog', {
-  orderBy: { body: { html: 'ASC' }, _metadata: { published: 'DESC' } },
-  //         ^ content-type properties (richText → { html: OrderDirection })
-  //                                    ^ metadata fields (sortOrder, published, ...)
+  sort: { property: 'publishDate', direction: 'DESC' },
+  //                ^ only NewsPage properties Graph can sort by
 });
 
 // Return type is ContentProps<typeof StandardPage> | null
@@ -583,13 +648,11 @@ Each namespace on a typed client has these methods:
 | ------------------ | ---------------------------------------------------------------------------------------------- | -------------------------------- |
 | `getByPath` | `(path: string, options?: GraphGetContentOptions) => Promise<ContentProps<CT>[]>`               | Content at a URL path            |
 | `get`       | `(reference: string \| GraphReference, options?: GraphGetItemOptions) => Promise<ContentProps<CT> \| null>` | One content item by key |
-| `getItems`         | `(reference: string \| GraphReference, options?: TypedGetItemsOptions<CT>) => Promise<ContentProps<CT>[] \| null>` | Child pages of this type |
+| `getItems`         | `(reference: string \| GraphReference, options?: Omit<GraphGetTypedItemsOptions<CT>, 'type'>) => Promise<ContentProps<CT>[] \| null>` | Child pages of this type |
 | `getPath`          | `(reference: string \| GraphReference, options?: GraphGetLinksOptions) => Promise<ContentProps<CT>[] \| null>` | Ancestors of this type   |
 
-The `orderBy` option in `getItems` matches Graph's `orderBy` format.
-Metadata fields go under `_metadata`, `_itemMetadata` or `_changesetMetadata`. Orderable
-content-type properties (such as rich text) appear at the top level with their
-Graph-specific input shape (e.g. `body: { html: 'ASC' }`).
+`getItems` is [`GraphClient.getItems()`](#getitems) with `type` set to the namespace's
+content type, so its `sort` accepts that type's sortable properties.
 
 ### Untyped operations
 
@@ -674,3 +737,9 @@ The content types in your code and in the CMS are out of sync. Push them with
 
 The full message starts with ``The `_metadata` does not contain any `path` field``.
 `getPath()` was called for content that isn't a page. Pass the path or key of a page.
+
+### `getItems()` throws that a property can't be sorted by
+
+Graph only sorts by properties it indexes for filtering. Set the property's `indexingType`
+to `'queryable'` or `'searchable'`, then push your content types with
+`optimizely-cms-cli config push`.

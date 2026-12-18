@@ -1,77 +1,58 @@
 # Data Model: getItems Sort Option
 
-## New Types
+All types live in `packages/optimizely-cms-sdk/src/graph/itemsOptions.ts`.
 
-### SortField
+## ItemsSortField
 
-Enumeration of metadata fields that can be sorted on.
+| Value | `orderBy` path | Notes |
+|-------|----------------|-------|
+| `'sortOrder'` | `_metadata.sortOrder` | Order set by editors. The default |
+| `'displayName'` | `_metadata.displayName` | Page name |
+| `'published'` | `_metadata.published` | First publish time |
+| `'created'` | `_metadata.created` | Creation time |
+| `'lastModified'` | `_metadata.lastModified` | Last change |
 
-| Value | Maps to GraphQL `orderBy` path | Notes |
-|-------|-------------------------------|-------|
-| `'sortOrder'` | `{ _metadata: { sortOrder: <dir> } }` | CMS-defined sort position |
-| `'displayName'` | `{ _metadata: { displayName: <dir> } }` | Alphabetical by page name |
-| `'published'` | `{ _metadata: { published: <dir> } }` | Publication timestamp |
+## OrderDirection
 
-### SortDirection
+`'ASC' | 'DESC'`, written into the query as the Graph enum of the same name. Defaults to `'ASC'`.
 
-| Value | Maps to GraphQL enum |
-|-------|---------------------|
-| `'asc'` | `ASC` |
-| `'desc'` | `DESC` |
+## ItemsSortKey\<TProperty\>
 
-### SortOption
+| Form | Meaning |
+|------|---------|
+| `ItemsSortField` | That field, ascending |
+| `{ by: ItemsSortField; direction?: OrderDirection }` | That field, in that direction |
+| `{ property: TProperty; direction?: OrderDirection }` | A property of the `type` option. `TProperty` is `never` without `type` |
 
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `field` | `SortField` | Yes | Metadata field to sort by |
-| `direction` | `SortDirection` | Yes | Sort direction |
+## ItemsSort\<TProperty\>
 
-### Validation Rules
+One `ItemsSortKey` or a `ReadonlyArray` of them. Earlier keys take priority.
 
-- `field` must be one of the allowed `SortField` values; otherwise a runtime error is thrown listing valid fields
-- `direction` must be `'asc'` or `'desc'`
+## SortableProperty\<T\>
 
-## Modified Types
+The keys of `T['properties']` whose definition has:
 
-### GraphGetLinksOptions (existing)
+| Constraint | Values (constants in `itemsOptions.ts`) |
+|------------|------------------------------------------|
+| `type` | `SORTABLE_PROPERTY_TYPES`: `string`, `integer`, `float`, `boolean`, `dateTime` |
+| `indexingType` | `SORTABLE_INDEXING_TYPES`: `queryable`, `searchable` |
 
-| Field | Type | Required | Change |
-|-------|------|----------|--------|
-| `cache` | `boolean` | No | Unchanged (inherited from `GraphQueryOptions`) |
-| `stored` | `boolean` | No | Unchanged |
-| `slot` | `GraphSlot` | No | Unchanged |
-| `host` | `string` | No | Unchanged |
-| `publishedOnly` | `boolean` | No | Unchanged |
-| `resolveTaxonomy` | `boolean` | No | Unchanged |
-| `locales` | `string[]` | No | Unchanged |
-| **`sort`** | **`SortOption`** | **No** | **New — optional sort parameter** |
+The same constants drive the runtime check in `itemsSort.ts`.
 
-## GraphQL Query Changes
+## Options
 
-### Current `_Page` invocation (inside `_link`)
+| Type | Fields |
+|------|--------|
+| `GraphGetLinksOptions` | `GraphQueryOptions` + `locales?` (also used by `getPath`) |
+| `GraphGetItemsOptions` | `GraphGetLinksOptions` + `sort?: ItemsSort` + `limit?: number` |
+| `GraphGetTypedItemsOptions<T>` | `GraphGetLinksOptions` + `type: T` + `sort?: ItemsSort<SortableProperty<T>>` + `limit?: number` |
 
-```graphql
-_Page(locale: $locale)
-```
+## Internal
 
-### New `_Page` invocation (when sort provided)
-
-```graphql
-_Page(locale: $locale, orderBy: { _metadata: { sortOrder: ASC } })
-```
-
-### Metadata field additions
-
-`published` added to the `_metadata` selection in `LINKS_BODY`:
-
-```graphql
-_metadata {
-  key
-  sortOrder
-  displayName
-  published    # NEW
-  locale
-  types
-  url { base hierarchical default }
-}
-```
+| Name | File | Role |
+|------|------|------|
+| `ResolvedSortKey` | `itemsSort.ts` | `{ scope: 'metadata' \| 'property'; field; direction }` after validation |
+| `toOrderByClause(sort, contentType?)` | `itemsSort.ts` | Validates and serializes a sort into the `orderBy` literal |
+| `fetchAllPages(fetchPage, maxItems)` | `paging.ts` | First page, then the rest in parallel. `null` when the parent is missing |
+| `ItemsSelection` | `items.ts` | Query, `_link` field and finishing step for the untyped or typed path |
+| `QueryKind` | `util/cache.ts` | `'single' \| 'multiple' \| 'children'`, the kinds `PlatformAdapter.contentQuery` builds |

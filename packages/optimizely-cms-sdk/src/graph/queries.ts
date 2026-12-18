@@ -11,6 +11,7 @@ import { isFormContentType } from '../model/formContentTypes.js';
 import { getCachedContentTypes } from '../util/queryUtils.js';
 import { isRecord } from '../util/general.js';
 import type { PreviewContext } from '../infer.js';
+import { PAGE_VAR_DECLS, pageArguments } from './paging.js';
 
 // METADATA QUERY
 
@@ -172,7 +173,8 @@ export function findUnresolvedForms(
 
 // LINKS AND ITEMS QUERIES
 
-const LINKS_BODY = (linkType: 'PATH' | 'ITEMS', orderByClause?: string) => `{
+// `pageArgs` makes the list paged, which also asks for its `total`.
+const LINKS_BODY = (linkType: 'PATH' | 'ITEMS', pageArgs?: string) => `{
     item {
       _id
       _metadata {
@@ -181,7 +183,7 @@ const LINKS_BODY = (linkType: 'PATH' | 'ITEMS', orderByClause?: string) => `{
         }
       }
       _link(type: ${linkType}) {
-        _Page(locale: $locale${orderByClause ? `, orderBy: ${orderByClause}` : ''}) {
+        _Page(locale: $locale${pageArgs ? `, ${pageArgs}` : ''}) {${pageArgs ? '\n          total' : ''}
           items {
             _metadata {
               key
@@ -216,20 +218,20 @@ query ${opName}(${allVars}) {
 }`;
 }
 
-/** The children of one piece of content. */
+/** One page of the children of one piece of content, sized by the `$limit` and `$skip` variables. */
 export function getItemsQuery(
   opName: string,
   shape: FilterShape,
   {
     publishedOnly = false,
     orderByClause,
-  }: { publishedOnly?: boolean; orderByClause?: string } = {},
+  }: { publishedOnly?: boolean; orderByClause: string },
 ): string {
-  const allVars = getFilterVarDecls(shape);
+  const allVars = `${getFilterVarDecls(shape)}, ${PAGE_VAR_DECLS}`;
   const whereClause = getFilterWhereClause(shape, publishedOnly);
   return `
 query ${opName}(${allVars}) {
-  _Content(${whereClause}${LOCALE_CLAUSE}) ${LINKS_BODY('ITEMS', orderByClause)}
+  _Content(${whereClause}${LOCALE_CLAUSE}) ${LINKS_BODY('ITEMS', pageArguments({ orderByClause, publishedOnly }))}
 }`;
 }
 

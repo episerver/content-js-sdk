@@ -71,13 +71,18 @@ export async function MainMenu() {
 }
 ```
 
-To match the order editors set in the CMS, pass `orderBy` to `getItems()`:
+The children come back in the order editors set in the CMS. To sort them another way, pass
+`sort`:
 
 ```ts
-const children = (await getClient().getItems('/en/', {
-  orderBy: { _metadata: { sortOrder: 'ASC' } },
-})) ?? [];
+import { getClient } from '@optimizely/cms-sdk';
+
+const children = await getClient().getItems('/en/', { sort: 'displayName' });
 ```
+
+To list the children of one content type with all their properties, such as the latest
+articles under a news page, pass `type`. See
+[`getItems()`](../reference/graph-client.md#getitems) for every sort option.
 
 ## Share one helper between both
 
@@ -202,7 +207,8 @@ export async function SectionMenu({ path }: { path: string }) {
 ## Recap
 
 - `getPath()` returns a page's ancestors, top-most first, including the page itself.
-- `getItems()` returns a page's direct children.
+- `getItems()` returns a page's direct children, in the order editors set unless you pass
+  `sort`.
 - Each item holds `_metadata` with `key`, `displayName` and `url`. Derive its type from
   `GraphClient['getItems']`.
 - Pass `locales` to keep navigation in one language.

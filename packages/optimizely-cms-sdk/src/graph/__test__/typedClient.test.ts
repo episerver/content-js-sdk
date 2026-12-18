@@ -4,9 +4,8 @@ import {
   createTypedClient,
   createTypedClientFromRegistry,
 } from '../index.js';
-import type { TypedOrderBy } from '../index.js';
 import { contentType, initContentTypeRegistry } from '../../model/index.js';
-import { metadataResponse, stubGraph } from './helpers.js';
+import { contentQuery, metadataResponse, stubGraph } from './helpers.js';
 
 // FIXTURES
 
@@ -17,7 +16,7 @@ const NewsPage = contentType({
   properties: {
     headline: { type: 'string' as const },
     body: { type: 'richText' as const },
-    publishDate: { type: 'dateTime' as const },
+    publishDate: { type: 'dateTime' as const, indexingType: 'queryable' as const },
   },
 });
 
@@ -37,20 +36,6 @@ const HeroBlock = contentType({
   baseType: '_component' as const,
   properties: {
     heading: { type: 'string' as const },
-  },
-});
-
-const TestPage = contentType({
-  key: 'TestPage',
-  displayName: 'Test Page',
-  baseType: '_page' as const,
-  properties: {
-    name: { type: 'string' as const },
-    body: { type: 'richText' as const },
-    link: { type: 'link' as const },
-    priority: { type: 'integer' as const },
-    score: { type: 'float' as const },
-    published: { type: 'dateTime' as const },
   },
 });
 
@@ -127,69 +112,82 @@ describe('createTypedClientFromRegistry', () => {
   });
 });
 
-// TYPED ORDER BY
+// GET ITEMS
 
-describe('TypedOrderBy', () => {
-  type NewsOrderBy = TypedOrderBy<typeof NewsPage>;
-  type TestOrderBy = TypedOrderBy<typeof TestPage>;
+describe('typed getItems', () => {
+  const newsChildren = {
+    _Content: {
+      item: {
+        _id: 'parent',
+        _link: {
+          NewsPage: {
+            total: 1,
+            items: [
+              {
+                __typename: 'NewsPage',
+                _metadata: { key: 'news-1', types: ['NewsPage', '_Page'] },
+                headline: 'Hello',
+              },
+            ],
+          },
+        },
+      },
+    },
+  };
 
-  test('accepts richText property as nested orderBy', () => {
-    expectTypeOf<{ body: { html: 'ASC' } }>().toMatchTypeOf<NewsOrderBy>();
-  });
-
-  test('does not include string properties', () => {
-    expectTypeOf<'headline'>().not.toMatchTypeOf<keyof NewsOrderBy>();
-  });
-
-  test('accepts _metadata fields', () => {
-    expectTypeOf<{ _metadata: { sortOrder: 'ASC' } }>().toMatchTypeOf<NewsOrderBy>();
-    expectTypeOf<{ _metadata: { published: 'DESC' } }>().toMatchTypeOf<NewsOrderBy>();
-  });
-
-  test('accepts _itemMetadata fields', () => {
-    expectTypeOf<{
-      _itemMetadata: { displayName: 'ASC' };
-    }>().toMatchTypeOf<NewsOrderBy>();
-  });
-
-  test('accepts _modified system field', () => {
-    expectTypeOf<{ _modified: 'DESC' }>().toMatchTypeOf<NewsOrderBy>();
-  });
-
-  test('accepts mixed richText property and metadata', () => {
-    expectTypeOf<{
-      body: { html: 'ASC' };
-      _metadata: { published: 'DESC' };
-    }>().toMatchTypeOf<NewsOrderBy>();
-  });
-
-  test('accepts link property as nested orderBy', () => {
-    expectTypeOf<{ link: { text: 'ASC' } }>().toMatchTypeOf<TestOrderBy>();
-  });
-
-  test('accepts integer property as scalar orderBy', () => {
-    expectTypeOf<{ priority: 'ASC' }>().toMatchTypeOf<TestOrderBy>();
-  });
-
-  test('accepts float property as scalar orderBy', () => {
-    expectTypeOf<{ score: 'DESC' }>().toMatchTypeOf<TestOrderBy>();
-  });
-
-  test('does not include dateTime properties', () => {
-    expectTypeOf<'published'>().not.toMatchTypeOf<keyof TestOrderBy>();
-  });
-
-  test('orderBy option is accepted by getItems', () => {
+  test('asks for children of its own type, sorted by a property', async () => {
     const typed = createTypedClient(client, { news: NewsPage });
-    expectTypeOf<{ orderBy: { body: { html: 'DESC' } } }>().toMatchTypeOf<
+    const spy = stubGraph(client, {
+      metadata: metadataResponse(['StandardPage']),
+      operations: { GetChildren: newsChildren },
+    });
+
+    const result = await typed.news.getItems('/blog', {
+      sort: { property: 'publishDate', direction: 'DESC' },
+    });
+
+    expect(contentQuery(spy)).toContain(
+      'orderBy: { publishDate: DESC, _metadata: { key: ASC, locale: ASC } }',
+    );
+    expect(result?.map(it => it.headline)).toEqual(['Hello']);
+  });
+});
+
+// SORT
+
+describe('typed getItems sort', () => {
+  test('accepts a sortable property', () => {
+    const typed = createTypedClient(client, { news: NewsPage });
+    expectTypeOf<{ sort: { property: 'publishDate'; direction: 'DESC' } }>().toExtend<
       NonNullable<Parameters<typeof typed.news.getItems>[1]>
     >();
   });
 
-  test('orderBy option is not accepted by getPath', () => {
+  test('rejects a property that is not queryable', () => {
+    const typed = createTypedClient(client, { news: NewsPage });
+    expectTypeOf<{ sort: { property: 'headline' } }>().not.toExtend<
+      NonNullable<Parameters<typeof typed.news.getItems>[1]>
+    >();
+  });
+
+  test('accepts a metadata sort', () => {
+    const typed = createTypedClient(client, { news: NewsPage });
+    expectTypeOf<{ sort: { by: 'published'; direction: 'DESC' } }>().toExtend<
+      NonNullable<Parameters<typeof typed.news.getItems>[1]>
+    >();
+  });
+
+  test('rejects a field it cannot sort by', () => {
+    const typed = createTypedClient(client, { news: NewsPage });
+    expectTypeOf<{ sort: 'headline' }>().not.toExtend<
+      NonNullable<Parameters<typeof typed.news.getItems>[1]>
+    >();
+  });
+
+  test('is not accepted by getPath', () => {
     const typed = createTypedClient(client, { news: NewsPage });
     expectTypeOf<
       NonNullable<Parameters<typeof typed.news.getPath>[1]>
-    >().not.toHaveProperty('orderBy');
+    >().not.toHaveProperty('sort');
   });
 });

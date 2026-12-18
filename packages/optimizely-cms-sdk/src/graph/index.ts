@@ -16,7 +16,6 @@ import {
   type GraphAuth,
   type GraphGetContentOptions,
   type GraphGetItemOptions,
-  type GraphGetItemsOptions,
   type GraphGetLinksOptions,
   type GraphGetPreviewOptions,
   type GraphOptions,
@@ -32,6 +31,14 @@ import {
   normalizeGraphUrl,
   withDefaults,
 } from './options.js';
+import type {
+  AnyItemsOptions,
+  GraphGetItemsOptions,
+  GraphGetTypedItemsOptions,
+} from './itemsOptions.js';
+import type { LinkItem } from './navigation.js';
+import type { ContentProps } from '../infer.js';
+import type { AnyContentType } from '../model/contentTypes.js';
 import * as operations from './operations.js';
 import { type PlatformAdapter, resolvePlatform } from './platform.js';
 
@@ -41,7 +48,6 @@ export type { GraphVariationInput } from './filters.js';
 export type {
   GraphGetContentOptions,
   GraphGetItemOptions,
-  GraphGetItemsOptions,
   GraphGetLinksOptions,
   GraphGetPreviewOptions,
   GraphOptions,
@@ -49,18 +55,17 @@ export type {
   GraphReference,
   GraphSlot,
   PreviewParams,
-  OrderBy,
   OrderDirection,
-  ContentMetadataOrderByInput,
-  ItemMetadataOrderByInput,
-  ChangesetMetadataOrderByInput,
 } from './options.js';
 export type {
-  ContentTypeMap,
-  TypedClient,
-  TypedContentMethods,
-  TypedOrderBy,
-} from './typedClient.js';
+  GraphGetItemsOptions,
+  GraphGetTypedItemsOptions,
+  ItemsSort,
+  ItemsSortField,
+  ItemsSortKey,
+  SortableProperty,
+} from './itemsOptions.js';
+export type { ContentTypeMap, TypedClient, TypedContentMethods } from './typedClient.js';
 export { createTypedClient, createTypedClientFromRegistry } from './typedClient.js';
 export type {
   DamMode,
@@ -386,6 +391,31 @@ export class GraphClient {
   }
 
   /**
+   * Given the path or reference of a page, get its children of one content type,
+   * as full content. Children of other types are left out.
+   *
+   * @returns The children, or `null` when the page does not exist
+   *
+   * @example
+   * ```typescript
+   * const articles = await client.getItems('/blog', {
+   *   type: ArticlePage,
+   *   sort: { property: 'publishDate', direction: 'DESC' },
+   *   limit: 10,
+   * });
+   * ```
+   */
+  getItems<TContentType extends AnyContentType>(
+    reference: string | GraphReference,
+    options: GraphGetTypedItemsOptions<TContentType>,
+  ): Promise<Array<ContentProps<TContentType>> | null>;
+  /** Like the typed overload, with the content type given by its key. */
+  getItems(
+    reference: string | GraphReference,
+    options: GraphGetTypedItemsOptions<string>,
+  ): Promise<Array<ContentProps<AnyContentType>> | null>;
+  // Last, so `ReturnType<GraphClient['getItems']>` gives the link items.
+  /**
    * Given the path or reference of a page, get its "items" (i.e. the children pages)
    *
    * Supports both URL path (string) and GraphReference formats:
@@ -394,7 +424,7 @@ export class GraphClient {
    * - String format: `graph://Page/880777d5a2824399b07e93e3ca70668e?loc=en`
    *
    * @param input - URL path string or GraphReference object/string
-   * @param options - Optional host, locales filters, and orderBy
+   * @param options - Optional host, locales filters, and sort order
    * @returns A list with the metadata information of all child/descendant pages
    *
    * @example
@@ -408,16 +438,20 @@ export class GraphClient {
    * // Using string format
    * const items = await client.getItems('graph://Page/880777d5a2824399b07e93e3ca70668e?loc=en');
    *
-   * // With orderBy
+   * // Newest first (the default is the order editors set in the CMS)
    * const items = await client.getItems('/blog', {
-   *   orderBy: { _metadata: { sortOrder: 'ASC' } },
+   *   sort: { by: 'published', direction: 'DESC' },
    * });
    * ```
    */
-  async getItems(
+  getItems(
     reference: string | GraphReference,
     options?: GraphGetItemsOptions,
-  ): OperationResult<typeof operations.getItems> {
+  ): Promise<LinkItem[] | null>;
+  async getItems(
+    reference: string | GraphReference,
+    options?: AnyItemsOptions,
+  ): Promise<unknown[] | null> {
     return operations.getItems(this, reference, options);
   }
 }

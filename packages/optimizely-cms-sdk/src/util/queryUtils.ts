@@ -217,3 +217,7 @@ export const contentTypeCanHoldForms = (contentTypeName: string): boolean => {
 
   return walk(contentTypeName);
 };
+
+/** Whether content of a type needs forms fragments: it is a form container, or can hold one. */
+export const contentTypeNeedsForms = (contentTypeName: string): boolean =>
+  isFormContentType(contentTypeName) || contentTypeCanHoldForms(contentTypeName);

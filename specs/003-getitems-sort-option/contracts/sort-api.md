@@ -5,72 +5,99 @@
 ### Types (exported from `@optimizely/cms-sdk`)
 
 ```typescript
-type SortField = 'sortOrder' | 'displayName' | 'published';
-type SortDirection = 'asc' | 'desc';
+type OrderDirection = 'ASC' | 'DESC';
 
-type SortOption = {
-  field: SortField;
-  direction: SortDirection;
+type ItemsSortField = 'sortOrder' | 'displayName' | 'published' | 'created' | 'lastModified';
+
+type ItemsSortKey<TProperty extends string = never> =
+  | ItemsSortField
+  | { by: ItemsSortField; direction?: OrderDirection }
+  | { property: TProperty; direction?: OrderDirection };
+
+type ItemsSort<TProperty extends string = never> =
+  | ItemsSortKey<TProperty>
+  | ReadonlyArray<ItemsSortKey<TProperty>>;
+
+/** Property names of T that are string/integer/float/boolean/dateTime and queryable or searchable. */
+type SortableProperty<T extends AnyContentType> = /* … */;
+
+type GraphGetItemsOptions = GraphGetLinksOptions & {
+  sort?: ItemsSort; // default 'sortOrder'
+  limit?: number; // default: all children
 };
 
-type GraphGetLinksOptions = GraphQueryOptions & {
-  locales?: string[];
-  sort?: SortOption;  // NEW
+type GraphGetTypedItemsOptions<T extends AnyContentType | string> = GraphGetLinksOptions & {
+  type: T;
+  sort?: ItemsSort<T extends AnyContentType ? SortableProperty<T> : string>;
+  limit?: number;
 };
 ```
 
-### Method Signature (unchanged shape, new option)
+### Method signatures
 
 ```typescript
 class GraphClient {
-  async getItems(
+  getItems<T extends AnyContentType>(
     reference: string | GraphReference,
-    options?: GraphGetLinksOptions,
-  ): Promise<Array<{ _metadata?: { ... } }> | null>;
+    options: GraphGetTypedItemsOptions<T>,
+  ): Promise<ContentProps<T>[] | null>;
+  getItems(
+    reference: string | GraphReference,
+    options: GraphGetTypedItemsOptions<string>,
+  ): Promise<ContentProps<AnyContentType>[] | null>;
+  // Last, so ReturnType<GraphClient['getItems']> is the link item array.
+  getItems(
+    reference: string | GraphReference,
+    options?: GraphGetItemsOptions,
+  ): Promise<PageLink[] | null>;
 }
-```
 
-### Standalone Function
-
-```typescript
-async function getItems(
-  context: GraphClientContext,
-  reference: string | GraphReference,
-  options?: GraphGetLinksOptions,
-): Promise<Array<{ _metadata?: { ... } }> | null>;
+type TypedContentMethods<T> = {
+  getItems(
+    reference: string | GraphReference,
+    options?: Omit<GraphGetTypedItemsOptions<T>, 'type'>,
+  ): Promise<ContentProps<T>[] | null>;
+  // …
+};
 ```
 
 ## Behavior Contract
 
-| Scenario | Input | Expected Output |
-|----------|-------|-----------------|
-| No sort option | `getItems('/blog')` | Items in Graph API default order (unchanged) |
-| Sort by sortOrder ASC | `getItems('/blog', { sort: { field: 'sortOrder', direction: 'asc' } })` | Items ordered by sortOrder ascending |
-| Sort by displayName DESC | `getItems('/blog', { sort: { field: 'displayName', direction: 'desc' } })` | Items ordered by displayName descending |
-| Sort by published DESC | `getItems('/blog', { sort: { field: 'published', direction: 'desc' } })` | Items ordered by published date descending |
-| Invalid sort field | `getItems('/blog', { sort: { field: 'foo', direction: 'asc' } })` | Throws error: "Invalid sort field 'foo'. Valid fields: sortOrder, displayName, published" |
-| Null values in sort field | Sort with items having null sortOrder | Null items appear at end regardless of direction |
-| Empty children | Parent with no children + sort | Returns empty array |
-| Null parent | Non-existent parent + sort | Returns null |
+| Scenario | Input | `orderBy` sent / result |
+|----------|-------|-------------------------|
+| Default | `getItems('/blog')` | `{ _metadata: { sortOrder: ASC, key: ASC, locale: ASC } }` |
+| Field name | `sort: 'displayName'` | `{ _metadata: { displayName: ASC, key: ASC, locale: ASC } }` |
+| Field + direction | `sort: { by: 'published', direction: 'DESC' }` | `{ _metadata: { published: DESC, key: ASC, locale: ASC } }` |
+| Several fields | `sort: [{ by: 'published', direction: 'DESC' }, 'displayName']` | `{ _metadata: { published: DESC, displayName: ASC, key: ASC, locale: ASC } }` |
+| Property | `type: Article, sort: { property: 'title', direction: 'DESC' }` | `{ title: DESC, _metadata: { key: ASC, locale: ASC } }` |
+| Property, then metadata | `[{ property: 'priority' }, { by: 'published', direction: 'DESC' }]` | `{ priority: ASC, _metadata: { published: DESC, key: ASC, locale: ASC } }` |
+| Metadata, then property | `['displayName', { property: 'title' }]` | `{ _metadata: { displayName: ASC }, title: ASC }` (no tie-breaker) |
+| Split metadata keys | `['displayName', { property: 'title' }, 'published']` | Throws: metadata fields must be one after another |
+| Unknown field | `sort: 'foo'` | Throws: `Invalid sort field "foo". Use one of: …` |
+| Bad direction | `{ by: 'published', direction: 'UP' }` | Throws: `Invalid sort direction for "published"` |
+| Property without `type` | `sort: { property: 'title' }` | Throws: needs the `type` option |
+| Missing property | `{ property: 'missing' }` | Throws: has no property "missing" |
+| Unsortable type | `{ property: 'body' }` (richText) | Throws: names the sortable property types |
+| Default indexing | `{ property: 'summary' }` | Throws: set its indexingType to 'queryable' or 'searchable' |
+| Unregistered type | `type: 'Unknown'` | Throws `GraphMissingContentTypeError` |
+| Bad limit | `limit: 0` | Throws: expected a positive integer |
+| 150 children | none | Two requests (`skip: 0` and `skip: 100`, `limit: 100`), 150 items |
+| Missing parent | none | `null` |
 
 ## GraphQL Query Contract
 
-When `sort` is provided, the generated query includes `orderBy` on `_Page`:
+### Without `type`
 
 ```graphql
-query GetItems($key: String!, $locale: [Locales]) {
-  _Content(where: { _metadata: { key: { eq: $key } } }, locale: $locale) {
+query GetItems($key: String, $version: String, $metadataLocale: String, $locale: [Locales], $limit: Int, $skip: Int) {
+  _Content(where: …, locale: $locale) {
     item {
       _id
       _metadata { ...on InstanceMetadata { path } }
       _link(type: ITEMS) {
-        _Page(locale: $locale, orderBy: { _metadata: { sortOrder: ASC } }) {
-          items {
-            _metadata {
-              key sortOrder displayName published locale types
-              url { base hierarchical default }
-            }
-          }
+        _Page(locale: $locale, where: { _metadata: { status: { eq: "Published" } } }, orderBy: { _metadata: { sortOrder: ASC, key: ASC, locale: ASC } }, limit: $limit, skip: $skip) {
+          total
+          items { _metadata { key sortOrder displayName published locale types url { base hierarchical default } } }
         }
       }
     }
@@ -78,4 +105,25 @@ query GetItems($key: String!, $locale: [Locales]) {
 }
 ```
 
-When `sort` is not provided, the query remains unchanged (no `orderBy` clause).
+The `where` on the link field appears whenever `publishedOnly` is on (the default, unless the reference names a version). The parent's status filter doesn't reach `_link`, so without it a client that can see drafts gets every version of each child.
+
+### With `type`
+
+A `GetContentMetadata` request runs first, to find whether the parent exists and which fragments the instance supports. Then:
+
+```graphql
+fragment ArticlePage on ArticlePage { … }
+query GetChildren($key: String, $version: String, $metadataLocale: String, $locale: [Locales], $limit: Int, $skip: Int) {
+  _Content(where: …, locale: $locale) {
+    item {
+      _id
+      _link(type: ITEMS) {
+        ArticlePage(locale: $locale, where: …same as above…, orderBy: …same as above…, limit: $limit, skip: $skip) {
+          total
+          items { __typename ...ArticlePage _metadata { variation } }
+        }
+      }
+    }
+  }
+}
+```
