@@ -77,7 +77,7 @@ export function mapContentNodes(
  * for every piece of content nested in it — content areas and the `item` of a
  * content reference carry the same alias.
  */
-export const hoistCategories = (item: unknown): unknown =>
+const hoistCategories = (item: unknown): unknown =>
   mapContentNodes(item, node => {
     const { itemMetadata, ...rest } = node;
     const categories = itemMetadata?.categories;
