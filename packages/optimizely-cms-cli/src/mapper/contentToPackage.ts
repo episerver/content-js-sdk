@@ -34,7 +34,7 @@ function transformContentType(
   // `componentPreview` decides what the CLI pushes as a preview URL, and the CMS has no field for it.
   const {
     extends: _,
-    componentPreview: unusedComponentPreview,
+    componentPreview: isOptedOut,
     ...parsedContentType
   } = normalizeMayContainTypes(contentType, allowedKeys);
   const formattedProperties = transformProperties(properties, key);
@@ -43,7 +43,7 @@ function transformContentType(
   return {
     ...parsedContentType,
     // an empty icon means "no icon": omit it rather than sending a blank value
-    icon: parsedContentType.icon || undefined,
+    icon: parsedContentType.icon === '' ? undefined : parsedContentType.icon,
     properties: formattedProperties,
     ...(contracts ? { contracts } : {}),
   };
