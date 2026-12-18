@@ -4,6 +4,7 @@ import Header from '@/components/base/Header';
 import { getClient } from '@optimizely/cms-sdk';
 import { setContext, withAppContext } from '@optimizely/cms-sdk/react/server';
 import { notFound } from 'next/navigation';
+import { pageLocale } from '@/util/locale';
 
 type Props = {
   params: Promise<{
@@ -45,11 +46,13 @@ export async function Page({ params }: Props) {
     key: content[0]?._metadata?.key,
   });
 
+  const locale = pageLocale(content[0]);
+
   return (
     <>
-      <Header currentPath={path} />
-      <ContentLayout content={content[0]} currentPath={path} />
-      <Footer currentPath={path} />
+      <Header currentPath={path} locale={locale} />
+      <ContentLayout content={content[0]} currentPath={path} locale={locale} />
+      <Footer currentPath={path} locale={locale} />
     </>
   );
 }

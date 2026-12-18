@@ -1,11 +1,13 @@
 import { getClient } from '@optimizely/cms-sdk';
 import { SidebarNav } from './SidebarNav';
+import { localePrefix } from '@/util/locale';
 
 interface SidebarNavWrapperProps {
   currentPath: string;
+  locale: string;
 }
 
-export async function SidebarNavWrapper({ currentPath }: SidebarNavWrapperProps) {
+export async function SidebarNavWrapper({ currentPath, locale }: SidebarNavWrapperProps) {
   // Check if URL contains "about-us" to show sidebar navigation
   const showSidebar = currentPath.includes('about-us');
 
@@ -14,11 +16,11 @@ export async function SidebarNavWrapper({ currentPath }: SidebarNavWrapperProps)
   }
 
   const client = getClient();
-  // Locale is the first URL segment, e.g. "/de/about-us" -> "de"
-  const locale = currentPath.split('/')[1] || 'en';
   // Always fetch children of about-us for the sidebar
   const siblings =
-    (await client.getItems(`/${locale}/about-us`, { locales: [locale] })) ?? [];
+    (await client.getItems(`${localePrefix(currentPath, locale)}/about-us`, {
+      locales: [locale],
+    })) ?? [];
 
   // Fetch children for each sibling to build the navigation tree
   const navigationTree = await Promise.all(

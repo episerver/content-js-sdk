@@ -1,4 +1,5 @@
 import { getClient } from '@optimizely/cms-sdk';
+import { localePrefix } from '@/util/locale';
 
 interface FooterLink {
   label: string;
@@ -16,15 +17,14 @@ const mapToLinks = (items: any[] | null) =>
     href: item._metadata?.url?.hierarchical,
   })) ?? [];
 
-async function Footer({ currentPath }: { currentPath: string }) {
+async function Footer({ currentPath, locale }: { currentPath: string; locale: string }) {
   const client = getClient();
-  // Locale is the first URL segment, e.g. "/de/alloy-plan" -> "de"
-  const locale = currentPath.split('/')[1] || 'en';
+  const prefix = localePrefix(currentPath, locale);
   // Paths must use the same locale as `locales`, otherwise nothing matches both.
   const [products, company, newsEvents] = await Promise.all([
-    client.getItems(`/${locale}/`, { locales: [locale] }),
-    client.getItems(`/${locale}/about-us`, { locales: [locale] }),
-    client.getItems(`/${locale}/about-us/news-events`, { locales: [locale] }),
+    client.getItems(`${prefix}/`, { locales: [locale] }),
+    client.getItems(`${prefix}/about-us`, { locales: [locale] }),
+    client.getItems(`${prefix}/about-us/news-events`, { locales: [locale] }),
   ]);
 
   const sections: FooterSection[] = [

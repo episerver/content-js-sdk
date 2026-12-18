@@ -4,9 +4,14 @@ import { SidebarNavWrapper } from './SidebarNavWrapper';
 interface ContentLayoutProps {
   content: any;
   currentPath: string;
+  locale: string;
 }
 
-export async function ContentLayout({ content, currentPath }: ContentLayoutProps) {
+export async function ContentLayout({
+  content,
+  currentPath,
+  locale,
+}: ContentLayoutProps) {
   const showSidebar = currentPath.includes('about-us');
 
   if (showSidebar) {
@@ -15,7 +20,7 @@ export async function ContentLayout({ content, currentPath }: ContentLayoutProps
         <div className='flex gap-8 py-8'>
           {/* Sidebar Navigation - Hidden on mobile, visible on md and up */}
           <aside className='hidden md:block w-64 shrink-0'>
-            <SidebarNavWrapper currentPath={currentPath} />
+            <SidebarNavWrapper currentPath={currentPath} locale={locale} />
           </aside>
 
           {/* Main Content */}

@@ -1,18 +1,19 @@
 import Link from 'next/link';
 import { getClient } from '@optimizely/cms-sdk';
 import { MobileMenu } from './MobileMenu';
+import { localePrefix } from '@/util/locale';
 
 interface HeaderProps {
   currentPath: string;
+  locale: string;
   logoText?: string;
 }
 
-async function Header({ currentPath }: HeaderProps) {
+async function Header({ currentPath, locale }: HeaderProps) {
   const client = getClient();
-  // Locale is the first URL segment, e.g. "/de/alloy-plan" -> "de"
-  const locale = currentPath.split('/')[1] || 'en';
+  const prefix = localePrefix(currentPath, locale);
   // Start page of that locale. The path selects *which* page, `locales` filters its children.
-  const startPagePath = `/${locale}/`;
+  const startPagePath = `${prefix}/`;
   // Without `locales` the ancestors resolve per-page, so a breadcrumb can mix languages.
   const ancestors = (await client.getPath(currentPath, { locales: [locale] })) || [];
   const navLinks = (await client.getItems(startPagePath, { locales: [locale] })) ?? [];
@@ -46,7 +47,7 @@ async function Header({ currentPath }: HeaderProps) {
             {/* Navigation */}
             <nav className='flex items-center space-x-8'>
               {/* Logo */}
-              <Link href={`/${locale}`} className='shrink-0'>
+              <Link href={prefix || '/'} className='shrink-0'>
                 <img src='/logo.png' alt='Logo' className='h-14 w-auto' />
               </Link>
 

@@ -5,6 +5,7 @@ import Header from '@/components/base/Header';
 import Footer from '@/components/base/Footer';
 import { withAppContext } from '@optimizely/cms-sdk/react/server';
 import { NextPreviewComponent } from '@optimizely/cms-sdk/react/nextjs';
+import { pageLocale } from '@/util/locale';
 
 type Props = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -26,6 +27,7 @@ async function Page({ searchParams }: Props) {
 
   // Get the path from the response metadata
   const path = content._metadata?.url?.hierarchical || '/';
+  const locale = pageLocale(content);
 
   return (
     <>
@@ -38,9 +40,9 @@ async function Page({ searchParams }: Props) {
         }
       ></Script>
       <NextPreviewComponent cmsUrl={process.env.OPTIMIZELY_CMS_URL} />
-      <Header currentPath={path} />
-      <ContentLayout content={content} currentPath={path} />
-      <Footer currentPath={path} />
+      <Header currentPath={path} locale={locale} />
+      <ContentLayout content={content} currentPath={path} locale={locale} />
+      <Footer currentPath={path} locale={locale} />
     </>
   );
 }
