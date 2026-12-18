@@ -7,6 +7,10 @@ export const HTTP_STATUS = {
   NOT_FOUND: 404,
   CONFLICT: 409,
   PRECONDITION_FAILED: 412,
+  TOO_MANY_REQUESTS: 429,
+  UNPROCESSABLE_ENTITY: 422,
+  CREATED: 201,
+  INTERNAL_SERVER_ERROR: 500,
 } as const;
 
 /** Whether an item from the API has a key, which its schema leaves optional. */

@@ -75,6 +75,15 @@ management portal:
 | `OPTIMIZELY_DXP_CLIENT_SECRET` | For `deploy` | The client secret of the same key                                                                                                   |
 | `OPTIMIZELY_DXP_API_URL`       | No           | The Deployment API URL. Defaults to `https://paasportal.episerver.net/api/v1.0`. Set it when your project is on another portal host |
 
+`annotations push` talks to Opal (ADS) and uses its own settings:
+
+| Variable                     | Required                  | Description                                                           |
+| ---------------------------- | ------------------------- | --------------------------------------------------------------------- |
+| `OPTIMIZELY_ADS_API_URL`     | For `annotations push`    | The Opal API gateway, for example `https://opal.example.com`. Use https |
+| `OPTIMIZELY_ADS_TOKEN`       | For `annotations push`    | A bearer token Opal accepts                                           |
+| `OPTIMIZELY_ADS_INSTANCE_ID` | For `annotations push`    | The Opal instance ID, sent as `X-Instance-Id`                         |
+| `OPTIMIZELY_ADS_SOURCE_ID`   | For `annotations push`    | The ID of the connected source in Opal. It isn't a CMS or Opal instance ID |
+
 > [!NOTE]
 >
 > The CLI doesn't read `OPTIMIZELY_CMS_URL`. That variable belongs to your app, which uses
@@ -414,6 +423,54 @@ optimizely-cms-cli config patch --dryRun
 | Display templates and property groups | Added automatically  | Only when they changed     |
 | Notices changes made in the CMS       | No                   | Yes                        |
 | Locales and applications              | Skipped              | Synced when they changed   |
+
+## `annotations push`
+
+Pushes the `annotations` (instructions and labels) declared in your content type
+definitions to Opal (ADS). It sends nothing to the CMS, and `config push` never sends
+annotations to the CMS either.
+
+```sh
+optimizely-cms-cli annotations push [file] [--dryRun] [--takeOwnership]
+```
+
+### Reference
+
+#### Arguments
+
+- `file` (optional) — the path to the config file. Defaults to `./optimizely.config.mjs`.
+
+#### Flags
+
+| Flag              | Default | Description                                                                                        |
+| ----------------- | ------- | -------------------------------------------------------------------------------------------------- |
+| `--dryRun`        | `false` | Prints what would be sent and sends nothing. Needs no Opal settings                                |
+| `--takeOwnership` | `false` | Overwrites annotations owned by another origin, such as labels edited in the ADS UI                |
+
+### Usage
+
+```ts
+export const Hero = contentType({
+  key: 'Hero',
+  baseType: '_component',
+  displayName: 'Hero',
+  annotations: {
+    instructions: 'Use at the top of a landing page.',
+    labels: { role: 'hero', intent: ['introduce'], contentType: ['heading', 'image'] },
+  },
+});
+```
+
+- Each content type with `annotations` becomes one annotation in Opal. A content type
+  without them sends nothing, so it never clears what is stored in Opal.
+- The set of `labels` replaces the stored set. It needs a `role`, an `intent` and a
+  `contentType`. Leave `labels` out to send instructions only.
+- Annotations the command wrote earlier are updated. If another origin owns one, the
+  command reports the owner, skips it and exits with code 1. Run it again with
+  `--takeOwnership` to overwrite it.
+- The command stops at the first error that would repeat for every annotation, such as an
+  authentication error or an unreachable Opal. It exits with code 1 after any failure.
+- Run it as its own CI step after `config push`. A failure here doesn't affect the CMS.
 
 ## `config pull`
 
