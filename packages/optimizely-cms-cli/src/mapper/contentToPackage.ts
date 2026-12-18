@@ -35,7 +35,7 @@ function transformContentType(
   // is synced to Opal. The CMS has no field for either.
   const {
     extends: _,
-    componentPreview: unusedComponentPreview,
+    componentPreview: isOptedOut,
     ...withAnnotations
   } = normalizeMayContainTypes(contentType, allowedKeys);
   const { annotations: unusedAnnotations, ...parsedContentType } = withAnnotations;
@@ -45,7 +45,7 @@ function transformContentType(
   return {
     ...parsedContentType,
     // an empty icon means "no icon": omit it rather than sending a blank value
-    icon: parsedContentType.icon || undefined,
+    icon: parsedContentType.icon === '' ? undefined : parsedContentType.icon,
     properties: formattedProperties,
     ...(contracts ? { contracts } : {}),
   };
