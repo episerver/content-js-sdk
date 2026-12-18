@@ -204,7 +204,7 @@ query GetChildren($key: String, $version: String, $metadataLocale: String, $loca
     item {
       _id
       _link(type: ITEMS) {
-        ArticlePage(locale: $locale, orderBy: { _metadata: { published: DESC, key: ASC } }, limit: $limit, skip: $skip) {
+        ArticlePage(locale: $locale, where: { _metadata: { status: { eq: "Published" } } }, orderBy: { _metadata: { published: DESC, key: ASC, locale: ASC } }, limit: $limit, skip: $skip) {
           total
           items {
             __typename
@@ -300,7 +300,7 @@ query GetItems($key: String, $version: String, $metadataLocale: String, $locale:
         }
       }
       _link(type: ITEMS) {
-        _Page(locale: $locale, orderBy: { _metadata: { sortOrder: ASC, key: ASC } }, limit: $limit, skip: $skip) {
+        _Page(locale: $locale, where: { _metadata: { status: { eq: "Published" } } }, orderBy: { _metadata: { sortOrder: ASC, key: ASC, locale: ASC } }, limit: $limit, skip: $skip) {
           total
           items {
             _metadata {
