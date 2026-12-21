@@ -127,7 +127,9 @@ export type {
   PropertyGroupType,
   ApplicationsType,
   ApplicationHostType,
+  PropertyGroupRegistry,
 } from './buildConfig.js';
+export { ContentTypeRegistry, MayContainRegistry, MayContainKey } from './contentTypes.js';
 export {
   init as initContentTypeRegistry,
   isContentTypeRegistered,

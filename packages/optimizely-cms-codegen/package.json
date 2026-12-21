@@ -1,0 +1,39 @@
+{
+  "name": "@optimizely/cms-codegen",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Auto-generates Optimizely CMS component registry and TypeScript types",
+  "type": "module",
+  "scripts": {
+    "build": "tsdown",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "keywords": [
+    "optimizely",
+    "cms"
+  ],
+  "author": "Optimizely",
+  "license": "Apache-2.0",
+  "files": [
+    "dist"
+  ],
+  "bin": {
+    "opti-codegen": "./dist/cli.js",
+    "opti-dev": "./dist/dev.js"
+  },
+  "dependencies": {
+    "fast-glob": "^3.3.2",
+    "chokidar": "^3.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsdown": "^0.4.1",
+    "typescript": "^5.7.2",
+    "vitest": "^3.1.6"
+  },
+  "peerDependencies": {
+    "@optimizely/cms-sdk": "workspace:*",
+    "typescript": ">=5"
+  }
+}
