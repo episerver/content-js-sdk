@@ -375,6 +375,9 @@ describe('validateContentAreaConstraints', () => {
           mainContent: {
             type: 'content',
             allowedTypes: ['Teaser', 'Teaser', 'Hero'],
+          },
+          sideContent: {
+            type: 'content',
             restrictedTypes: ['_image', '_image'],
           },
         },
