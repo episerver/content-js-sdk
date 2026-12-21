@@ -26,10 +26,75 @@ export type MediaStringTypes = (typeof MEDIA_BASE_TYPES)[number];
 
 export type PropertiesRecord = Record<string, AnyProperty>;
 
+/**
+ * Icon shown next to a content type in the CMS UI.
+ *
+ * The listed values are the icons the CMS ships with; any other string is
+ * accepted for custom icons. `(string & {})` keeps autocomplete on the
+ * predefined names while still allowing custom text.
+ */
+export type ContentTypeIcon =
+  | 'Banner'
+  | 'Box'
+  | 'Browser'
+  | 'Bundle'
+  | 'Checkbox'
+  | 'Checklist'
+  | 'Code'
+  | 'Comment'
+  | 'Dashboard'
+  | 'Document'
+  | 'Email'
+  | 'Excel spreadsheet'
+  | 'Folder'
+  | 'Globe'
+  | 'Grid'
+  | 'Heading'
+  | 'Image'
+  | 'Image landscape'
+  | 'Layers'
+  | 'Link'
+  | 'List'
+  | 'Page'
+  | 'PDF file'
+  | 'Quote'
+  | 'Section'
+  | 'Shapes'
+  | 'Shopping cart'
+  | 'Sidebar'
+  | 'Start page'
+  | 'Table'
+  | 'Tablet'
+  | 'Tag'
+  | 'Task list'
+  | 'Text input'
+  | 'Toggle'
+  | 'Video'
+  | 'Website'
+  | 'Window'
+  | 'Word document'
+  | 'ZIP archive'
+  | (string & {});
+
 /** A "Base" content type that includes all common attributes for all content types */
 type BaseContentType = {
   key: string;
   displayName: string;
+  icon?: ContentTypeIcon;
+  /**
+   * Whether this content type can be previewed on its own, outside any page
+   * around it. Defaults to `true`.
+   *
+   * Set it to `false` for a content type that only makes sense in place — one
+   * that reads from the page around it, or renders to nothing by itself. It is
+   * then left out of the `componentPreviewUrlFormats` the CLI pushes, so the
+   * CMS never offers the preview, and the standalone preview route refuses to
+   * render it.
+   *
+   * Lives only in this SDK: the CMS does not store it, and `config push`
+   * strips it from the manifest.
+   */
+  componentPreview?: boolean;
   extends?: AnyContract | AnyContract[];
   properties?: PropertiesRecord;
 };

@@ -38,8 +38,31 @@ type WebsiteApplicationType = BaseApplicationType & {
   type: 'website';
   /** @description Whether to use preview tokens for this application. Only applicable when the type is 'website'. */
   usePreviewTokens?: boolean;
-  /** @description A dictionary of preview URL formats keyed by content type base or content type key. Only applicable when the type is 'website'. */
+  /**
+   * @description A dictionary of preview URL formats keyed by content type base or content type key. Only applicable when the type is 'website'.
+   *
+   * `'any'` is the fallback used for anything without its own entry. A base
+   * type such as `'_component'` covers every content type built on it, and a
+   * content type key beats both.
+   *
+   * The CMS fills in `{host}`, `{key}`, `{version}`, `{locale}` and
+   * `{context}`.
+   */
   previewUrlFormats?: {
+    [key: string]: string;
+  };
+  /**
+   * @description A dictionary of URL formats for previewing one component on its own, keyed by base type or content type key. Only applicable when the type is 'website'.
+   *
+   * Separate from {@linkcode previewUrlFormats}, which is how a whole page is
+   * previewed. An entry here is what the CMS opens to show a single component
+   * outside any page around it, so only the kinds of content you add an entry
+   * for get one.
+   *
+   * The CMS fills in `{host}`, `{key}`, `{version}`, `{locale}` and
+   * `{context}`.
+   */
+  componentPreviewUrlFormats?: {
     [key: string]: string;
   };
 };

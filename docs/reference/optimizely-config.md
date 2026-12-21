@@ -83,7 +83,8 @@ Content items to create in the CMS, so that an application has a start page to p
 | `hosts`                        | `object[]`                        | No        | The domains the application answers on. See below                            |
 | `useApplicationSpecificAssets` | `boolean`                         | No        | Give the application its own assets folder                                   |
 | `usePreviewTokens`             | `boolean`                         | No        | `'website'` only. Send preview tokens to the preview URL                     |
-| `previewUrlFormats`            | `Record<string, string>`          | No        | `'website'` only. Preview URL per base type or content type key              |
+| `previewUrlFormats`            | `Record<string, string>`          | No        | `'website'` only. Page preview URL per `any`, base type or content type key  |
+| `componentPreviewUrlFormats`   | `Record<string, string>`          | No        | `'website'` only. Same keys, for previewing one component on its own         |
 
 When `previewUrlFormats` is left out of a new `'website'` application, it defaults to:
 
@@ -92,6 +93,114 @@ previewUrlFormats = {
   any: '{host}/preview?key={key}&ver={version}&loc={locale}&ctx={context}',
 };
 ```
+
+Both dictionaries take the same keys: `any` for everything without an entry of its own, a
+base type, or a single content type by its key. A content type key wins over a base type,
+and a base type over `any`.
+
+`previewUrlFormats` is how a whole page is previewed. `componentPreviewUrlFormats` is how
+a single component is previewed outside any page, and has no default — only the content
+you give an entry gets one:
+
+```js
+componentPreviewUrlFormats: {
+  // every component
+  _component: '{host}/preview/component?key={key}&ver={version}&loc={locale}&ctx={context}',
+  // and this one somewhere else again
+  HeroComponent: '{host}/preview/hero?key={key}&ver={version}&loc={locale}&ctx={context}',
+}
+```
+
+The CMS fills in `{host}`, `{key}`, `{version}`, `{locale}` and `{context}`.
+
+`config push` rejects a `componentPreviewUrlFormats` key that names nothing previewable:
+`_folder`, a contract, a display template, or a content type this project does not define.
+
+### Opting a content type out of component previews
+
+A base type covers every content type built on it. To leave one out, set
+`componentPreview: false` on the content type itself.
+
+Three components, one of which only makes sense inside a page:
+
+```ts
+// src/components/Hero.tsx
+export const HeroContentType = contentType({
+  key: 'Hero',
+  displayName: 'Hero',
+  baseType: '_component',
+});
+
+// src/components/Card.tsx
+export const CardContentType = contentType({
+  key: 'Card',
+  displayName: 'Card',
+  baseType: '_component',
+});
+
+// src/components/Banner.tsx
+export const BannerContentType = contentType({
+  key: 'Banner',
+  displayName: 'Banner',
+  baseType: '_component',
+  // reads from the page around it, so it is nothing on its own
+  componentPreview: false,
+});
+```
+
+The application asks for one preview URL covering every component:
+
+```js
+// optimizely.config.mjs
+applications: [
+  {
+    key: 'site',
+    displayName: 'Site',
+    type: 'website',
+    componentPreviewUrlFormats: {
+      _component: '{host}/preview/component?key={key}&ver={version}&loc={locale}',
+    },
+  },
+],
+```
+
+The CMS has no field for `componentPreview`, so `config push` resolves the dictionary
+before sending it: the base type is expanded into one entry per content type, and the
+opted-out one is left out. The CMS receives
+
+```json
+{
+  "Hero": "{host}/preview/component?key={key}&ver={version}&loc={locale}",
+  "Card": "{host}/preview/component?key={key}&ver={version}&loc={locale}"
+}
+```
+
+Banner is still pushed as a content type and editors still use it — it just has no
+component preview, so the CMS never offers one.
+
+Naming it explicitly changes nothing:
+
+```js
+componentPreviewUrlFormats: {
+  _component: '{host}/preview/component?key={key}',
+  Banner: '{host}/preview/banner?key={key}', // ignored, and push warns
+}
+```
+
+The content type wins over the config: it is the more specific statement, and it sits
+with the component rather than in a file across the project.
+
+One consequence of resolving at push time: a base type covers the content types **this
+project knows when you push**. One added elsewhere against the same CMS is not covered
+until someone pushes again.
+
+[`createStandalonePreview`](../guides/component-previews.md) honours the same flag, so a
+request that reaches the route some other way renders nothing rather than the component.
+
+The route you point at receives the key of real content, so it renders through
+[`getPreviewContent`](./graph-client.md), as `app/preview/page.tsx` does. The standalone
+component preview is a different thing: it takes `?type=` and renders stand-in content,
+so it is reached from a catalogue of your own, not from one of these entries.
 
 Each entry in `hosts` has these fields:
 
