@@ -1,4 +1,4 @@
-// Content type and display template
+// Content type and display templatewa
 export type { PropertyGroupType } from './model/index.js';
 export {
   buildConfig,
@@ -12,6 +12,11 @@ export {
   initContentTypeRegistry,
   initDisplayTemplateRegistry,
 } from './model/index.js';
+
+// Previewing one component on its own splits by who reads it:
+// `@optimizely/cms-sdk/mock` declares its stand-in content,
+// `@optimizely/cms-sdk/react/standalone` serves the page, and
+// `@optimizely/cms-sdk/protocol` is the contract an embedder reads.
 
 // GraphQL
 export type {

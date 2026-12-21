@@ -8,12 +8,15 @@ export const HeadingComponent = contentType({
   compositionBehaviors: ['elementEnabled'],
   displayName: 'Heading',
   description: 'Heading element with an optional icon.',
+  icon: 'heading',
   properties: {
     heading: {
       type: 'string',
       displayName: 'Heading',
       isLocalized: true,
       sortOrder: 1,
+      // What a preview shows before an editor has authored one.
+      mock: 'Built for the long run 123',
     },
   },
 });
@@ -25,7 +28,7 @@ export const HeadingDisplayTemplate = displayTemplate({
   contentType: 'HeadingElement',
   settings: {
     level: {
-      editor: 'select',
+      editor: 'variant',
       displayName: 'Level',
       sortOrder: 1,
       choices: {

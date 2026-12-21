@@ -6,6 +6,10 @@ import {
   BannerComponentType,
 } from '../../__test__/fixtures.js';
 
+/** Properties are built loosely here to test how mock input is handled. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- see above
+type Loose = any;
+
 describe('Testing transformProperties', () => {
   it('should keep HeroComponentType properties without content type objects unchanged', () => {
     const result = transformProperties(
@@ -255,5 +259,41 @@ describe('Testing transformProperties', () => {
         items: { type: 'contentReference', restrictedTypes: ['FolderPage'] },
       },
     });
+  });
+});
+
+describe('mock values', () => {
+  test('are stripped: they belong to previews, not to the content model', () => {
+    const result = transformProperties(
+      {
+        heading: {
+          type: 'string',
+          displayName: 'Heading',
+          mock: 'Built for the long run',
+        },
+        featured: { type: 'boolean', mock: true },
+      } as Loose,
+      'Hero',
+    );
+
+    expect(result).toEqual({
+      heading: { type: 'string', displayName: 'Heading' },
+      featured: { type: 'boolean' },
+    });
+  });
+
+  test('are stripped from array items as well', () => {
+    const result = transformProperties(
+      { tags: { type: 'array', items: { type: 'string', mock: 'running' } } } as Loose,
+      'Hero',
+    );
+
+    expect(result).toEqual({ tags: { type: 'array', items: { type: 'string' } } });
+  });
+
+  test('a property with no mock is untouched', () => {
+    const result = transformProperties({ heading: { type: 'string' } } as Loose, 'Hero');
+
+    expect(result).toEqual({ heading: { type: 'string' } });
   });
 });
