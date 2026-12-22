@@ -24,6 +24,8 @@ export default async function Page({ params }: Props) {
 
   const client = getClient();
 
+  console.log('slug:', slug);
+
   if (!variation) {
     console.log('Showing original');
 

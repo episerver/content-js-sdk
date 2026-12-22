@@ -10,10 +10,14 @@ import { cookies } from 'next/headers';
 
 const SDK_KEY = process.env.OPTIMIZELY_FX_SDK_KEY!;
 const ACCESS_TOKEN = process.env.OPTIMIZELY_FX_ACCESS_TOKEN;
+// Non-production FX tenants (e.g. the pre-production app) serve datafiles from their own
+// CDN host instead of the default cdn.optimizely.com / config.optimizely.com.
+const DATAFILE_URL_TEMPLATE = process.env.OPTIMIZELY_FX_DATAFILE_URL_TEMPLATE;
 
 const pollingConfigManager = createPollingProjectConfigManager({
   sdkKey: SDK_KEY,
   datafileAccessToken: ACCESS_TOKEN,
+  urlTemplate: DATAFILE_URL_TEMPLATE,
   autoUpdate: true,
   updateInterval: 60000, // 1 minute
 });
@@ -72,11 +76,14 @@ export async function getVariation(path: string) {
   const user = await getUserContext();
   const decision = user.decide(ruleset);
 
+  console.log('Decision:', decision);
   return getCmsVariation(decision.variationKey);
 }
 
 export async function trackRegistration() {
   const user = await getUserContext();
+  console.log('Tracking registration for user:', user.getUserId());
 
+  // event registration configured in Metrics in FX Ruleset
   user.trackEvent('registrations');
 }
