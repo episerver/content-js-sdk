@@ -80,12 +80,20 @@ really did see this specific variation — count it."** Nothing about a visitor'
 counts toward the test (not in the sample size, not in the final percentages) until an
 impression has been recorded for them.
 
-**Simple analogy — a magazine ad.** Imagine two versions of a magazine ad, A and B, and an
-intern randomly staples version A or B into each magazine before it ships. Stapling the ad
-in is like "deciding" — the system has picked which version this reader *will* get. But
-the ad agency doesn't bill the client, or count that reader in the results, until the
-magazine is actually opened to that page and someone's eyes land on it. "The magazine was
-opened to the ad" is the **impression** — proof it was actually seen, not just assigned.
+**Simple analogy — handing out flyers.** Say you have two versions of a flyer, A and B.
+You print 100 of each and ask a helper to hand them out on the street, alternating A, B,
+A, B. Printing and handing out the flyers is like "deciding" — you've picked who gets
+which version. But if someone takes a flyer and drops it straight in the trash without
+looking, that doesn't help you learn anything. Only when someone actually **reads** the
+flyer does it count toward your test. That moment of reading it is the **impression**.
+
+**A second analogy — a TV commercial.** A TV channel schedules ad A to play at 8:00 PM and
+ad B to play at 8:05 PM. The scheduling is "deciding" — it's already fixed which ad airs
+when. But if nobody has the TV on at 8:00 PM, ad A technically played, yet zero people saw
+it — zero impressions. Only the viewers who actually have the TV on, tuned to that
+channel, at that exact moment, generate an impression. A test that only counted "ad was
+scheduled" instead of "ad was actually watched" would wildly overcount how many people it
+really reached.
 
 **Grounded in this project's own code**, [`fx.ts`](src/lib/fx.ts):
 
