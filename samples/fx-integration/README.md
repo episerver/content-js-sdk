@@ -113,16 +113,24 @@ This sample site assumes:
 - There is a page under `/en/landing` that is running an experiment (i.e., different visitors will get different versions of the page)
 - The existance of a feature flag with the key `tv_genre` (the `tv_genre` contains the rules about which user will get which version)
 - Variations in Feature Experimentation have the same name as variations in CMS.
+- The flag has two variables that tell the site it drives CMS content, and which page: `cms_flag` (`true`) and `cms_path` (`/en/landing/`). The site reads these to build its cached list of target URLs (see [`src/lib/fx.ts`](./src/lib/fx.ts)) instead of hardcoding which pages have experiments.
 
 To reproduce it:
 
 1. In Feature Experimentation, create a feature flag with key `tv_genre`. [Read the Feature Experimentation documentation](https://support.optimizely.com/hc/en-us/articles/38906082664077-Manage-flags) to be familiar with flags.
-2. In Feature Experimentation, create variations for the flag. [Read the Feature Experimentation docs to learn more about flag variations](https://support.optimizely.com/hc/en-us/articles/38676757193485-Create-flag-variations).
+2. Add two variables to the flag: `cms_flag` (type boolean, value `true`) and `cms_path` (type string, value `/en/landing/`, trailing slash included).
+
+   > [!WARNING]
+   >
+   > Without these two variables, the site treats `/en/landing` as a plain page with no
+   > experiment at all — it won't 404, it'll just always show the default CMS content.
+
+3. In Feature Experimentation, create variations for the flag. [Read the Feature Experimentation docs to learn more about flag variations](https://support.optimizely.com/hc/en-us/articles/38676757193485-Create-flag-variations).
 
    For example, create the variations `k_drama`, `action` and `sports`
 
-3. In CMS, create a page with the content type `BlankExperience` with URL `landing`.
-4. In CMS, create variations for that page. You should use the names you used in FX to create variations in the CMS.
+4. In CMS, create a page with the content type `BlankExperience` with URL `landing`.
+5. In CMS, create variations for that page. You should use the names you used in FX to create variations in the CMS.
 
    In this example, create the variations `k_drama`, `action` and `sports`
 

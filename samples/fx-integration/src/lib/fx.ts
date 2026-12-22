@@ -32,17 +32,57 @@ const optimizelyFxClient = createInstance({
   odpManager: odpManager,
 });
 
-/**
- * Returns the name of the ruleset in the given path. Returns `null`
- * if there is no experiment running
- */
-export function getRuleset(path: string) {
-  // In this example, we are mapping specific paths with experiments
-  const mapping: Record<string, string> = {
-    '/en/landing/': 'tv_genre',
-  };
+// A flag opts in to driving CMS content by setting these two variables (strings, since
+// flag variable values always arrive as strings regardless of their declared type - a
+// `cms_flag` typed as boolean but holding the literal string "false" would otherwise
+// still read as truthy).
+const CMS_FLAG_VARIABLE = 'cms_flag';
+const CMS_PATH_VARIABLE = 'cms_path';
 
-  return mapping[path] ?? null;
+/** Builds the path-to-ruleset map from every flag whose variables opt in to the CMS */
+function buildTargetUrlCache(): Map<string, string> {
+  const featuresMap = optimizelyFxClient.getOptimizelyConfig()?.featuresMap ?? {};
+  const cache = new Map<string, string>();
+
+  for (const feature of Object.values(featuresMap)) {
+    const isCmsFlag = feature.variablesMap[CMS_FLAG_VARIABLE]?.value === 'true';
+    const path = feature.variablesMap[CMS_PATH_VARIABLE]?.value;
+
+    if (isCmsFlag && path) {
+      cache.set(path, feature.key);
+    }
+  }
+
+  return cache;
+}
+
+// The polling config manager refreshes its datafile on this interval; re-reading the
+// target URL cache on the same cadence keeps it close to current without rebuilding it on
+// every single request.
+const TARGET_URL_CACHE_TTL_MS = 60_000;
+
+let targetUrlCache: { builtAt: number; map: Map<string, string> } | null = null;
+
+/** The cached list of target URLs, rebuilt at most once per `TARGET_URL_CACHE_TTL_MS` */
+function getTargetUrlCache(): Map<string, string> {
+  if (!targetUrlCache || Date.now() - targetUrlCache.builtAt > TARGET_URL_CACHE_TTL_MS) {
+    targetUrlCache = { builtAt: Date.now(), map: buildTargetUrlCache() };
+  }
+
+  return targetUrlCache.map;
+}
+
+/**
+ * Returns the key of the flag targeting the given path, from the cached list of target
+ * URLs. Returns `null` if the path has no experiment.
+ *
+ * A flag targets a path by setting two variables: `cms_flag` (`"true"`) and `cms_path`
+ * (e.g. `"/en/landing/"`). Set both on the `tv_genre` flag in FX for this sample to find
+ * it - see the "Create variations in Feature Experimentation and CMS" section of the
+ * README.
+ */
+export function getRuleset(path: string): string | null {
+  return getTargetUrlCache().get(path) ?? null;
 }
 
 /** Gets the variation in the CMS given the variation in FX */
