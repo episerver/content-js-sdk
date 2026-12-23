@@ -7,7 +7,7 @@ import {
   createPollingProjectConfigManager,
   eventDispatcher as defaultEventDispatcher,
 } from '@optimizely/optimizely-sdk';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 
 const SDK_KEY = process.env.OPTIMIZELY_FX_SDK_KEY!;
 const ACCESS_TOKEN = process.env.OPTIMIZELY_FX_ACCESS_TOKEN;
@@ -44,30 +44,46 @@ const optimizelyFxClient = createInstance({
 });
 
 /**
- * Returns the name of the ruleset in the given path. Returns `null`
- * if there is no experiment running
+ * Returns the names of the flags to evaluate for the given path, in
+ * priority order. Returns an empty list if there is no experiment running
  */
-function getRuleset(path: string) {
-  // In this example, we are mapping specific paths with experiments
-  const mapping: Record<string, string> = {
-    '/en/home/': 'hero_message',
+function getRulesets(path: string) {
+  // In this example, we are mapping specific paths with flags. The first
+  // flag that is enabled for the user decides the variation.
+  const mapping: Record<string, string[]> = {
+    '/en/home/': ['browser_ui', 'hero_message'],
   };
 
-  return mapping[path] ?? null;
+  return mapping[path] ?? [];
 }
 
-/** Returns the Optimizely user context object from cookies */
+/** Returns the browser name from a User-Agent header */
+function getBrowser(userAgent: string) {
+  // Order matters: Edge and Opera user agents also contain "Chrome"
+  if (/Edg(e|A|iOS)?\//.test(userAgent)) return 'edge';
+  if (/OPR\//.test(userAgent)) return 'opera';
+  if (/Firefox\/|FxiOS\//.test(userAgent)) return 'firefox';
+  if (/Chrome\/|CriOS\//.test(userAgent)) return 'chrome';
+  if (/Safari\//.test(userAgent)) return 'safari';
+  return 'other';
+}
+
+/** Returns the Optimizely user context object from cookies and headers */
 async function getUserContext() {
   await optimizelyFxClient.onReady();
 
   const cookieStore = await cookies();
   const userId = cookieStore.get('user_id');
 
-  if (userId) {
-    return optimizelyFxClient.createUserContext(userId.value);
+  if (!userId) {
+    throw new Error('User ID not set in the cookie');
   }
 
-  throw new Error('User ID not set in the cookie');
+  const headerStore = await headers();
+  const browser = getBrowser(headerStore.get('user-agent') ?? '');
+
+  // Attributes are used by FX audiences, e.g. "browser equals chrome"
+  return optimizelyFxClient.createUserContext(userId.value, { browser });
 }
 
 /** Gets the variation in the CMS given the variation in FX */
@@ -79,15 +95,23 @@ function getCmsVariation(fxVariation: string | null) {
 
 /** Gets the variation in the given path for the current visiting user */
 export async function getVariation(path: string) {
-  const ruleset = getRuleset(path);
+  const rulesets = getRulesets(path);
 
-  if (!ruleset) {
+  if (rulesets.length === 0) {
     return null;
   }
 
   const user = await getUserContext();
-  const decision = user.decide(ruleset);
-  return getCmsVariation(decision.variationKey);
+
+  for (const ruleset of rulesets) {
+    const decision = user.decide(ruleset);
+
+    if (decision.enabled) {
+      return getCmsVariation(decision.variationKey);
+    }
+  }
+
+  return null;
 }
 
 export async function trackRegistration() {
