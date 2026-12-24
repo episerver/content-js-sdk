@@ -19,7 +19,7 @@ export default async function proxy(request: NextRequest) {
   // Decide before any cache is asked, so the page can store one copy per variation
   // instead of one shared copy per URL. The impression itself fires later, client-side,
   // once the decided arm actually renders - see `ImpressionBeacon` and `confirmImpression`.
-  if (getRuleset(normalizedPath)) {
+  if (await getRuleset(normalizedPath)) {
     const decision = await decideForRouting(normalizedPath, userId);
 
     // `decision` is only `null` if `getRuleset` stopped returning a ruleset for this path

@@ -39,9 +39,14 @@ const optimizelyFxClient = createInstance({
 const CMS_FLAG_VARIABLE = 'cms_flag';
 const CMS_PATH_VARIABLE = 'cms_path';
 
+console.log(`fx.ts module loaded (pid=${process.pid}) at ${new Date().toISOString()}`);
+
 /** Builds the path-to-ruleset map from every flag whose variables opt in to the CMS */
-function buildTargetUrlCache(): Map<string, string> {
+async function buildTargetUrlCache(): Promise<Map<string, string>> {
+  await optimizelyFxClient.onReady();
+
   const featuresMap = optimizelyFxClient.getOptimizelyConfig()?.featuresMap ?? {};
+
   const cache = new Map<string, string>();
 
   for (const feature of Object.values(featuresMap)) {
@@ -64,9 +69,9 @@ const TARGET_URL_CACHE_TTL_MS = 60_000;
 let targetUrlCache: { builtAt: number; map: Map<string, string> } | null = null;
 
 /** The cached list of target URLs, rebuilt at most once per `TARGET_URL_CACHE_TTL_MS` */
-function getTargetUrlCache(): Map<string, string> {
+async function getTargetUrlCache(): Promise<Map<string, string>> {
   if (!targetUrlCache || Date.now() - targetUrlCache.builtAt > TARGET_URL_CACHE_TTL_MS) {
-    targetUrlCache = { builtAt: Date.now(), map: buildTargetUrlCache() };
+    targetUrlCache = { builtAt: Date.now(), map: await buildTargetUrlCache() };
   }
 
   return targetUrlCache.map;
@@ -81,8 +86,10 @@ function getTargetUrlCache(): Map<string, string> {
  * it - see the "Create variations in Feature Experimentation and CMS" section of the
  * README.
  */
-export function getRuleset(path: string): string | null {
-  return getTargetUrlCache().get(path) ?? null;
+export async function getRuleset(path: string): Promise<string | null> {
+  const cache = await getTargetUrlCache();
+
+  return cache.get(path) ?? null;
 }
 
 /** Gets the variation in the CMS given the variation in FX */
@@ -147,7 +154,7 @@ export async function decideForRouting(
   path: string,
   userId: string,
 ): Promise<{ ruleset: string; variation: string | null } | null> {
-  const ruleset = getRuleset(path);
+  const ruleset = await getRuleset(path);
 
   if (!ruleset) {
     return null;

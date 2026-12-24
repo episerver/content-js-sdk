@@ -34,9 +34,13 @@ export default async function Page({ params }: Props) {
 
   // A decision only counts if it's actually for this path's experiment - this guards
   // against a visitor typing a made-up `__v_...` segment onto a different page.
-  const decision = decoded?.ruleset === getRuleset(path) ? decoded : null;
+  const decision = decoded?.ruleset === (await getRuleset(path)) ? decoded : null;
   const variation =
     decision && decision.variation !== CONTROL_VARIATION ? decision.variation : null;
+
+  console.log('decoded:', decoded);
+  console.log('decision:', decision);
+  console.log('variation:', variation);
 
   const client = getClient();
 
@@ -45,7 +49,10 @@ export default async function Page({ params }: Props) {
       await client.getContentByPath(path).then(returnFirst)
     : await client
         .getContentByPath(path, { variation: { include: 'SOME', value: [variation] } })
-        .then(content => (content.length === 0 ? client.getContentByPath(path) : content))
+        .then(content => {
+          console.log('content for variation', variation, ':', content);
+          return content.length === 0 ? client.getContentByPath(path) : content;
+        })
         .then(returnFirst);
 
   return (
